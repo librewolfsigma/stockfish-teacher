@@ -32,6 +32,22 @@ def classify(before: LineEval, after: LineEval, played_uci: str = "d2d4") -> str
     return classify_move(played, before, after, chess.WHITE).label
 
 
+def test_move_that_delivers_mate_is_not_missed_mate() -> None:
+    """Regression: the move that plays the forced mate leaves a terminal
+    after-position with no line, which must not read as "mate missed"."""
+    board_after = chess.Board("6k1/5ppp/8/8/8/8/8/4R1K1 w - - 0 1")
+    board_after.push_uci("e1e8")  # Re8#
+    assert board_after.is_checkmate()
+    result = classify_move(chess.Move.from_uci("e1e8"), line(mate=1), line(),
+                           chess.WHITE, board_after=board_after)
+    assert result.missed_mate is False
+    assert result.walked_into_mate is False
+    # legacy callers without board_after keep the old (over-eager) flag
+    legacy = classify_move(chess.Move.from_uci("e1e8"), line(mate=1), line(),
+                           chess.WHITE)
+    assert legacy.missed_mate is True
+
+
 def test_hung_queen_is_a_blunder() -> None:
     """White is slightly better, then drops the queen: win% collapse > 30."""
     label = classify(line(cp=30), line(cp=-900))

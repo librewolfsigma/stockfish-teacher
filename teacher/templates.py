@@ -54,7 +54,8 @@ def _material_change_extra(fact: Fact, perspective: chess.Color) -> dict:
     # fact.side is the WINNER; the sentence is always about the reader
     reader_wins = fact.side == perspective
     return {"side_name": "You", "verb": "win" if reader_wins else "lose",
-            "points": points_str, "captured": captured}
+            "points": points_str, "unit": "point" if points == 1 else "points",
+            "captured": captured}
 
 
 def _material_balance_extra(fact: Fact, perspective: chess.Color) -> dict:
@@ -64,6 +65,7 @@ def _material_balance_extra(fact: Fact, perspective: chess.Color) -> dict:
     points = abs(diff) / 100
     # the balance fact is about the reviewing side, whoever that is
     return {"verb": "up" if diff > 0 else "down", "points": f"{points:g}",
+            "unit": "point" if points == 1 else "points",
             "side_name": COLOR_NAMES[perspective]}
 
 
@@ -87,6 +89,10 @@ def _back_rank_extra(fact: Fact, perspective: chess.Color) -> dict:
     }
 
 
+def _pawn_shield_extra(fact: Fact, perspective: chess.Color) -> dict:
+    return {"missing": _join(fact.data["missing"])}
+
+
 KIND_TEMPLATES: dict[str, str] = {
     "hanging": "{side_poss} {piece} on {square} is attacked by the piece(s) on {attackers} and is {defended_state}.",
     "fork": "{side_name} has a fork: the {piece} on {square} attacks {targets}.",
@@ -97,8 +103,8 @@ KIND_TEMPLATES: dict[str, str] = {
     "mate_in_1": "{side_name} can deliver mate in one: {san}.",
     "mate_threat": "{side_name} threatens mate in one with {san} (if you do nothing).",
     "trapped": "{side_poss} {piece} on {square} is trapped: {escape_count} legal move(s) and none of them is safe.",
-    "material_change": "{side_name} {verb} {points} points of material ({captured}).",
-    "material_balance": "{side_name} is {verb} {points} points of material.",
+    "material_change": "{side_name} {verb} {points} {unit} of material ({captured}).",
+    "material_balance": "{side_name} is {verb} {points} {unit} of material.",
     "back_rank_weakness": "{side_poss} king has no escape squares ({escape_squares} are all occupied) while the enemy rook or queen on {enemy_heavy} eyes the back rank.",
     "missing_pawn_shield": "{side_poss} king is missing its pawn shield on {missing}.",
     "open_file_near_king": "The {file}-file is {openness} near {side_poss} king, and the enemy rook or queen on {heavy} is on it.",
@@ -115,6 +121,7 @@ _DERIVED = {
     "discovered_attack": _discovered_extra,
     "doubled_pawns": _doubled_extra,
     "back_rank_weakness": _back_rank_extra,
+    "missing_pawn_shield": _pawn_shield_extra,
     "mate_threat": _mate_threat_extra,
 }
 

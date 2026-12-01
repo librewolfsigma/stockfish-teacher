@@ -60,7 +60,8 @@ def comment_on_move(
     played_from = board.copy()
     played_from.push(move)
     after = analyse_cached(engine, cache, played_from, time_s=time_s)
-    classification = classify_move(move, best_line, after.lines[0], color)
+    classification = classify_move(move, best_line, after.lines[0], color,
+                                   board_after=played_from)
     facts = collect_facts(played_from)
     relevant = [
         f for f in facts

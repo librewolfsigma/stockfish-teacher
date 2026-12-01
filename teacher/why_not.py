@@ -94,7 +94,8 @@ def why_not(fen: str, move_str: str, engine: Engine, cache: AnalysisCache | None
 
     board.push(move)
     after = _analyse_position(engine, cache, board)
-    classification = classify_move(move, best_line, after.lines[0], color)
+    classification = classify_move(move, best_line, after.lines[0], color,
+                                   board_after=board)
     facts_after = collect_facts(board, line=after.lines[0])
 
     parts = [f"{san} would be a {classification.label}: "

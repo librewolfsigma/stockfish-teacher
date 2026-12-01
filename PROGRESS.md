@@ -288,3 +288,41 @@ Why it matters: after 3...Kxf7 4. c3 Ke8 5. Nf3 d5 6. exd5 your win chance falls
 Better: Bc4 because it is the engine's top choice (win chance 49%)
 ```
 
+## Long-game review (Opera Game) + two more false-claim fixes
+
+The reviewer's suggested next test: review a real long game with several
+mistakes — Morphy vs Duke of Brunswick & Count Isouard, Paris 1858 (33
+plies, full report saved as `download/opera-game-review.txt`). Claims were
+checked against the positions:
+
+- TRUE after inspection: both pin sentences in the 9...b5 block (the b5
+  pawn really does shield Nb8 — b7 is empty; Nf6 is really pinned to Qe7),
+  both skewers (Qf3–Nf6–f7, Qb3–Qe6–f7), all mate flags ("After this move
+  White has a forced mate" for 15...Nxd7 and 16...Nxb8), and the material
+  arithmetic (e.g. 9...b5's "pawn, queen and queen" nets exactly −1 point
+  for Black: +Q −p −Q).
+- FALSE — fixed: the mating move itself was flagged as "missed mate". After
+  17.Rd8# the after-position is terminal (no line), so `missed_mate` fired
+  and the block said "You had a forced mate (mate in 1) and let it slip"
+  for the move that DELIVERED mate. `classify_move` now takes an optional
+  `board_after` and suppresses the flag when the played move delivered
+  checkmate (`teacher/classify.py`, passed at all three call sites in
+  `explain.py`, `play.py`, `why_not.py`). Regression:
+  `test_move_that_delivers_mate_is_not_missed_mate`.
+- FALSE — rendering: the pawn-shield sentence printed the raw Python list
+  ("on ['e2']"): `missing_pawn_shield` had no `_DERIVED` helper. Added
+  `_pawn_shield_extra`. Regression: `test_pawn_shield_renders_square_names_not_a_list`.
+- Polish: "1 points of material" — the unit was hard-coded plural; both
+  material templates now take a `unit` slot. Regression: `test_one_point_is_singular`.
+
+Full suite: `106 passed, 3 skipped in 62.93s` (Stockfish 19, no lc0 in
+this sandbox — the 3 Maia tests self-skip). The false 17.Rd8# block is
+gone from the re-run report and the shield sentence renders as
+"missing its pawn shield on d7 and e7".
+
+Known wart, not fixed here: when the engine line contains a long capture
+sequence, the material sentence quotes every captured piece (9 captured
+items for a net of 0.6 points) — accurate but unreadable; trimming the
+list to the net-relevant captures is future work.
+
+

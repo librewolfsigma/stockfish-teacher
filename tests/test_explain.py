@@ -9,7 +9,7 @@ from teacher.engine import Engine
 from teacher.explain import format_report, review_pgn
 from teacher.features import collect_facts
 from teacher.templates import render_fact
-from teacher.types import LineEval
+from teacher.types import Fact, LineEval
 
 PGN = "1. e4 e5 2. Qh5 Nc6 3. Qxf7+ Kxf7 4. Nf3"
 
@@ -59,3 +59,30 @@ def test_every_fact_kind_renders_from_both_perspectives() -> None:
     assert "You win" in render_fact(fact, chess.WHITE)
     assert "You lose" in render_fact(fact, chess.BLACK)
     assert "material_balance" in seen_kinds and "hanging" in seen_kinds
+
+
+def test_pawn_shield_renders_square_names_not_a_list() -> None:
+    """Regression: the missing_pawn_shield template had no _DERIVED helper,
+    so the slot rendered the raw Python list ("missing its pawn shield on
+    ['e2']")."""
+    fact = Fact(
+        kind="missing_pawn_shield",
+        side=chess.WHITE,
+        squares=[chess.E2, chess.F2, chess.G2],
+        data={"missing": ["e2", "f2", "g2"], "shield": []},
+    )
+    text = render_fact(fact, chess.WHITE)
+    assert "missing its pawn shield on e2, f2 and g2." in text
+    assert "[" not in text and "'" not in text
+
+
+def test_one_point_is_singular() -> None:
+    """Regression: "1 points of material" — the unit was hard-coded plural."""
+    fact = Fact(
+        kind="material_change",
+        side=chess.WHITE,
+        pieces=["P"],
+        data={"delta_white_minus_black": 100, "captured": ["P"]},
+    )
+    assert "You lose 1 point of material (pawn)." in render_fact(fact, chess.BLACK)
+    assert "You win 1 point of material (pawn)." in render_fact(fact, chess.WHITE)

@@ -54,6 +54,7 @@ def classify_move(
     best_line_before: LineEval,
     best_line_after: LineEval,
     color: chess.Color,
+    board_after: chess.Board | None = None,
 ) -> MoveClassification:
     """Label `played` from the win% drop it causes for `color`."""
     before = line_win_percent(best_line_before, color)
@@ -70,6 +71,9 @@ def classify_move(
     gets_mated = best_line_after.mate is not None and (
         (best_line_after.mate > 0) != mover_is_white
     )
+    # the played move may itself have delivered mate — the terminal
+    # after-position has no line left, which must not read as "mate missed"
+    delivered_mate = board_after is not None and board_after.is_checkmate()
 
     engine_best = best_line_before.moves[0] if best_line_before.moves else None
     t = WIN_PCT_THRESHOLDS
@@ -91,6 +95,6 @@ def classify_move(
         win_pct_before=round(before, 1),
         win_pct_after=round(after, 1),
         loss=round(loss, 1),
-        missed_mate=had_mate and not still_mates,
+        missed_mate=had_mate and not (still_mates or delivered_mate),
         walked_into_mate=gets_mated,
     )

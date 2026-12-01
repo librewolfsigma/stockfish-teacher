@@ -161,7 +161,8 @@ def review_pgn(
 
         board.push(move)
         after = analyse_cached(engine, cache, board, time_s=time_s)
-        classification = classify_move(move, best_line, after.lines[0], color)
+        classification = classify_move(move, best_line, after.lines[0], color,
+                                       board_after=board)
 
         facts_after = collect_facts(board, line=after.lines[0],
                                     before=board_before, played=move)
