@@ -1,5 +1,7 @@
 # stockfish-teacher
 
+[![CI](https://github.com/librewolfsigma/stockfish-teacher/actions/workflows/ci.yml/badge.svg)](https://github.com/librewolfsigma/stockfish-teacher/actions/workflows/ci.yml)
+
 A chess teaching tool in Python. It reviews games with a full-strength
 [Stockfish](https://stockfishchess.org/) engine and explains every move in
 plain human language: why it was good, bad, or best — and answers follow-up

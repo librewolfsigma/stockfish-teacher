@@ -223,3 +223,24 @@ Maia: d5 (best) The rook on a8 is ready to hit the pawn on a2 as soon as the pie
 Maia: e5 (best) Your knight on g5 is attacked by the piece(s) on d8 and is undefended.
 Maia: Rxh7 (best) The rook on a8 is ready to hit the pawn on a2 as soon as the piece on a7 moves.
 ```
+
+## Post-milestone hardening — DONE
+
+Files touched: `.github/workflows/ci.yml` (new), `LICENSE` (MIT, new),
+`teacher/maia.py` (portable weight discovery), `.gitignore` (local artifact
+dirs), `README.md` (CI badge).
+
+- `find_maia_weights()` had a sandbox-only fallback path; removed. The
+  discovery is now strictly `MAIA_WEIGHTS` env var, then `weights/` next to
+  the repo — nothing machine-specific in the product.
+- CI on GitHub Actions (ubuntu-latest, Python 3.12, pip `chess pytest`,
+  apt `stockfish`): the suite runs on every push; Maia tests self-skip
+  without lc0. CI badge added to the README.
+- MIT license added so the public repo has clear terms.
+- Fresh-clone acceptance test: cloned the public repo into an empty
+  directory and ran everything from it — `101 passed in 62.23s` (same
+  engines via env vars), plus a real CLI review from the clone:
+  `Move 3. Qxf7+?? (blunder) ... your win chance falls from 48% to 3%`.
+- Also verified the suite is engine-version tolerant: re-ran against
+  Stockfish 19 after the sandbox lost the older binary — same `101 passed`.
+
