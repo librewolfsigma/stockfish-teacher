@@ -1,9 +1,12 @@
-"""Opponent mode: play against a SEPARATE, strength-limited engine instance.
+"""Opponent mode: play against a strength-limited Stockfish or a Maia lc0
+network, with per-move comments from the full-strength Stockfish engine.
 
-The opponent engine is configured with UCI_LimitStrength=true and UCI_Elo
-within the range the engine itself reports.  Per the project rules this
-instance is never used for analysis — teacher.engine.Engine refuses analyse()
-calls on it.
+- "stockfish": separate Engine instance with UCI_LimitStrength + UCI_Elo.
+- "maia": separate lc0 process with maia weights, playing via `go nodes 1`
+  (the Maia project's documented usage) — the move a human at that rating
+  would make; no strength capping needed.
+- Comments (win% labels + one verified fact) are ALWAYS computed by a
+  separate full-strength Stockfish instance, never by the opponent process.
 """
 from __future__ import annotations
 
@@ -13,41 +16,125 @@ from collections.abc import Callable
 import chess
 import chess.pgn
 
-from config import PLAY_TIME_S
+from config import PLAY_TIME_S, REVIEW_TIME_S
+from .cache import AnalysisCache
 from .engine import Engine
+from .explain import analyse_cached, classify_move
+from .features import DANGER_KINDS, collect_facts, sort_facts
+from .maia import DEFAULT_MAIA_ELO, MaiaEngine
+from .templates import render_fact
 
 DEFAULT_ELO = 1500
+EventCallback = Callable[[str, dict], None]
+
+
+def make_opponent(
+    kind: str = "stockfish",
+    elo: int = DEFAULT_ELO,
+    path: str | None = None,
+    maia_weights: str | None = None,
+) -> Engine | MaiaEngine:
+    """Build an unstarted opponent engine ('stockfish' or 'maia')."""
+    if kind == "stockfish":
+        return Engine(path, limit_strength=True, elo=elo)
+    if kind == "maia":
+        return MaiaEngine(elo=elo, lc0_path=path, weights_path=maia_weights)
+    raise ValueError(f"unknown opponent kind: {kind!r} (use 'stockfish' or 'maia')")
+
+
+def comment_on_move(
+    board: chess.Board,
+    move: chess.Move,
+    color: chess.Color,
+    engine: Engine,
+    cache: AnalysisCache | None = None,
+    time_s: float = REVIEW_TIME_S,
+) -> str:
+    """One line about a move, for the HUMAN watching: the quality label plus
+    the most instructive verified fact (opponent's chances or the player's
+    dangers), rendered from the player's perspective."""
+    player = not color
+    before = analyse_cached(engine, cache, board, time_s=time_s)
+    san = board.san(move)
+    best_line = before.lines[0]
+    played_from = board.copy()
+    played_from.push(move)
+    after = analyse_cached(engine, cache, played_from, time_s=time_s)
+    classification = classify_move(move, best_line, after.lines[0], color)
+    facts = collect_facts(played_from)
+    relevant = [
+        f for f in facts
+        if (f.side == color)  # opponent's chances (hanging opponent pieces, their forks...)
+        or (f.kind in DANGER_KINDS and f.side == player)  # the player's dangers
+    ]
+    ordered = sort_facts(relevant)
+    parts = [f"{san} ({classification.label})"]
+    if ordered:
+        parts.append(render_fact(ordered[0], player))
+    if classification.walked_into_mate and after.lines[0].mate is not None:
+        parts.append(f"You get mated in {abs(after.lines[0].mate)}.")
+    return " ".join(parts)
 
 
 def play_game(
-    elo: int = DEFAULT_ELO,
     player_color: chess.Color = chess.WHITE,
     player_move: Callable[[chess.Board], chess.Move | None] | None = None,
-    path: str | None = None,
     max_plies: int = 300,
+    opponent: str = "stockfish",
+    elo: int = DEFAULT_ELO,
+    path: str | None = None,
+    maia_weights: str | None = None,
+    comment: bool = True,
+    on_event: EventCallback | None = None,
 ) -> chess.pgn.Game:
     """Play one game. `player_move(board)` returns the human's legal move
-    (or None to resign).  Without a callback, moves are read from stdin."""
+    (or None to resign).  Events go to `on_event(kind, info)` when given."""
     if player_move is None:
         player_move = _interactive_move
-    with Engine(path, limit_strength=True, elo=elo) as opponent:
+    opponent_name = (
+        f"Maia-{elo} (lc0)" if opponent == "maia" else f"Stockfish (Elo {elo})"
+    )
+    with make_opponent(opponent, elo, path, maia_weights) as opp, Engine() as commenter:
+        cache = AnalysisCache()
         board = chess.Board()
         game = chess.pgn.Game()
-        game.headers["White"] = "Player" if player_color == chess.WHITE else f"Stockfish (Elo {elo})"
-        game.headers["Black"] = f"Stockfish (Elo {elo})" if player_color == chess.WHITE else "Player"
+        game.headers["White"] = "Player" if player_color == chess.WHITE else opponent_name
+        game.headers["Black"] = opponent_name if player_color == chess.WHITE else "Player"
         node: chess.pgn.GameNode = game
         while not board.is_game_over() and board.ply() < max_plies:
             if board.turn == player_color:
                 move = player_move(board)
                 if move is None:
+                    if on_event:
+                        on_event("resign", {"board": board.copy()})
                     break  # player resigned
+                san = board.san(move)
+                node = node.add_variation(move)
+                board.push(move)
+                if on_event:
+                    on_event("player_move", {"board": board.copy(), "san": san})
             else:
-                move = opponent.best_move(board, time_s=PLAY_TIME_S)
+                if isinstance(opp, MaiaEngine):
+                    move = opp.best_move(board)
+                else:
+                    move = opp.best_move(board, time_s=PLAY_TIME_S)
                 if move is None:
-                    break  # engine gave up (should not happen)
-            node = node.add_variation(move)
-            board.push(move)
+                    break
+                san = board.san(move)
+                comment_text = (
+                    comment_on_move(board, move, board.turn, commenter, cache)
+                    if comment else None
+                )
+                node = node.add_variation(move)
+                board.push(move)
+                if on_event:
+                    on_event("opponent_move", {
+                        "board": board.copy(), "san": san, "comment": comment_text,
+                        "opponent": opponent_name,
+                    })
         game.headers["Result"] = board.result(claim_draw=False)
+        if on_event:
+            on_event("game_over", {"board": board.copy(), "result": game.headers["Result"]})
         return game
 
 
@@ -70,16 +157,30 @@ def _interactive_move(board: chess.Board) -> chess.Move | None:
         print("illegal move, try again")
 
 
-def print_board(board: chess.Board) -> None:
-    """ASCII board with coordinates, for the interactive loop."""
-    print(board.unicode(borders=True, empty_square="·"))
+def play_interactive(
+    opponent: str = "stockfish",
+    elo: int = DEFAULT_ELO,
+    player_color: chess.Color = chess.WHITE,
+    path: str | None = None,
+    maia_weights: str | None = None,
+    comment: bool = True,
+) -> None:
+    """Human vs the chosen opponent in the terminal, PGN printed at the end."""
+    opponent_label = f"Maia-{elo} (lc0, nodes 1)" if opponent == "maia" else f"Stockfish at Elo {elo}"
+    print(f"Playing as {'White' if player_color else 'Black'} against {opponent_label}. "
+          "Enter moves in SAN (e.g. e4) or UCI.")
 
+    def show(kind: str, info: dict) -> None:
+        if kind in {"player_move", "opponent_move"}:
+            print(info["board"].unicode(borders=True, empty_square="·"))
+            if kind == "opponent_move" and info.get("comment"):
+                print(f"{info['opponent']}: {info['comment']}")
+        elif kind == "game_over":
+            print(f"Game over: {info['result']}")
 
-def play_interactive(elo: int = DEFAULT_ELO, player_color: chess.Color = chess.WHITE,
-                     path: str | None = None) -> None:
-    """Human vs weakened Stockfish in the terminal, PGN printed at the end."""
-    print(f"Playing as {'White' if player_color else 'Black'} against "
-          f"Stockfish at Elo {elo}. Enter moves in SAN (e.g. e4) or UCI.")
-    game = play_game(elo=elo, player_color=player_color, path=path)
+    game = play_game(
+        player_color=player_color, opponent=opponent, elo=elo, path=path,
+        maia_weights=maia_weights, comment=comment, on_event=show,
+    )
     print(game)
     sys.stdout.flush()

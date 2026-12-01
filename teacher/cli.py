@@ -61,7 +61,14 @@ def cmd_hint(args: argparse.Namespace) -> int:
 
 def cmd_play(args: argparse.Namespace) -> int:
     player_color = chess.WHITE if args.color == "w" else chess.BLACK
-    play_interactive(elo=args.elo, player_color=player_color)
+    play_interactive(
+        opponent=args.opponent,
+        elo=args.elo,
+        player_color=player_color,
+        path=args.engine_path,
+        maia_weights=args.weights,
+        comment=not args.no_comment,
+    )
     return 0
 
 
@@ -87,9 +94,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("level", nargs="?", type=int, default=1, choices=(1, 2, 3))
     p.set_defaults(func=cmd_hint)
 
-    p = sub.add_parser("play", help="play a strength-limited Stockfish")
-    p.add_argument("--elo", type=int, default=1500)
+    p = sub.add_parser("play", help="play a strength-limited Stockfish or Maia (lc0)")
+    p.add_argument("--opponent", choices=("stockfish", "maia"), default="stockfish")
+    p.add_argument("--elo", type=int, default=1500,
+                   help="UCI_Elo for stockfish, or the Maia rating (1500, 1900, ...)")
     p.add_argument("--color", choices=("w", "b"), default="w")
+    p.add_argument("--engine-path", default=None,
+                   help="explicit binary path (Stockfish or lc0)")
+    p.add_argument("--weights", default=None, help="explicit maia-<elo>.pb.gz path")
+    p.add_argument("--no-comment", action="store_true",
+                   help="skip per-move comments during play")
     p.set_defaults(func=cmd_play)
     return parser
 

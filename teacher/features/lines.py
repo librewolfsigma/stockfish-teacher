@@ -163,7 +163,7 @@ def detect_discovered(board: chess.Board, attacker: chess.Color) -> list[Fact]:
                         squares=[slider_sq, blockers[0], target],
                         pieces=[target_piece.symbol()],
                         data={
-                            "slider": chess.square_name(slider_sq),
+                            "slider": f"{chess.piece_name(slider.piece_type)} on {chess.square_name(slider_sq)}",
                             "masker": chess.square_name(blockers[0]),
                             "target": f"{chess.piece_name(target_piece.piece_type)} on {chess.square_name(target)}",
                             "target_is_king": target_piece.piece_type == chess.KING,

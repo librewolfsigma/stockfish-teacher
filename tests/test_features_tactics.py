@@ -142,7 +142,7 @@ def test_discovered_attack_on_queen() -> None:
     board, facts = analyse({"e1": "K", "b2": "B", "d4": "N", "g8": "k", "g7": "q"})
     disc = facts_of_kind(facts, "discovered_attack")
     assert len(disc) == 1 and disc[0].side == chess.WHITE
-    assert disc[0].data["slider"] == "b2" and disc[0].data["masker"] == "d4"
+    assert disc[0].data["slider"] == "bishop on b2" and disc[0].data["masker"] == "d4"
     assert disc[0].data["target_is_king"] is False
 
 

@@ -182,4 +182,44 @@ Acceptance criteria: covered by the same green run: `95 passed in 56.46s`
 (`test_play_game_opponent_moves` plays 6 plies at Elo 1320; the opponent
 produced its own moves on its turns).
 
-## Milestone 7 — optional Maia opponent — awaiting user decision
+## Milestone 7 — optional Maia opponent — DONE (user approved: "continue, never stop")
+
+Files touched: `teacher/maia.py` (new), `teacher/play.py` (opponent choice +
+per-move comments + event callback), `teacher/cli.py` (`play --opponent maia
+--elo N --engine-path --weights --no-comment`), `teacher/features/lines.py`
+(discovered-attack slider slot now carries the piece name), `scripts/download_maia.sh`,
+`tests/test_maia.py`, `tests/test_features_tactics.py`, `README.md`,
+`.gitignore` (weights/ ignored), `PROGRESS.md`.
+
+Decisions:
+
+- Weight choice: **maia-1500** (the user said continue without picking;
+  1500 is the classic Maia and the most distinct from full-strength
+  Stockfish). Ratings 1100–1900 all work via `--elo` /
+  `scripts/download_maia.sh <elo>`.
+- lc0 has no published Linux binaries, so it was built from source
+  (v0.32.1, BLAS backend, conda-forge toolchain via micromamba — no root
+  needed). Build logs: scripts/lc0env.log, scripts/lc0-meson-setup.log,
+  scripts/lc0-build.log (outside the repo). The binary itself is NOT
+  committed; users install lc0 per README and fetch weights with
+  `scripts/download_maia.sh` (weights/ is gitignored).
+- MaiaEngine runs `lc0 --weights=<file>` and plays via `go nodes 1`
+  (python-chess Limit(nodes=1)) — the Maia project's documented usage
+  (pure move prediction, no search, no strength capping needed).
+  analyse() always raises: comments come from the separate full-strength
+  Stockfish instance.
+- lc0's CLI requires the equals form (`--weights=path`), not a separated
+  argument — caught by the first real run and fixed.
+
+Acceptance criteria:
+
+- `pytest` passes with lc0 + weights installed: `101 passed in 62.43s`
+  (all 6 Maia tests ran, none skipped).
+- Real end-to-end run: scripted player vs Maia-1500, 6 plies, per-move
+  comments computed by Stockfish:
+
+```
+Maia: d5 (best) The rook on a8 is ready to hit the pawn on a2 as soon as the piece on a7 moves.
+Maia: e5 (best) Your knight on g5 is attacked by the piece(s) on d8 and is undefended.
+Maia: Rxh7 (best) The rook on a8 is ready to hit the pawn on a2 as soon as the piece on a7 moves.
+```
