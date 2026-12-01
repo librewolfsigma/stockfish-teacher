@@ -11,7 +11,7 @@ import os
 
 import pytest
 
-from config import find_stockfish
+from teacher.config import find_stockfish
 from teacher.engine import Engine
 
 

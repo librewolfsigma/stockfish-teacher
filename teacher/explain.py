@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 import chess
 import chess.pgn
 
-from config import PIECE_VALUES, REVIEW_TIME_S
+from .config import PIECE_VALUES, REVIEW_TIME_S
 from .cache import AnalysisCache
 from .classify import MoveClassification, classify_move, line_win_percent
 from .engine import Engine

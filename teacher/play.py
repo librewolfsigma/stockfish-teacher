@@ -16,7 +16,7 @@ from collections.abc import Callable
 import chess
 import chess.pgn
 
-from config import PLAY_TIME_S, REVIEW_TIME_S
+from .config import PLAY_TIME_S, REVIEW_TIME_S
 from .cache import AnalysisCache
 from .engine import Engine
 from .explain import analyse_cached, classify_move

@@ -1,6 +1,6 @@
 """Answer "why not <move>?" and "what does the opponent threaten?".
 
-Both are single questions, so they analyse deeply (config.DEEP_TIME_S /
+Both are single questions, so they analyse deeply (teacher.config.DEEP_TIME_S /
 DEEP_MULTI_PV) instead of using the fast review limits.  Every sentence is
 rendered from verified Facts; nothing is free-form.
 """
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import chess
 
-from config import DEEP_MULTI_PV, DEEP_TIME_S
+from .config import DEEP_MULTI_PV, DEEP_TIME_S
 from .cache import AnalysisCache
 from .classify import classify_move
 from .engine import Engine

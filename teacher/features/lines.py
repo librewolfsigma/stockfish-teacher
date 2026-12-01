@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import chess
 
-from config import PIECE_VALUES
+from ..config import PIECE_VALUES
 from ..types import Fact
 
 SLIDERS = (chess.BISHOP, chess.ROOK, chess.QUEEN)

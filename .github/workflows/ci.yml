@@ -20,3 +20,23 @@ jobs:
           sudo apt-get update && sudo apt-get install -y stockfish
       - name: Run test suite
         run: python -m pytest -q
+
+  packaging:
+    # the wheel must be self-contained: an installed copy of teacher.cli has
+    # to import from a clean venv with the repo nowhere on sys.path (-I)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build wheel
+        run: python -m pip wheel . -w dist --no-deps
+      - name: Install wheel into a fresh venv
+        run: |
+          python -m venv /tmp/venv-wheel
+          /tmp/venv-wheel/bin/pip install --quiet dist/*.whl
+      - name: Import teacher.cli with the repo off sys.path
+        run: |
+          cd /tmp
+          /tmp/venv-wheel/bin/python -I -c "import teacher.cli; print('wheel import ok')"

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import chess
 
-from config import HINT_TIME_S
+from .config import HINT_TIME_S
 from .cache import AnalysisCache
 from .engine import Engine
 from .explain import analyse_cached

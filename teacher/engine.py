@@ -13,7 +13,7 @@ from __future__ import annotations
 import chess
 import chess.engine
 
-from config import DEFAULT_HASH_MB, DEFAULT_THREADS, find_stockfish
+from .config import DEFAULT_HASH_MB, DEFAULT_THREADS, find_stockfish
 from .types import Analysis, LineEval
 
 

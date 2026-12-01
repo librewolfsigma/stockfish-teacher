@@ -7,7 +7,7 @@ the engine's best line BEFORE the move with the win% that remains AFTER the
 played move; the drop decides the label.  Mate scores are handled explicitly:
 a forced mate is 100% for the mating side and 0% for the mated side.
 
-Thresholds are PLACEHOLDERS (5 / 10 / 20 / 30) kept in config.py so they are
+Thresholds are PLACEHOLDERS (5 / 10 / 20 / 30) kept in teacher/config.py so they are
 easy to tune.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 import chess
 
-from config import WIN_PCT_THRESHOLDS
+from .config import WIN_PCT_THRESHOLDS
 from .types import LineEval
 
 

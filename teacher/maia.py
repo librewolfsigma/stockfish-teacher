@@ -17,7 +17,7 @@ import shutil
 import chess
 import chess.engine
 
-from config import StockfishNotFoundError, STOCKFISH_DOWNLOAD_URL
+from .config import StockfishNotFoundError, STOCKFISH_DOWNLOAD_URL
 
 LC0_DOWNLOAD_URL = "https://lczero.org/play/download/"
 MAIA_WEIGHTS_URL = "https://github.com/CSSLab/maia-chess/releases/download/v1.0/maia-{elo}.pb.gz"

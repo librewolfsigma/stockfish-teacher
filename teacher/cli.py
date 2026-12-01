@@ -18,7 +18,7 @@ import chess
 # engine; that is normal operation for `threats`, not something to show users.
 logging.getLogger("chess").setLevel(logging.ERROR)
 
-from config import find_stockfish
+from .config import find_stockfish
 from .cache import AnalysisCache
 from .engine import Engine
 from .explain import format_report, review_pgn

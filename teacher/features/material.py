@@ -1,6 +1,6 @@
 """Material facts: piece-value balance and material change along a line.
 
-"Balance" is the sum of standard piece values (config.PIECE_VALUES) of one
+"Balance" is the sum of standard piece values (teacher.config.PIECE_VALUES) of one
 side minus the other side's; kings cancel and are ignored.  When an engine
 line is supplied we also report the material delta at the first QUIET
 position of the line: a capture sequence that ends with 1...Qxe5 must be
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import chess
 
-from config import PIECE_VALUES
+from ..config import PIECE_VALUES
 from ..types import Fact, LineEval
 
 

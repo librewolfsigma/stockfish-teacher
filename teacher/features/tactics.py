@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import chess
 
-from config import PIECE_VALUES
+from ..config import PIECE_VALUES
 from ..types import Fact
 from . import lines
 
