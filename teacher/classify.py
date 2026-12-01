@@ -1,0 +1,96 @@
+"""Move-quality labels from win-percentage swings.
+
+The win% formula is the Lichess accuracy formula:
+    win% = 50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)
+(https://lichess.org/page/accuracy).  We compare the win% the mover had on
+the engine's best line BEFORE the move with the win% that remains AFTER the
+played move; the drop decides the label.  Mate scores are handled explicitly:
+a forced mate is 100% for the mating side and 0% for the mated side.
+
+Thresholds are PLACEHOLDERS (5 / 10 / 20 / 30) kept in config.py so they are
+easy to tune.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import chess
+
+from config import WIN_PCT_THRESHOLDS
+from .types import LineEval
+
+
+def cp_to_win_percent(cp: float) -> float:
+    """Centipawns (from one side's POV) -> win probability in percent."""
+    return 50 + 50 * (2 / (1 + math.exp(-0.00368208 * cp)) - 1)
+
+
+def line_win_percent(line: LineEval, color: chess.Color) -> float:
+    """Win% of `color` along this engine line (cp/mate stored White-POV)."""
+    if line.mate is not None:
+        mover_mates = (line.mate > 0) == (color == chess.WHITE)
+        return 100.0 if mover_mates else 0.0
+    if line.cp is None:
+        return 50.0
+    cp = line.cp if color == chess.WHITE else -line.cp
+    return cp_to_win_percent(cp)
+
+
+@dataclass
+class MoveClassification:
+    """The label plus the numbers behind it, for templates to quote."""
+
+    label: str  # best | good | inaccuracy | mistake | blunder
+    win_pct_before: float
+    win_pct_after: float
+    loss: float
+    missed_mate: bool = False     # mover had a forced mate and let it slip
+    walked_into_mate: bool = False  # after the move the opponent mates
+
+
+def classify_move(
+    played: chess.Move,
+    best_line_before: LineEval,
+    best_line_after: LineEval,
+    color: chess.Color,
+) -> MoveClassification:
+    """Label `played` from the win% drop it causes for `color`."""
+    before = line_win_percent(best_line_before, color)
+    after = line_win_percent(best_line_after, color)
+    loss = max(0.0, before - after)
+
+    mover_is_white = color == chess.WHITE
+    had_mate = best_line_before.mate is not None and (
+        (best_line_before.mate > 0) == mover_is_white
+    )
+    still_mates = best_line_after.mate is not None and (
+        (best_line_after.mate > 0) == mover_is_white
+    )
+    gets_mated = best_line_after.mate is not None and (
+        (best_line_after.mate > 0) != mover_is_white
+    )
+
+    engine_best = best_line_before.moves[0] if best_line_before.moves else None
+    t = WIN_PCT_THRESHOLDS
+    if engine_best is not None and played == engine_best:
+        label = "best"
+    elif loss < t["best"]:
+        label = "best"  # within noise of the best line (e.g. a transposition)
+    elif loss < t["good"]:
+        label = "good"
+    elif loss < t["inaccuracy"]:
+        label = "inaccuracy"
+    elif loss < t["mistake"]:
+        label = "mistake"
+    else:
+        label = "blunder"
+
+    return MoveClassification(
+        label=label,
+        win_pct_before=round(before, 1),
+        win_pct_after=round(after, 1),
+        loss=round(loss, 1),
+        missed_mate=had_mate and not still_mates,
+        walked_into_mate=gets_mated,
+    )

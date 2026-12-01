@@ -32,6 +32,26 @@ Acceptance criteria:
 
 ## Milestone 2 — classify.py on a full PGN — DONE
 
+Files touched: `teacher/classify.py`, `teacher/explain.py`,
+`tests/test_classify.py`, `tests/test_review.py`, `PROGRESS.md`.
+
+Decisions:
+
+- Lichess win% formula implemented in `classify.cp_to_win_percent`; mate
+  scores map to 100% / 0% for the mating / mated side.
+- Label thresholds live in `config.WIN_PCT_THRESHOLDS` and are PLACEHOLDERS
+  (best < 5, good < 10, inaccuracy < 20, mistake < 30, else blunder win%-
+  points lost). A move that equals the engine's best is always "best".
+- `missed_mate` / `walked_into_mate` are recorded explicitly on the
+  classification and will be surfaced by templates in milestone 4.
+
+Acceptance criteria:
+
+- `pytest` passes: `22 passed in 11.68s`
+- In the PGN `1. e4 e5 2. Qh5 Nc6 3. Qxf7+ Kxf7 4. Nf3` the hung queen
+  `Qxf7+` is labeled **blunder** and the engine's best reply `Kxf7` is
+  labeled **best** (`tests/test_review.py`).
+
 ## Milestone 3 — feature detectors — DONE
 
 ## Milestone 4 — templates + explain — DONE
