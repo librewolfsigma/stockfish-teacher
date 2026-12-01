@@ -102,12 +102,16 @@ def play_game(
         game.headers["White"] = "Player" if player_color == chess.WHITE else opponent_name
         game.headers["Black"] = opponent_name if player_color == chess.WHITE else "Player"
         node: chess.pgn.GameNode = game
+        resignation: str | None = None
         while not board.is_game_over() and board.ply() < max_plies:
             if board.turn == player_color:
                 move = player_move(board)
                 if move is None:
                     if on_event:
                         on_event("resign", {"board": board.copy()})
+                    # a resignation is a loss for the player: record it in
+                    # the PGN instead of leaving the Result header as "*"
+                    resignation = "0-1" if player_color == chess.WHITE else "1-0"
                     break  # player resigned
                 san = board.san(move)
                 node = node.add_variation(move)
@@ -133,7 +137,7 @@ def play_game(
                         "board": board.copy(), "san": san, "comment": comment_text,
                         "opponent": opponent_name,
                     })
-        game.headers["Result"] = board.result(claim_draw=False)
+        game.headers["Result"] = resignation or board.result(claim_draw=False)
         if on_event:
             on_event("game_over", {"board": board.copy(), "result": game.headers["Result"]})
         return game
