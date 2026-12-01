@@ -16,15 +16,45 @@ from ..types import Fact
 from . import lines
 
 
+def _capture_probe(board: chess.Board, mover: chess.Color) -> chess.Board:
+    """Copy of `board` with the turn set to `mover` and en passant cleared
+    (an ep square is only legal for the side that created it) — for probing
+    whether a specific capture would be legal."""
+    probe = board.copy(stack=False)
+    probe.ep_square = None
+    probe.turn = mover
+    return probe
+
+
+def _capture_is_legal(probe: chess.Board, from_sq: chess.Square,
+                      to_sq: chess.Square) -> bool:
+    """Would moving from `from_sq` to `to_sq` be legal for the side to move
+    on `probe`?  A pawn capture on the last rank needs a promotion move."""
+    piece = probe.piece_at(from_sq)
+    if (piece is not None and piece.piece_type == chess.PAWN
+            and chess.square_rank(to_sq) in (0, 7)):
+        move = chess.Move(from_sq, to_sq, promotion=chess.QUEEN)
+    else:
+        move = chess.Move(from_sq, to_sq)
+    return move in probe.legal_moves
+
+
 def detect_hanging(board: chess.Board, side: chess.Color) -> list[Fact]:
     """Pieces of `side` that are attacked and undefended, or attacked by a
-    lower-value piece."""
+    lower-value piece.
+
+    Attackers are counted only if the capture is legal: probing on a copy
+    with the turn set to the attacker's side makes pinned attackers (and
+    non-evasions while that side is in check) generate as illegal.
+    """
     facts: list[Fact] = []
     enemy = not side
+    probe = _capture_probe(board, enemy)
     for square, piece in sorted(board.piece_map().items()):
         if piece.color != side or piece.piece_type == chess.KING:
             continue
-        attackers = board.attackers(enemy, square)
+        attackers = [a for a in board.attackers(enemy, square)
+                     if _capture_is_legal(probe, a, square)]
         if not attackers:
             continue
         defenders = board.attackers(side, square)
@@ -57,9 +87,11 @@ def detect_hanging(board: chess.Board, side: chess.Color) -> list[Fact]:
 
 def detect_fork(board: chess.Board, attacker: chess.Color) -> list[Fact]:
     """Pieces of `attacker` that attack two or more valuable or undefended
-    enemy pieces at once."""
+    enemy pieces at once, with a legal capture of each (a pinned forker
+    whose captures are all illegal is not a fork)."""
     facts: list[Fact] = []
     enemy = not attacker
+    probe = _capture_probe(board, attacker)
     for square, piece in sorted(board.piece_map().items()):
         if piece.color != attacker or piece.piece_type == chess.KING:
             continue
@@ -70,7 +102,8 @@ def detect_fork(board: chess.Board, attacker: chess.Color) -> list[Fact]:
                 continue
             valuable = PIECE_VALUES[target_piece.piece_type] >= PIECE_VALUES[chess.ROOK]
             undefended = not board.attackers(target_piece.color, target)
-            if valuable or undefended or target_piece.piece_type == chess.KING:
+            if (valuable or undefended or target_piece.piece_type == chess.KING) \
+                    and _capture_is_legal(probe, square, target):
                 targets.append(target)
         if len(targets) >= 2:
             facts.append(

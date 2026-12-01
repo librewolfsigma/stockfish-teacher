@@ -105,6 +105,56 @@ def test_pin_absolute_pinner_must_align_with_king() -> None:
     assert len(pins) == 1 and pins[0].data["pinner"] == "h5"
 
 
+# --- pinned attackers -----------------------------------------------------
+def test_hanging_ignores_pinned_attacker() -> None:
+    # 4k3/4b3/8/6N1/8/8/8/4R1K1 w - - 0 1 -- Be7 is pinned to Ke8 by Re1
+    # (Bxg5 would expose the king), so the knight on g5 is NOT hanging
+    fen = "4k3/4b3/8/6N1/8/8/8/4R1K1 w - - 0 1"
+    print("FEN", fen)
+    board, facts = analyse(fen=fen)
+    assert board.is_pinned(chess.BLACK, chess.E7)
+    hanging = facts_of_kind(facts, "hanging")
+    assert [f.data["square"] for f in hanging if f.side == chess.WHITE] == []
+
+
+def test_hanging_still_reports_unpinned_attacker() -> None:
+    # k7/4b3/8/6N1/8/8/8/4R1K1 w - - 0 1 -- same shape, black king on a8:
+    # Be7 is unpinned, Bxg5 is legal, so the knight on g5 IS hanging
+    fen = "k7/4b3/8/6N1/8/8/8/4R1K1 w - - 0 1"
+    print("FEN", fen)
+    board, facts = analyse(fen=fen)
+    assert not board.is_pinned(chess.BLACK, chess.E7)
+    hanging = [f for f in facts_of_kind(facts, "hanging")
+               if f.side == chess.WHITE]
+    assert len(hanging) == 1 and hanging[0].data["square"] == "g5"
+    assert hanging[0].data["reason"] == "undefended"
+
+
+def test_fork_ignores_pinned_forker() -> None:
+    # 4k3/8/4n3/6R1/3Q4/8/8/4R2K b - - 0 1 -- Ne6 is pinned to Ke8 by Re1
+    # and has no legal moves, so it does not fork Qd4 and Rg5
+    fen = "4k3/8/4n3/6R1/3Q4/8/8/4R2K b - - 0 1"
+    print("FEN", fen)
+    board, facts = analyse(fen=fen)
+    assert board.is_pinned(chess.BLACK, chess.E6)
+    probe = board.copy()
+    probe.turn = chess.BLACK
+    assert list(probe.generate_legal_moves(chess.BB_SQUARES[chess.E6])) == []
+    assert facts_of_kind(facts, "fork") == []
+
+
+def test_fork_still_reports_unpinned_forker() -> None:
+    # k7/8/4n3/6R1/3Q4/8/8/4R2K b - - 0 1 -- same shape, black king on a8:
+    # Ne6 is unpinned and out of check, so the fork of Qd4 and Rg5 is real
+    fen = "k7/8/4n3/6R1/3Q4/8/8/4R2K b - - 0 1"
+    print("FEN", fen)
+    board, facts = analyse(fen=fen)
+    assert not board.is_pinned(chess.BLACK, chess.E6)
+    forks = [f for f in facts_of_kind(facts, "fork") if f.side == chess.BLACK]
+    assert len(forks) == 1 and forks[0].data["square"] == "e6"
+    assert {t.split(" on ")[1] for t in forks[0].data["targets"]} == {"d4", "g5"}
+
+
 def test_pin_negative_enemy_piece_behind() -> None:
     # 3r2k1/8/8/3N4/3q4/8/8/4K3 w - - 0 1  -- black queen behind: no pin fact
     board, facts = analyse({"e1": "K", "d5": "N", "d4": "q", "d8": "r", "g8": "k"})
