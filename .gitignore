@@ -6,3 +6,11 @@ build/
 dist/
 .venv/
 weights/
+
+# local workspace artifacts, never part of the product
+/bin/
+/.lc0env/
+/.downloads/
+/skills/
+/upload/
+/scripts/*.log

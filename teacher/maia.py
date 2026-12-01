@@ -57,7 +57,6 @@ def find_maia_weights(elo: int = DEFAULT_MAIA_ELO) -> str:
         candidates.append(env_path)
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     candidates.append(os.path.join(here, "weights", f"maia-{elo}.pb.gz"))
-    candidates.append(f"/home/z/my-project/bin/maia-{elo}.pb.gz")
     for path in candidates:
         if os.path.isfile(path):
             return path
