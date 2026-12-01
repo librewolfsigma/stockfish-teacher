@@ -383,3 +383,48 @@ exists. Report saved as `download/opera-game-review.txt`.
 
 
 
+
+## Reviewer round 3: five confirmed fixes (packaging, pinned attackers,
+## resignation, CI matrix, trapped)
+
+Executed the reviewer's 5-item prompt in order, one commit each:
+
+1. PACKAGING (`0343fd1`): `config.py` moved into the package
+   (`teacher/config.py`, git mv); the 11 `teacher/*.py` importers use
+   package-relative imports (`from .config import`, `from ..config import`
+   in the features subpackage) and the two test importers use
+   `from teacher.config import`. Verified for real: wheel rebuilt with
+   `pip wheel .`, installed into a fresh venv, and
+   `python -I -c "import teacher.cli"` imports from a foreign directory
+   (`wheel import ok: .../site-packages/teacher/cli.py`). CI gains a
+   `packaging` job that repeats exactly that check.
+2. PINNED ATTACKERS (`60e5af1`): `detect_hanging` and `detect_fork` now
+   count an attacker / fork target only if the capture is legal — probe on
+   a copy with the turn set to the attacker's side and ep cleared
+   (`_capture_probe` / `_capture_is_legal`; a pawn capture on the last
+   rank is probed as a promotion capture). Deliberate deviation from the
+   prompt: no blanket "skip if that side is in check" — `legal_moves`
+   already yields only evasions when the probed side is in check, so a
+   capture that answers the check stays correctly countable; a blanket
+   skip would create false "not hanging" facts. Tests print all four FENs
+   (the two reviewer FENs as negatives, two hand-built positives with the
+   black king moved to a8 so the positions are legal and unpinned).
+3. RESIGNATION (`9f20b48`): `play_game` sets the PGN Result to the
+   opponent's win on resignation ("0-1" when the player is White, "1-0"
+   as Black) instead of leaving "*". Tests: White plays e4, the opponent
+   answers, the player resigns -> `PGN Result header: 0-1`; resigning as
+   Black -> "1-0".
+4. CI (`ff79814`): the test job runs on a Python 3.11 + 3.12 matrix; the
+   packaging job stays on 3.12. No other OSes.
+5. TRAPPED (`552a8b3`): `detect_trapped` now plays each escape move on a
+   copy and probes the landing square on the resulting board. The
+   regression FEN was verified move by move first
+   (`scripts/verify_trapped.py`): the queen on e2 has NO safe escape —
+   and old and new really disagree here: Qd2 looks safe on the pre-move
+   board because the queen herself blocks the Rh2 rank line; moving to d2
+   unblocks the rook (`pre-attacked False -> post-attacked True`), so the
+   old rule counted 1 safe escape and missed the trap, the new rule
+   counts 0 and reports it. escape_count 11. The two existing trapped
+   tests still pass unchanged.
+
+Full suite after item 5: `115 passed, 3 skipped in 66.53s`.
