@@ -1,0 +1,67 @@
+"""Feature detector package: verified Facts about a position.
+
+Each module below exposes detectors that are pure functions of a
+python-chess Board and return a list of Facts.  Nothing here invents chess
+rules: attacks, pins, legal moves and checkmate all come from python-chess.
+"""
+from __future__ import annotations
+
+import chess
+
+from ..types import Fact, LineEval
+from . import king, material, pawns, tactics
+
+# Lower number = more important; used when an explanation can quote only a
+# couple of facts.
+FACT_ORDER = {
+    "mate_in_1": 0,
+    "mate_threat": 1,
+    "hanging": 2,
+    "trapped": 3,
+    "fork": 4,
+    "skewer": 5,
+    "discovered_attack": 6,
+    "material_change": 7,
+    "pin_absolute": 8,
+    "pin_relative": 9,
+    "back_rank_weakness": 10,
+    "missing_pawn_shield": 11,
+    "open_file_near_king": 12,
+    "passed_pawn": 13,
+    "isolated_pawn": 14,
+    "doubled_pawns": 15,
+    "material_balance": 16,
+}
+
+# Fact kinds that describe a DANGER for the side they are about (as opposed
+# to an OPPORTUNITY against the opponent).
+DANGER_KINDS = {
+    "hanging",
+    "trapped",
+    "mate_threat",
+    "skewer",
+    "pin_absolute",
+    "pin_relative",
+    "back_rank_weakness",
+    "missing_pawn_shield",
+    "open_file_near_king",
+}
+
+
+def collect_facts(board: chess.Board, line: LineEval | None = None) -> list[Fact]:
+    """Run every detector on `board` (and along `line`, when given)."""
+    return [
+        *material.detect(board, line),
+        *tactics.detect(board),
+        *king.detect(board),
+        *pawns.detect(board),
+    ]
+
+
+def sort_facts(facts: list[Fact]) -> list[Fact]:
+    """Most instructive facts first, for explanations that quote 1-2 facts."""
+    return sorted(facts, key=lambda f: FACT_ORDER.get(f.kind, 99))
+
+
+def facts_of_kind(facts: list[Fact], kind: str) -> list[Fact]:
+    return [f for f in facts if f.kind == kind]

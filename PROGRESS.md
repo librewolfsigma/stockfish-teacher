@@ -54,6 +54,37 @@ Acceptance criteria:
 
 ## Milestone 3 — feature detectors — DONE
 
+Files touched: `teacher/features/__init__.py`, `teacher/features/material.py`,
+`teacher/features/tactics.py`, `teacher/features/king.py`,
+`teacher/features/pawns.py`, `tests/positions.py`, `tests/test_features_material.py`,
+`tests/test_features_tactics.py`, `tests/test_features_king.py`,
+`tests/test_features_pawns.py`, `PROGRESS.md`.
+
+Decisions:
+
+- Detectors cover: material balance + change-along-line (stops at the first
+  quiet position, never mid-capture), hanging (undefended or lower-value
+  attacker), fork (2+ valuable/undefended targets), absolute and relative
+  pins (relative = friendlier, more valuable piece behind on the ray),
+  skewer (front piece at least as valuable as the back piece), discovered
+  attack (exactly one own blocker), mate in 1, mate threat after a null move
+  (only when not in check), trapped piece (no safe escape), back-rank
+  weakness, missing pawn shield, open/semi-open files near the king with an
+  enemy heavy piece on them, passed / isolated / doubled pawns.
+- Pin vs skewer share geometry; they are distinguished by which piece is
+  more valuable, so one position never double-fires as both.
+- All test positions are built square-by-square in `tests/positions.py`
+  (no FEN typed from memory); running that script prints the verified FEN
+  of every position for hand-checking.
+
+Acceptance criteria:
+
+- `pytest` passes: `74 passed in 11.84s`
+- Every detector has at least 2 positive and 2 negative tests on hand-built
+  positions (see the four test_features_*.py files, FENs in comments).
+- Evidence replay is tested: mate-in-1 and mate-threat facts replay to a
+  position where `is_checkmate()` is True.
+
 ## Milestone 4 — templates + explain — DONE
 
 ## Milestone 5 — why-not, threats, hints, cli — DONE
