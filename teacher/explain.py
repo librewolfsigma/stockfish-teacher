@@ -144,6 +144,7 @@ def review_pgn(
     for ply, node in enumerate(game.mainline()):
         move = node.move
         fen_before = board.fen()
+        board_before = board.copy(stack=False)
         before = analyse_cached(engine, cache, board, time_s=time_s)
         san = board.san(move)
         color = board.turn
@@ -162,7 +163,8 @@ def review_pgn(
         after = analyse_cached(engine, cache, board, time_s=time_s)
         classification = classify_move(move, best_line, after.lines[0], color)
 
-        facts_after = collect_facts(board, line=after.lines[0])
+        facts_after = collect_facts(board, line=after.lines[0],
+                                    before=board_before, played=move)
         entry = ReviewEntry(
             ply=ply, move_number=move_number, is_black=is_black, san=san,
             color=color, fen_before=fen_before, fen_after=board.fen(),

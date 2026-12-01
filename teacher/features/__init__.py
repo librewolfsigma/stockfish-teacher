@@ -48,10 +48,19 @@ DANGER_KINDS = {
 }
 
 
-def collect_facts(board: chess.Board, line: LineEval | None = None) -> list[Fact]:
-    """Run every detector on `board` (and along `line`, when given)."""
+def collect_facts(
+    board: chess.Board,
+    line: LineEval | None = None,
+    before: chess.Board | None = None,
+    played: chess.Move | None = None,
+) -> list[Fact]:
+    """Run every detector on `board` (and along `line`, when given).
+
+    `before`/`played` describe the move that led to `board`; the material
+    delta is then measured from before that move (its own capture counts).
+    """
     return [
-        *material.detect(board, line),
+        *material.detect(board, line, before=before, played=played),
         *tactics.detect(board),
         *king.detect(board),
         *pawns.detect(board),

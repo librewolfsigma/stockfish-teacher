@@ -37,22 +37,41 @@ def _is_quiet(board: chess.Board) -> bool:
     return not any(board.is_capture(move) for move in board.legal_moves)
 
 
-def detect(board: chess.Board, line: LineEval | None = None) -> list[Fact]:
+def detect(
+    board: chess.Board,
+    line: LineEval | None = None,
+    before: chess.Board | None = None,
+    played: chess.Move | None = None,
+) -> list[Fact]:
+    """Material facts for `board` (and along `line` when given).
+
+    `before`/`played` describe the move that led to `board`: the delta
+    baseline then is the position BEFORE that move, so a capture made by
+    the played move itself counts too (Qxf7+ Kxf7 is a net loss of 8, not
+    9), and the played move's victim is included in `captured`.
+    """
     facts: list[Fact] = []
-    start_white = balance(board, chess.WHITE)
-    start_black = balance(board, chess.BLACK)
     facts.append(
         Fact(
             kind="material_balance",
             side=chess.WHITE,
-            data={"white_minus_black": start_white - start_black},
+            data={"white_minus_black": balance(board, chess.WHITE) - balance(board, chess.BLACK)},
         )
     )
     if line is None or not line.moves:
         return facts
 
+    base = board if before is None else before
+    start_white = balance(base, chess.WHITE)
+    start_black = balance(base, chess.BLACK)
+
     walked = board.copy()
     captured: list[str] = []
+    if before is not None and played is not None and before.is_capture(played):
+        victim_sq = _victim_square(before, played)
+        victim = before.piece_at(victim_sq)
+        if victim is not None:
+            captured.append(victim.symbol())
     plies = 0
     quiet = False
     for index, move in enumerate(line.moves):

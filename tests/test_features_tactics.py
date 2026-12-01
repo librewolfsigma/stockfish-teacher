@@ -146,6 +146,20 @@ def test_discovered_attack_on_queen() -> None:
     assert disc[0].data["target_is_king"] is False
 
 
+def test_discovered_starting_position_is_silent() -> None:
+    # in the start position every one-blocker ray ends on a defended pawn
+    # worth less than the slider: nothing is worth reporting
+    assert facts_of_kind(collect_facts(chess.Board()), "discovered_attack") == []
+
+
+def test_discovered_check_still_fires() -> None:
+    # 8/6k1/8/8/3N4/8/1B6/4K3 w - - 0 1  -- Nd4 masks Bb2's aim at the king g7
+    board, facts = analyse({"e1": "K", "b2": "B", "d4": "N", "g7": "k"})
+    disc = facts_of_kind(facts, "discovered_attack")
+    assert len(disc) == 1 and disc[0].side == chess.WHITE
+    assert disc[0].data["target_is_king"] is True
+
+
 def test_discovered_check() -> None:
     # 8/6k1/8/8/3N4/8/1B6/4K3 w - - 0 1  -- moving the knight unveils Bb2-g7
     board, facts = analyse({"e1": "K", "b2": "B", "d4": "N", "g7": "k"})
@@ -225,6 +239,21 @@ def test_trapped_negative_escape_available() -> None:
     # 6k1/8/8/8/8/8/6p1/6KN w - - 0 1  -- f2 is free: not trapped
     board, facts = analyse({"g1": "K", "h1": "N", "g8": "k", "g2": "p"})
     assert facts_of_kind(facts, "trapped") == []
+
+
+def test_knight_that_just_captured_is_not_trapped() -> None:
+    # after 1.e4 e5 2.Nf3 Nc6 3.Nxe5 it is BLACK to move: the white knight on
+    # e5 is attacked (Nc6, d7-pawn) but has 8 escapes if it were to move —
+    # never report it trapped just because its side is not to move.
+    board = chess.Board()
+    for san in ("e4", "e5", "Nf3", "Nc6", "Nxe5"):
+        board.push_san(san)
+    assert board.turn == chess.BLACK
+    probe = board.copy(stack=False)
+    probe.turn = chess.WHITE
+    escapes = list(probe.generate_legal_moves(chess.BB_SQUARES[chess.E5]))
+    assert len(escapes) == 8
+    assert facts_of_kind(collect_facts(board), "trapped") == []
 
 
 def test_trapped_negative_not_attacked() -> None:

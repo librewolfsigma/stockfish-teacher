@@ -244,3 +244,47 @@ dirs), `README.md` (CI badge).
 - Also verified the suite is engine-version tolerant: re-ran against
   Stockfish 19 after the sandbox lost the older binary — same `101 passed`.
 
+## Review fixes — false facts and material delta (4 bugs from external review)
+
+Files touched: `teacher/features/tactics.py`, `teacher/features/lines.py`,
+`teacher/features/material.py`, `teacher/features/__init__.py`,
+`teacher/explain.py`, `tests/test_features_tactics.py`,
+`tests/test_features_material.py`, `tests/test_review.py`. No new
+features, no refactors, no new dependencies.
+
+1. `detect_trapped` counted escapes with `generate_legal_moves()`, which
+   only yields moves for the side to move — pieces of the side that just
+   moved always showed 0 moves and were reported trapped. Escapes are now
+   probed on a copy with the turn set to the piece's side (en passant
+   cleared); when that side is in check nothing is reported. Regression:
+   after 1.e4 e5 2.Nf3 Nc6 3.Nxe5 the knight on e5 has 8 escapes and is
+   not trapped (`test_knight_that_just_captured_is_not_trapped`).
+2. `detect_discovered` matched any straight or diagonal ray to any slider
+   (14 false facts on the starting position). Rooks now only get
+   orthogonal rays, bishops diagonal rays, queens both; and a discovery is
+   only reported when the target is the enemy king, worth more than the
+   slider, or undefended. Regressions: starting position yields zero
+   (`test_discovered_starting_position_is_silent`); a real discovered
+   check still fires (`test_discovered_check_still_fires`).
+3. `material_change` was measured from the position AFTER the played move,
+   so the move's own capture was ignored (Qxf7+ Kxf7 read "lose 9"). The
+   delta baseline is now the position before the played move via
+   `collect_facts(..., before=..., played=...)`, and the played move's
+   victim joins `captured`. Regression:
+   `test_material_delta_counts_the_played_move` pins -800 (with before)
+   vs -900 (legacy path).
+4. Whole-review regression `test_qxf7_block_no_false_trapped_and_net_8`:
+   reviewing `1. e4 e5 2. Qh5 Nc6 3. Qxf7+ Kxf7 4. Nf3`, the Qxf7+ block
+   contains no "trapped" and says "8 points".
+
+Full suite with the fixes (Stockfish 19, no lc0 installed in this
+sandbox — the 3 Maia tests self-skip): `103 passed, 3 skipped in 62.92s`.
+Real CLI output for the Qxf7+ game after the fixes:
+
+```
+Move 3. Qxf7+?? (blunder)
+What happened: Your queen on f7 is attacked by the piece(s) on e8 and is undefended. Your king is missing its pawn shield on ['e2'].
+Why it matters: after 3...Kxf7 4. c3 Ke8 5. Nf3 d5 6. exd5 your win chance falls from 49% to 3%; You lose 8 points of material (pawn and queen)
+Better: Bc4 because it is the engine's top choice (win chance 49%)
+```
+

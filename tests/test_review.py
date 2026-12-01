@@ -40,3 +40,16 @@ def test_cache_is_reused_across_moves(engine: Engine) -> None:
     # the position after each move is re-analysed as the "before" of the next
     assert cache.stats()["hits"] >= 1
     assert cache.stats()["misses"] >= 7
+
+
+def test_qxf7_block_no_false_trapped_and_net_8(engine: Engine) -> None:
+    """Regression: the whole-review claims must hold on the printed text.
+
+    The queen on f7 is attacked but NOT trapped (it was White's move —
+    python-chess generates legal moves only for the side to move), and the
+    material sentence must count the played move's own capture: net 8, not 9.
+    """
+    entries = review_pgn(PGN, engine)
+    block = entries[4].render()  # 3. Qxf7+
+    assert "trapped" not in block
+    assert "8 points" in block

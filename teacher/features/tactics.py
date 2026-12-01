@@ -135,7 +135,19 @@ def detect_mate_threat(board: chess.Board) -> list[Fact]:
 def detect_trapped(board: chess.Board, side: chess.Color) -> list[Fact]:
     """Attacked pieces of `side` (not pawns/kings, not pinned) with no safe
     escape: every move lands on an attacked square, unless it captures at
-    least its own value."""
+    least its own value.
+
+    generate_legal_moves() only yields moves for the side to move, so for a
+    piece of the side that just moved we probe on a copy with the turn set
+    to `side` (en passant cleared: it is only legal for the side that
+    created it).  If `side` is in check every non-king move is illegal and
+    the question is meaningless, so nothing is reported.
+    """
+    probe = board.copy(stack=False)
+    probe.ep_square = None
+    probe.turn = side
+    if probe.is_check():
+        return []
     facts: list[Fact] = []
     enemy = not side
     for square, piece in sorted(board.piece_map().items()):
@@ -145,10 +157,10 @@ def detect_trapped(board: chess.Board, side: chess.Color) -> list[Fact]:
             continue  # a pinned piece cannot move because of a pin, not a trap
         if not board.attackers(enemy, square):
             continue
-        moves = list(board.generate_legal_moves(chess.BB_SQUARES[square]))
+        moves = list(probe.generate_legal_moves(chess.BB_SQUARES[square]))
         safe = 0
         for move in moves:
-            victim = board.piece_at(move.to_square)
+            victim = probe.piece_at(move.to_square)
             winning_capture = victim is not None and PIECE_VALUES[victim.piece_type] >= PIECE_VALUES[piece.piece_type]
             if not board.is_attacked_by(enemy, move.to_square) or winning_capture:
                 safe += 1

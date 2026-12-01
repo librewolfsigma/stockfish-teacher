@@ -72,3 +72,28 @@ def test_quiet_line_reports_no_change() -> None:
 def test_no_line_means_no_change_fact() -> None:
     board, facts = analyse({"e1": "K", "e4": "P", "g8": "k"})
     assert facts_of_kind(facts, "material_change") == []
+
+
+def test_material_delta_counts_the_played_move() -> None:
+    # 3.Qxf7+ Kxf7: the played move itself wins the f7 pawn and the reply
+    # takes the queen — net for White is -800 (lose 8), never -900.
+    before = chess.Board()
+    for san in ("e4", "e5", "Qh5", "Nc6"):
+        before.push_san(san)
+    played = before.parse_san("Qxf7")
+    after = before.copy(stack=False)
+    after.push(played)
+    walked = after.copy(stack=False)  # parse each reply on its own position
+    kxf7 = walked.parse_san("Kxf7")
+    walked.push(kxf7)
+    nf3 = walked.parse_san("Nf3")
+    line = LineEval(moves=[kxf7, nf3], cp=None, mate=None, depth=10)
+    facts = collect_facts(after, line, before=before, played=played)
+    fact = facts_of_kind(facts, "material_change")[0]
+    assert fact.data["delta_white_minus_black"] == -800
+    assert fact.data["captured"] == ["p", "Q"]
+    assert fact.side == chess.BLACK
+    # without before/played the old baseline (after the played move) loses
+    # the +100 the capture already won: that is the bug this test pins.
+    legacy = collect_facts(after, line)
+    assert facts_of_kind(legacy, "material_change")[0].data["delta_white_minus_black"] == -900

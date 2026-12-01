@@ -136,7 +136,12 @@ def detect_skewers(board: chess.Board, victim_side: chess.Color) -> list[Fact]:
 
 def detect_discovered(board: chess.Board, attacker: chess.Color) -> list[Fact]:
     """Own sliders whose line to an enemy piece is blocked by exactly one own
-    piece: moving that piece away unleashes the slider."""
+    piece: moving that piece away unleashes the slider.
+
+    Rooks get orthogonal rays, bishops diagonal rays, queens both.  Only
+    discoveries that matter are reported: the target is the enemy king, or
+    worth more than the slider, or undefended.
+    """
     facts: list[Fact] = []
     enemy = not attacker
     for slider_sq, slider in sorted(board.piece_map().items()):
@@ -148,6 +153,17 @@ def detect_discovered(board: chess.Board, attacker: chess.Color) -> list[Fact]:
                 continue
             step = _ray_step(slider_sq, target)
             if step is None:
+                continue
+            straight = step[0] == 0 or step[1] == 0
+            if slider.piece_type == chess.ROOK and not straight:
+                continue
+            if slider.piece_type == chess.BISHOP and straight:
+                continue
+            if not (
+                target_piece.piece_type == chess.KING
+                or PIECE_VALUES[target_piece.piece_type] > PIECE_VALUES[slider.piece_type]
+                or not board.attackers(enemy, target)
+            ):
                 continue
             blockers: list[chess.Square] = []
             for square in _walk(board, slider_sq, step):
