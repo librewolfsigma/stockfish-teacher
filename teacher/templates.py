@@ -30,10 +30,6 @@ def _side_words(fact: Fact, perspective: chess.Color) -> tuple[str, str]:
     return f"{name}'s", name
 
 
-def _piece_name(symbol: str) -> str:
-    return chess.piece_name(chess.Piece.from_symbol(symbol).piece_type)
-
-
 def _hanging_extra(fact: Fact, perspective: chess.Color) -> dict:
     n = fact.data["defender_count"]
     defended = "undefended" if n == 0 else f"defended by only {n} piece(s)"
@@ -47,18 +43,46 @@ def _mate_threat_extra(fact: Fact, perspective: chess.Color) -> dict:
     return {}
 
 
+_COUNT_WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
+
+
+def _summary(symbols: list[str]) -> str:
+    '"a queen and two pawns": counts by type, most valuable first.'
+    order = [chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT, chess.PAWN]
+    counts: dict[int, int] = {}
+    for symbol in symbols:
+        ptype = chess.Piece.from_symbol(symbol).piece_type
+        counts[ptype] = counts.get(ptype, 0) + 1
+    parts = []
+    for ptype in order:
+        n = counts.get(ptype, 0)
+        if n:
+            name = chess.piece_name(ptype)
+            parts.append(f"a {name}" if n == 1
+                         else f"{_COUNT_WORDS.get(n, n)} {name}s")
+    return _join(parts)
+
+
 def _material_change_extra(fact: Fact, perspective: chess.Color) -> dict:
     points = abs(fact.data["delta_white_minus_black"]) / 100
     points_str = f"{points:g}"
-    names = [_piece_name(s) for s in fact.data["captured"]]
-    if len(names) >= 5:
+    symbols = fact.data["captured"]
+    if len(symbols) >= 5:
         # a long engine line can chain nine captures for a net of half a
         # point; itemising every piece buries the number
         detail = " in the sequence of captures"
-    elif names:
-        detail = f" ({_join(names)})"
     else:
-        detail = ""
+        # captured symbols keep their case, so ownership is known: name the
+        # trade ("a queen for a pawn") instead of an ambiguous flat list
+        reader_is_white = perspective == chess.WHITE
+        lost = [s for s in symbols if s.isupper() == reader_is_white]
+        gained = [s for s in symbols if s.isupper() != reader_is_white]
+        if lost and gained:
+            detail = f" ({_summary(lost)} for {_summary(gained)})"
+        elif lost or gained:
+            detail = f" ({_summary(lost or gained)})"
+        else:
+            detail = ""
     # fact.side is the WINNER; the sentence is always about the reader
     reader_wins = fact.side == perspective
     return {"side_name": "You", "verb": "win" if reader_wins else "lose",

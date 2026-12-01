@@ -334,4 +334,52 @@ computed by `_material_change_extra`. Regression:
 `test_long_capture_sequence_is_summarised`. Full suite after the fix:
 `107 passed, 3 skipped in 62.50s`.
 
+## Reviewer round 2: trade wording, cause-only facts, concrete Better lines
+
+The second external review of the Qxf7+ output asked for three things, all
+implemented in `teacher/templates.py` + `teacher/explain.py`:
+
+1. Material names the trade. Captured symbols keep their case (victim
+   colour), so the sentence now says "You lose 8 points of material
+   (a queen for a pawn)" instead of the ambiguous "(pawn and queen)";
+   multi-piece trades read "a knight and a pawn for a bishop"; five or
+   more captures stay summarised ("in the sequence of captures").
+   `_material_change_extra` splits the capture list into pieces the reader
+   lost and gained. Regressions: `test_one_point_is_singular`,
+   `test_long_capture_sequence_is_summarised` (updated with
+   ownership-consistent data).
+2. "What happened" shows causes only. Facts must touch the played move
+   (from/to squares), the immediate reply's squares, or be causal by
+   definition (`ALWAYS_CAUSAL_KINDS`: material_change, material_balance,
+   mate_threat). The irrelevant "missing its pawn shield on e2" is gone
+   from the Qxf7+ block; the 15...Nxd7 skewer (queen on e6, untouched by
+   the move) is gone too, while the 16...Nxb8 open-file and shield notes
+   stay because the knight really vacated d7. Regressions: new asserts in
+   `test_blunder_gets_full_block` ("pawn shield" absent, trade wording
+   present).
+3. The Better line states what the best move DOES. The reason cascade in
+   `_best_move_reason` gained three verified steps between "stops mate"
+   and the fallback: it creates a mate threat (`mate_threat` fact after
+   the move — "it threatens Qxf7#" for the scholar position), it saves an
+   attacked own piece ("it moves/defends the attacked queen"), it forks
+   ("it forks the king and the queen"), and it attacks a newly
+   under-defended piece. `why_not._best_reason` now delegates to the same
+   cascade (its duplicated copy and the engine-call fallback helper are
+   gone). Scholar regression: `qxf7.better == "Better: Bc4 because it
+   threatens Qxf7#"`. The generic fallback remains for quiet prophylaxis
+   moves (Opera 9...b5: "Kd8 because it is the engine's top choice").
+
+Bonus fix found while probing: absolute pins reported the wrong pinner —
+`detect_pins` picked ANY slider attacking the pinned square, so after
+3.Bc4 the f7 pawn (pinned to Ke8 by the h5 queen along the king ray) was
+reported "pinned ... by the piece on c4", a false claim. The pinner now
+must be the slider whose ray continues from the square into the king.
+Regression: `test_pin_absolute_pinner_must_align_with_king`.
+
+Full suite: `108 passed, 3 skipped in 63.10s`. Opera Game re-review:
+blocks are cause-only, material reads "a knight and a pawn for a bishop"
+/ "in the sequence of captures", Better lines concrete where a motif
+exists. Report saved as `download/opera-game-review.txt`.
+
+
 

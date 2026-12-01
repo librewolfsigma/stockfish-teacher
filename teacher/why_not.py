@@ -10,9 +10,9 @@ import chess
 
 from config import DEEP_MULTI_PV, DEEP_TIME_S
 from .cache import AnalysisCache
-from .classify import classify_move, line_win_percent
+from .classify import classify_move
 from .engine import Engine
-from .explain import analyse_cached
+from .explain import _best_move_reason, analyse_cached
 from .features import DANGER_KINDS, collect_facts, sort_facts
 from .templates import BETTER, render_fact
 from .types import Analysis, Fact
@@ -89,7 +89,7 @@ def why_not(fen: str, move_str: str, engine: Engine, cache: AnalysisCache | None
 
     if best_move is not None and move == best_move:
         facts_before = collect_facts(board)
-        reason = _best_reason(engine, cache, board, move, color, facts_before)
+        reason = _best_reason(board, move, color, facts_before, best_line)
         return BETTER.format(best_san=san, reason=reason)
 
     board.push(move)
@@ -116,42 +116,16 @@ def why_not(fen: str, move_str: str, engine: Engine, cache: AnalysisCache | None
         board.pop()
         best_san = board.san(best_move)
         facts_before = collect_facts(board)
-        reason = _best_reason(engine, cache, board, best_move, color, facts_before)
+        reason = _best_reason(board, best_move, color, facts_before, best_line)
         parts.append(BETTER.format(best_san=best_san, reason=reason))
     return " ".join(parts)
 
 
-def _best_reason(engine: Engine, cache: AnalysisCache | None,
-                 board: chess.Board, move: chess.Move, color: chess.Color,
-                 facts_before: list[Fact]) -> str:
-    """Verified reason for the engine's choice, same logic as the reviewer."""
-    opponent = not color
-    for fact in facts_before:
-        if fact.kind == "mate_in_1" and fact.side == color and fact.data["uci"] == move.uci():
-            return f"it mates in one ({fact.data['san']})"
-    if board.is_capture(move):
-        target = chess.square_name(move.to_square)
-        for fact in facts_before:
-            if (fact.kind == "hanging" and fact.side == opponent
-                    and fact.data["square"] == target):
-                return f"it wins the {fact.data['piece']} on {target}, which is hanging"
-    threats = [f for f in facts_before if f.kind == "mate_threat" and f.side == opponent]
-    if threats:
-        after = board.copy()
-        after.push(move)
-        if not any(f.kind == "mate_threat" for f in collect_facts(after)):
-            return f"it stops {threats[0].data['san']}"
-    win_pct = line_win_percent(_analysis_line(engine, cache, board, move), color)
-    return f"it is the engine's top choice (win chance {win_pct:.0f}%)"
-
-
-def _analysis_line(engine: Engine, cache: AnalysisCache | None,
-                   board: chess.Board, move: chess.Move):
-    """Best line after playing `move` (used only for the fallback reason)."""
-    probe = board.copy()
-    probe.push(move)
-    analysis = _analyse_position(engine, cache, probe)
-    return analysis.lines[0]
+def _best_reason(board: chess.Board, move: chess.Move, color: chess.Color,
+                 facts_before: list[Fact], best_line: LineEval) -> str:
+    """Verified reason for the engine's choice — the same cascade the
+    reviewer uses (mate, hanging win, mate stop, save, fork, attack)."""
+    return _best_move_reason(board, move, color, facts_before, best_line)
 
 
 def threats(fen: str, engine: Engine, cache: AnalysisCache | None = None) -> str:

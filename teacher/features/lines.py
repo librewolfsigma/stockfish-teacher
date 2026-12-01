@@ -50,11 +50,21 @@ def detect_pins(board: chess.Board, pinned_side: chess.Color) -> list[Fact]:
         if piece.color != pinned_side or piece.piece_type == chess.KING:
             continue
         if board.is_pinned(pinned_side, square):
-            pinner = next(
-                (a for a in board.attackers(enemy, square)
-                 if board.piece_at(a).piece_type in SLIDERS),
-                None,
-            )
+            # the pinner is the slider whose ray, continued beyond the
+            # pinned piece, hits the pinned side's king — not just any
+            # slider that happens to attack the square
+            king_sq = board.king(pinned_side)
+            pinner = None
+            for a in board.attackers(enemy, square):
+                if board.piece_at(a).piece_type not in SLIDERS:
+                    continue
+                step = _ray_step(a, square)
+                if step is None or king_sq is None:
+                    continue
+                beyond = _first_piece_beyond(board, square, step)
+                if beyond is not None and beyond[0] == king_sq:
+                    pinner = a
+                    break
             facts.append(
                 Fact(
                     kind="pin_absolute",

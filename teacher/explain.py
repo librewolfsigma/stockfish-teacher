@@ -2,7 +2,7 @@
 
 For every move:
     Move 12... Nxe4?? (blunder)
-    What happened: <1-2 verified facts>
+    What happened: <1-2 verified causes>
     Why it matters: <consequence along the engine line, shown in SAN>
     Better: <best move> because <verified fact>
 
@@ -18,12 +18,13 @@ from dataclasses import dataclass, field
 import chess
 import chess.pgn
 
-from config import REVIEW_TIME_S
+from config import PIECE_VALUES, REVIEW_TIME_S
 from .cache import AnalysisCache
 from .classify import MoveClassification, classify_move, line_win_percent
 from .engine import Engine
 from .features import DANGER_KINDS, collect_facts, sort_facts
 from .templates import (
+    _join,
     BETTER,
     LABEL_MARKS,
     MISSED_MATE_SENTENCE,
@@ -36,6 +37,10 @@ from .templates import (
 from .types import Analysis, Fact, LineEval
 
 FULL_BLOCK_LABELS = ("inaccuracy", "mistake", "blunder")
+
+# facts that quantify the mistake or name the ignored threat are causes by
+# definition; every other fact must touch the played move or the reply
+ALWAYS_CAUSAL_KINDS = {"material_change", "material_balance", "mate_threat"}
 
 
 def analyse_cached(
@@ -116,14 +121,55 @@ def _best_move_reason(
             if (fact.kind == "hanging" and fact.side == opponent
                     and fact.data["square"] == target):
                 return f"it wins the {fact.data['piece']} on {target}, which is hanging"
+    after_board = board.copy()
+    after_board.push(best_move)
+    after_facts = collect_facts(after_board)
     # 3) it defuses the opponent's mate threat (re-verified after the move)
     threats = [f for f in facts_before if f.kind == "mate_threat" and f.side == opponent]
-    if threats:
-        after = board.copy()
-        after.push(best_move)
-        if not any(f.kind == "mate_threat" for f in collect_facts(after)):
-            return f"it stops {threats[0].data['san']}"
-    # 4) fallback: the engine's own evaluation (a verified number)
+    if threats and not any(f.kind == "mate_threat" for f in after_facts):
+        return f"it stops {threats[0].data['san']}"
+    # 4) it creates a mate threat of its own (the fact is verified: with a
+    # pass the threat move mates)
+    own_threats = [f for f in after_facts
+                   if f.kind == "mate_threat" and f.side == color]
+    if own_threats:
+        return f"it threatens {own_threats[0].data['san']}"
+    # 5) it saves one of the reader's attacked pieces
+    own_hanging = sorted(
+        (f for f in facts_before if f.kind == "hanging" and f.side == color),
+        key=lambda f: -PIECE_VALUES[
+            chess.Piece.from_symbol(f.pieces[0]).piece_type],
+    )
+    for fact in own_hanging:
+        sq = fact.data["square"]
+        if not any(f.kind == "hanging" and f.side == color
+                   and f.data["square"] == sq for f in after_facts):
+            if best_move.from_square == chess.parse_square(sq):
+                return f"it moves the attacked {fact.data['piece']} away from {sq}"
+            return f"it saves the attacked {fact.data['piece']} on {sq}"
+    # 6) it forks the opponent with the piece it just moved
+    to_sq = chess.square_name(best_move.to_square)
+    for fact in after_facts:
+        if (fact.kind == "fork" and fact.side == color
+                and fact.data["square"] == to_sq):
+            return f"it forks the {_join(fact.data['targets'])}"
+    # 7) it brings more attackers to an opponent piece than can defend it
+    already = {f.data["square"] for f in facts_before
+               if f.kind == "hanging" and f.side == opponent}
+    newly = sorted(
+        (f for f in after_facts
+         if f.kind == "hanging" and f.side == opponent
+         and f.data["square"] not in already),
+        key=lambda f: -PIECE_VALUES[
+            after_board.piece_at(chess.parse_square(f.data["square"])).piece_type],
+    )
+    if newly:
+        fact = newly[0]
+        n = fact.data["defender_count"]
+        state = ("which is undefended" if n == 0
+                 else f"defended by only {n} piece{'s' if n != 1 else ''}")
+        return f"it attacks the {fact.data['piece']} on {fact.data['square']}, {state}"
+    # 8) fallback: the engine's own evaluation (a verified number)
     pct = line_win_percent(best_line, color)
     return f"it is the engine's top choice (win chance {pct:.0f}%)"
 
@@ -172,7 +218,7 @@ def review_pgn(
             best_line_before=best_line, best_line_after=after.lines[0],
             classification=classification, facts=facts_after,
         )
-        _fill_block(entry, board, after, best_san, reason)
+        _fill_block(entry, board, after, best_san, reason, played=move)
         entries.append(entry)
     return entries
 
@@ -183,6 +229,7 @@ def _fill_block(
     after: Analysis,
     best_san: str | None,
     reason: str,
+    played: chess.Move | None = None,
 ) -> None:
     """Fill What happened / Why it matters / Better for weak moves."""
     color = entry.color
@@ -190,8 +237,21 @@ def _fill_block(
     flagged = entry.classification.missed_mate or entry.classification.walked_into_mate
     if not (weak or flagged):
         return
+    refutation = after.lines[0]
+    relevant: set[int] = set()
+    if played is not None:
+        relevant.add(played.from_square)
+        relevant.add(played.to_square)
+    if refutation.moves:
+        reply = refutation.moves[0]
+        relevant.add(reply.from_square)
+        relevant.add(reply.to_square)
+    causes = [f for f in entry.facts
+              if f.kind in ALWAYS_CAUSAL_KINDS
+              or not f.squares
+              or relevant.intersection(f.squares)]
     dangers = sort_facts(
-        f for f in entry.facts
+        f for f in causes
         if f.kind in DANGER_KINDS and f.side == color
     )
     sentences = [render_fact(f, color) for f in dangers[:2]]
@@ -220,8 +280,8 @@ def _fill_block(
     entry.what_happened = sentences
 
     if entry.classification.label in FULL_BLOCK_LABELS:
-        refutation = after.lines[0]
-        if refutation.moves:
+        shown = refutation.moves[:6]
+        if shown:
             shown = refutation.moves[:6]
             line_san = board_after.variation_san(shown)
             before_pct = entry.classification.win_pct_before

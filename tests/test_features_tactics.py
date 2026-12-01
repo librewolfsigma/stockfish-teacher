@@ -94,6 +94,17 @@ def test_pin_relative_to_queen() -> None:
     assert pins[0].data["pinner"] == "d8" and pins[0].data["shield"] == "queen on d4"
 
 
+def test_pin_absolute_pinner_must_align_with_king() -> None:
+    # after 1.e4 e5 2.Qh5 Nc6 3.Bc4 the f7 pawn is pinned to Ke8 by the
+    # QUEEN on h5 (king ray e8-f7-g6-h5); the bishop on c4 also attacks f7
+    # but is off that ray and must not be reported as the pinner
+    board, facts = analyse({"e1": "K", "h5": "Q", "c4": "B", "e8": "k",
+                            "c6": "n", "e5": "p", "f7": "p"})
+    assert board.is_pinned(chess.BLACK, chess.F7)
+    pins = facts_of_kind(facts, "pin_absolute")
+    assert len(pins) == 1 and pins[0].data["pinner"] == "h5"
+
+
 def test_pin_negative_enemy_piece_behind() -> None:
     # 3r2k1/8/8/3N4/3q4/8/8/4K3 w - - 0 1  -- black queen behind: no pin fact
     board, facts = analyse({"e1": "K", "d5": "N", "d4": "q", "d8": "r", "g8": "k"})

@@ -22,6 +22,14 @@ def test_blunder_gets_full_block(engine: Engine) -> None:
     assert qxf7.why_it_matters is not None
     assert "win chance falls from" in qxf7.why_it_matters
     assert qxf7.better is not None and qxf7.better.startswith("Better: ")
+    # material names the trade, not an ambiguous flat list
+    assert "a queen for a pawn" in qxf7.why_it_matters
+    # What happened shows only causes: the pawn shield has nothing to do
+    # with Qxf7+ dropping the queen
+    assert "pawn shield" not in qxf7.render()
+    # the Better line states what the best move does (Bc4 defends f7, so
+    # Qxf7# is a verified mate threat), not the generic fallback
+    assert qxf7.better == "Better: Bc4 because it threatens Qxf7#"
 
 
 def test_best_move_stays_one_line(engine: Engine) -> None:
@@ -81,25 +89,25 @@ def test_one_point_is_singular() -> None:
     fact = Fact(
         kind="material_change",
         side=chess.WHITE,
-        pieces=["P"],
-        data={"delta_white_minus_black": 100, "captured": ["P"]},
+        pieces=["p"],
+        data={"delta_white_minus_black": 100, "captured": ["p"]},
     )
-    assert "You lose 1 point of material (pawn)." in render_fact(fact, chess.BLACK)
-    assert "You win 1 point of material (pawn)." in render_fact(fact, chess.WHITE)
+    assert "You lose 1 point of material (a pawn)." in render_fact(fact, chess.BLACK)
+    assert "You win 1 point of material (a pawn)." in render_fact(fact, chess.WHITE)
 
 
 def test_long_capture_sequence_is_summarised() -> None:
     """Regression: a long engine line chains many captures for a tiny net;
     itemising all of them buries the number (Opera Game: nine pieces for
     0.6 points)."""
-    four = Fact(kind="material_change", side=chess.WHITE,
-                data={"delta_white_minus_black": 40,
-                      "captured": ["P", "N", "B", "R"]})
-    assert "You lose 0.4 points of material (pawn, knight, bishop and rook)." \
-        in render_fact(four, chess.BLACK)
+    trade = Fact(kind="material_change", side=chess.WHITE,
+                 data={"delta_white_minus_black": 100,
+                       "captured": ["n", "P", "P"]})
+    assert "You lose 1 point of material (a knight for two pawns)." \
+        in render_fact(trade, chess.BLACK)
     five = Fact(kind="material_change", side=chess.WHITE,
                 data={"delta_white_minus_black": 60,
-                      "captured": ["P", "N", "B", "R", "Q"]})
+                      "captured": ["p", "n", "b", "r", "q"]})
     text = render_fact(five, chess.BLACK)
     assert "in the sequence of captures" in text
     assert "(" not in text
