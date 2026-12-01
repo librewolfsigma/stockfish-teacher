@@ -121,6 +121,58 @@ Acceptance criteria:
 
 ## Milestone 5 — why-not, threats, hints, cli — DONE
 
+Files touched: `teacher/why_not.py`, `teacher/hints.py`, `teacher/cli.py`,
+`tests/test_why_not.py`, `tests/test_hints.py`, `tests/test_cli.py`,
+`tests/test_engine.py` (multipv order assertion corrected — see note),
+`tests/test_hints.py` (PINNED_FEN corrected: king must sit on the pin line),
+`PROGRESS.md`.
+
+Decisions:
+
+- `why_not` accepts SAN or UCI; for illegal moves it explains the verified
+  reason (piece pinned against the king — the pinner square is shown — or
+  king in check from a named square). For legal moves it labels the move,
+  shows Stockfish's refutation in SAN, quotes danger facts and the material
+  sentence, and ends with `Better: <move> because <verified fact>`.
+- `threats` passes first (null move), then reports what the opponent would
+  do — including mate in 1, rendered from the passed position's facts.
+- `hint` levels: 1 theme (Lichess theme vocabulary), 2 squares/piece, 3 the
+  engine's move at HINT_TIME_S.
+- A pinned piece is excluded from the `trapped` detector: it cannot move
+  because of a pin (that fact is reported separately), not because it is
+  trapped.
+- Test-note: at a fixed 0.8 s budget the cp values of multipv lines 2-3 can
+  be stale (they finish their iterations at different depths), so the
+  start-position test asserts three DISTINCT best moves instead of strict
+  cp ordering.
+
+Acceptance criteria: `pytest` passes: `95 passed in 56.54s` (run with
+milestone 6). Real CLI output:
+
+```
+$ python -m teacher.cli threats "r5k1/5ppp/8/8/8/8/5PPP/6K1 w - - 0 1"
+Black can deliver mate in one: Ra1#. If you do nothing, Stockfish plays 1...Ra1#.
+$ python -m teacher.cli hint <scholar-fen> 3
+Play Qxf7# — it forces mate.
+```
+
 ## Milestone 6 — opponent mode — DONE
+
+Files touched: `teacher/play.py`, `tests/test_play.py`, `PROGRESS.md`.
+
+Decisions:
+
+- The opponent is a separate `Engine(limit_strength=True, elo=n)` instance;
+  `Engine.__enter__` clamps Elo to the range the engine reports
+  (Stockfish 19 here: 1320–3190) and sets UCI_LimitStrength=true.
+  `analysis_allowed` is False on that instance: every analyse() call raises
+  RuntimeError, so the playing engine can never be used to analyse
+  (`tests/test_play.py::test_opponent_engine_refuses_analysis`).
+- Human moves come from a callback (tests) or stdin SAN/UCI (interactive);
+  the finished game is returned as a python-chess PGN.
+
+Acceptance criteria: covered by the same green run: `95 passed in 56.46s`
+(`test_play_game_opponent_moves` plays 6 plies at Elo 1320; the opponent
+produced its own moves on its turns).
 
 ## Milestone 7 — optional Maia opponent — awaiting user decision

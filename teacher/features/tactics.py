@@ -303,6 +303,8 @@ def detect_trapped(board: chess.Board, side: chess.Color) -> list[Fact]:
     for square, piece in sorted(board.piece_map().items()):
         if piece.color != side or piece.piece_type in (chess.KING, chess.PAWN):
             continue
+        if board.is_pinned(side, square):
+            continue  # a pinned piece cannot move because of a pin, not a trap
         if not board.attackers(enemy, square):
             continue
         moves = list(board.generate_legal_moves(chess.BB_SQUARES[square]))
