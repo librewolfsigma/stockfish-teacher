@@ -158,6 +158,13 @@ Play Qxf7# — it forces mate.
 
 ## Milestone 6 — opponent mode — DONE
 
+Post-completion cleanup: `tactics.py` grew past the ~300-line limit, so the
+ray-geometry detectors (absolute/relative pins, skewers, discovered attacks)
+moved to `teacher/features/lines.py`; `tactics.py` keeps hanging, fork,
+mates and trapped pieces and delegates to `lines.detect()`.  Re-ran the full
+suite after the split: `95 passed in 56.47s`; every source file is now under
+250 lines.
+
 Files touched: `teacher/play.py`, `tests/test_play.py`, `PROGRESS.md`.
 
 Decisions:
