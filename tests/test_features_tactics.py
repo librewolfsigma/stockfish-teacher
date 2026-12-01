@@ -296,6 +296,23 @@ def test_trapped_black_knight_h8() -> None:
     assert trapped[0].data["square"] == "h8"
 
 
+def test_trapped_evaluates_landings_after_the_move() -> None:
+    # 3r1b2/3b2pr/p2k4/1p2N2P/5Q2/4Pp2/QBP1q2R/2R3K1 w - - 2 33 -- the
+    # queen on e2 looks able to slip to d2 on the pre-move board (nothing
+    # attacks d2 yet: the queen herself blocks the Rh2 rank line), but
+    # moving there unblocks the rook.  Every landing square is met; the
+    # queen is genuinely trapped (verified move by move in
+    # scripts/verify_trapped.py).
+    fen = "3r1b2/3b2pr/p2k4/1p2N2P/5Q2/4Pp2/QBP1q2R/2R3K1 w - - 2 33"
+    print("FEN", fen)
+    facts = analyse(fen=fen)[1]
+    trapped = [f for f in facts_of_kind(facts, "trapped")
+               if f.data["square"] == "e2"]
+    assert len(trapped) == 1 and trapped[0].side == chess.BLACK
+    assert trapped[0].pieces == ["q"]
+    assert trapped[0].data["escape_count"] == 11
+
+
 def test_trapped_negative_escape_available() -> None:
     # 6k1/8/8/8/8/8/6p1/6KN w - - 0 1  -- f2 is free: not trapped
     board, facts = analyse({"g1": "K", "h1": "N", "g8": "k", "g2": "p"})

@@ -167,9 +167,12 @@ def detect_mate_threat(board: chess.Board) -> list[Fact]:
 
 def detect_trapped(board: chess.Board, side: chess.Color) -> list[Fact]:
     """Attacked pieces of `side` (not pawns/kings, not pinned) with no safe
-    escape: every move lands on an attacked square, unless it captures at
-    least its own value.
+    escape: every move leaves the piece attacked on its landing square,
+    unless it captures at least its own value.
 
+    Escapes are evaluated on the board AFTER the move (each legal move is
+    played on a copy and the landing square probed there); the pre-move
+    board misses traps where the vacated square opens a new attack line.
     generate_legal_moves() only yields moves for the side to move, so for a
     piece of the side that just moved we probe on a copy with the turn set
     to `side` (en passant cleared: it is only legal for the side that
@@ -195,7 +198,9 @@ def detect_trapped(board: chess.Board, side: chess.Color) -> list[Fact]:
         for move in moves:
             victim = probe.piece_at(move.to_square)
             winning_capture = victim is not None and PIECE_VALUES[victim.piece_type] >= PIECE_VALUES[piece.piece_type]
-            if not board.is_attacked_by(enemy, move.to_square) or winning_capture:
+            after = probe.copy(stack=False)
+            after.push(move)
+            if not after.is_attacked_by(enemy, move.to_square) or winning_capture:
                 safe += 1
         if not moves or safe == 0:
             facts.append(
