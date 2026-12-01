@@ -1,0 +1,144 @@
+"""Sentence templates for verified facts.
+
+Templates only, with slots filled from Fact.data — no free-form generation.
+Derived slots (e.g. "the piece on c5", "undefended") are computed from
+Fact.data by small helpers, so a fact renders naturally from either player's
+perspective: "Your queen on d4 is attacked..." vs "Black's queen ...".
+"""
+from __future__ import annotations
+
+import chess
+
+from .types import Fact
+
+COLOR_NAMES = {chess.WHITE: "White", chess.BLACK: "Black"}
+
+
+def _join(names: list[str]) -> str:
+    if len(names) <= 1:
+        return "".join(names) if names else "?"
+    if len(names) == 2:
+        return f"{names[0]} and {names[1]}"
+    return ", ".join(names[:-1]) + f" and {names[-1]}"
+
+
+def _side_words(fact: Fact, perspective: chess.Color) -> tuple[str, str]:
+    """(possessive, subject) wording: ("Your", "you") for own facts."""
+    if fact.side == perspective:
+        return "Your", "you"
+    name = COLOR_NAMES[fact.side]
+    return f"{name}'s", name
+
+
+def _piece_name(symbol: str) -> str:
+    return chess.piece_name(chess.Piece.from_symbol(symbol).piece_type)
+
+
+def _hanging_extra(fact: Fact, perspective: chess.Color) -> dict:
+    n = fact.data["defender_count"]
+    defended = "undefended" if n == 0 else f"defended by only {n} piece(s)"
+    return {
+        "attackers": _join(fact.data["attacker_squares"]),
+        "defended_state": defended,
+    }
+
+
+def _mate_threat_extra(fact: Fact, perspective: chess.Color) -> dict:
+    return {}
+
+
+def _material_change_extra(fact: Fact, perspective: chess.Color) -> dict:
+    points = abs(fact.data["delta_white_minus_black"]) / 100
+    points_str = f"{points:g}"
+    captured = _join([_piece_name(s) for s in fact.data["captured"]]) or "capture"
+    # fact.side is the WINNER; the sentence is always about the reader
+    reader_wins = fact.side == perspective
+    return {"side_name": "You", "verb": "win" if reader_wins else "lose",
+            "points": points_str, "captured": captured}
+
+
+def _material_balance_extra(fact: Fact, perspective: chess.Color) -> dict:
+    diff = fact.data["white_minus_black"]
+    if perspective == chess.BLACK:
+        diff = -diff
+    points = abs(diff) / 100
+    # the balance fact is about the reviewing side, whoever that is
+    return {"verb": "up" if diff > 0 else "down", "points": f"{points:g}",
+            "side_name": COLOR_NAMES[perspective]}
+
+
+def _open_file_extra(fact: Fact, perspective: chess.Color) -> dict:
+    return {"openness": "open" if fact.data["open"] else "semi-open",
+            "heavy": _join(fact.data["heavy"])}
+
+
+def _discovered_extra(fact: Fact, perspective: chess.Color) -> dict:
+    return {"check_note": " — a discovered check" if fact.data["target_is_king"] else ""}
+
+
+def _doubled_extra(fact: Fact, perspective: chess.Color) -> dict:
+    return {"squares": _join(fact.data["squares"])}
+
+
+def _back_rank_extra(fact: Fact, perspective: chess.Color) -> dict:
+    return {
+        "escape_squares": _join(fact.data["escape_squares"]),
+        "enemy_heavy": _join(fact.data["enemy_heavy"]),
+    }
+
+
+KIND_TEMPLATES: dict[str, str] = {
+    "hanging": "{side_poss} {piece} on {square} is attacked by the piece(s) on {attackers} and is {defended_state}.",
+    "fork": "{side_name} has a fork: the {piece} on {square} attacks {targets}.",
+    "pin_absolute": "{side_poss} {pinned} is pinned against the king by the piece on {pinner}.",
+    "pin_relative": "{side_poss} {pinned} is pinned to the {shield} by the piece on {pinner}.",
+    "skewer": "{side_name} is skewered: the piece on {attacker} attacks the {front}, and the {back} stands behind it.",
+    "discovered_attack": "The {slider} is ready to hit the {target} as soon as the piece on {masker} moves{check_note}.",
+    "mate_in_1": "{side_name} can deliver mate in one: {san}.",
+    "mate_threat": "{side_name} threatens mate in one with {san} (if you do nothing).",
+    "trapped": "{side_poss} {piece} on {square} is trapped: {escape_count} legal move(s) and none of them is safe.",
+    "material_change": "{side_name} {verb} {points} points of material ({captured}).",
+    "material_balance": "{side_name} is {verb} {points} points of material.",
+    "back_rank_weakness": "{side_poss} king has no escape squares ({escape_squares} are all occupied) while the enemy rook or queen on {enemy_heavy} eyes the back rank.",
+    "missing_pawn_shield": "{side_poss} king is missing its pawn shield on {missing}.",
+    "open_file_near_king": "The {file}-file is {openness} near {side_poss} king, and the enemy rook or queen on {heavy} is on it.",
+    "passed_pawn": "{side_name} has a passed pawn on {square}.",
+    "isolated_pawn": "{side_poss} pawn on {square} is isolated.",
+    "doubled_pawns": "{side_poss} pawns are doubled on the {file}-file ({squares}).",
+}
+
+_DERIVED = {
+    "hanging": _hanging_extra,
+    "material_change": _material_change_extra,
+    "material_balance": _material_balance_extra,
+    "open_file_near_king": _open_file_extra,
+    "discovered_attack": _discovered_extra,
+    "doubled_pawns": _doubled_extra,
+    "back_rank_weakness": _back_rank_extra,
+    "mate_threat": _mate_threat_extra,
+}
+
+
+def render_fact(fact: Fact, perspective: chess.Color) -> str:
+    """Render one Fact as a sentence from `perspective`'s point of view."""
+    slots = dict(fact.data)
+    poss, _subj = _side_words(fact, perspective)
+    slots.setdefault("side_poss", poss)
+    slots.setdefault("side_name", COLOR_NAMES[fact.side])
+    derive = _DERIVED.get(fact.kind)
+    if derive is not None:
+        slots.update(derive(fact, perspective))
+    template = KIND_TEMPLATES[fact.kind]
+    return template.format(**slots)
+
+
+# --- templates for a reviewed move (spec output format) -------------------
+LABEL_MARKS = {"blunder": "??", "mistake": "?", "inaccuracy": "?!"}
+
+MOVE_HEADER = "Move {number}{dots} {san} ({label})"
+WHAT_HAPPENED = "What happened: {summary}"
+WHY_IT_MATTERS = "Why it matters: {consequence}"
+BETTER = "Better: {best_san} because {reason}"
+
+MISSED_MATE_SENTENCE = "{side_name} had a forced mate ({san}) and let it slip."
+WALKED_INTO_MATE_SENTENCE = "After this move {opponent_name} has a forced mate ({san})."

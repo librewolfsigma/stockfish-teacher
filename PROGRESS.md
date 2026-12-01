@@ -87,6 +87,38 @@ Acceptance criteria:
 
 ## Milestone 4 — templates + explain — DONE
 
+Files touched: `teacher/templates.py`, `teacher/explain.py` (full version),
+`tests/test_explain.py`, `tests/test_review.py` (header now carries ?/?!/??
+marks per the spec format), `PROGRESS.md`.
+
+Decisions:
+
+- Output follows the spec exactly: header `Move 12... Nxe4?? (blunder)`,
+  then `What happened:`, `Why it matters:` (engine line in SAN + win% drop
+  + material sentence), then `Better: <move> because <verified fact>`.
+  Best/good moves stay one header line.
+- "Better because" reasons, in priority order, all verified in code: the
+  best move mates in one; captures a hanging enemy piece; defuses the
+  opponent's mate threat (re-checked after the move); otherwise the engine's
+  own evaluation ("top choice, win chance N%").
+- Material-change sentences are reader-centric ("You lose 8 points of
+  material (queen)"); `Fact.side` stays the winning side.
+- Real sample output (engine sf_19, 0.4 s/move):
+
+```
+Move 3. Qxf7+?? (blunder)
+What happened: Your queen on f7 is attacked by the piece(s) on e8 and is undefended. Your queen on f7 is trapped: 0 legal move(s) and none of them is safe.
+Why it matters: after 3...Kxf7 4. c3 Ke8 5. Nf3 d5 6. exd5 your win chance falls from 47% to 4%; You lose 9 points of material (queen and pawn)
+Better: Bc4 because it is the engine's top choice (win chance 47%)
+```
+
+Acceptance criteria:
+
+- `pytest` passes: `78 passed in 21.87s`
+- Every fact kind renders from both perspectives with no leftover slots
+  (`test_every_fact_kind_renders_from_both_perspectives` walks all
+  hand-built positions in tests/positions.py).
+
 ## Milestone 5 — why-not, threats, hints, cli — DONE
 
 ## Milestone 6 — opponent mode — DONE

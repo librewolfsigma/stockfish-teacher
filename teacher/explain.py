@@ -1,9 +1,14 @@
-"""Turn engine data into explanations (grows across milestones 2-4).
+"""Turn engine data + verified facts into the review output format.
 
-review_pgn() walks a game's main line, analyses every position once (through
-the cache: the position after move i is the position before move i+1), labels
-each move with classify.py, and keeps the engine's best alternative so
-milestone 4 can explain *why*.
+For every move:
+    Move 12... Nxe4?? (blunder)
+    What happened: <1-2 verified facts>
+    Why it matters: <consequence along the engine line, shown in SAN>
+    Better: <best move> because <verified fact>
+
+Mistakes, inaccuracies and blunders get the full block; best/good moves are
+labelled only.  Every sentence comes from templates.py filled with Facts —
+nothing is free-form.
 """
 from __future__ import annotations
 
@@ -15,9 +20,22 @@ import chess.pgn
 
 from config import REVIEW_TIME_S
 from .cache import AnalysisCache
-from .classify import MoveClassification, classify_move
+from .classify import MoveClassification, classify_move, line_win_percent
 from .engine import Engine
-from .types import Analysis, LineEval
+from .features import DANGER_KINDS, collect_facts, sort_facts
+from .templates import (
+    BETTER,
+    LABEL_MARKS,
+    MISSED_MATE_SENTENCE,
+    MOVE_HEADER,
+    WALKED_INTO_MATE_SENTENCE,
+    WHAT_HAPPENED,
+    WHY_IT_MATTERS,
+    render_fact,
+)
+from .types import Analysis, Fact, LineEval
+
+FULL_BLOCK_LABELS = ("inaccuracy", "mistake", "blunder")
 
 
 def analyse_cached(
@@ -43,7 +61,7 @@ def analyse_cached(
 
 @dataclass
 class ReviewEntry:
-    """Everything known about one played move (text rendering comes later)."""
+    """Everything known about one played move, plus its rendered text."""
 
     ply: int
     move_number: int
@@ -52,15 +70,62 @@ class ReviewEntry:
     color: chess.Color
     fen_before: str
     fen_after: str
-    best_line_before: LineEval | None  # engine's line in the position before
-    best_line_after: LineEval | None   # engine's line after the played move
+    best_line_before: LineEval | None
+    best_line_after: LineEval | None
     classification: MoveClassification
-    facts: list = field(default_factory=list)      # milestone 3/4
-    refutation_san: str | None = None              # milestone 4
+    facts: list[Fact] = field(default_factory=list)
+    what_happened: list[str] = field(default_factory=list)
+    why_it_matters: str | None = None
+    better: str | None = None
 
     def header(self) -> str:
         dots = "..." if self.is_black else "."
-        return f"Move {self.move_number}{dots} {self.san} ({self.classification.label})"
+        mark = LABEL_MARKS.get(self.classification.label, "")
+        return MOVE_HEADER.format(number=self.move_number, dots=dots,
+                                  san=self.san + mark, label=self.classification.label)
+
+    def render(self) -> str:
+        lines = [self.header()]
+        if self.what_happened or self.why_it_matters or self.better:
+            if self.what_happened:
+                lines.append(WHAT_HAPPENED.format(summary=" ".join(self.what_happened)))
+            if self.why_it_matters:
+                lines.append(WHY_IT_MATTERS.format(consequence=self.why_it_matters))
+            if self.better:
+                lines.append(self.better)
+        return "\n".join(lines)
+
+
+def _best_move_reason(
+    board: chess.Board,
+    best_move: chess.Move,
+    color: chess.Color,
+    facts_before: list[Fact],
+    best_line: LineEval,
+) -> str:
+    """A verified reason why `best_move` is the engine's choice."""
+    opponent = not color
+    # 1) it mates in one
+    for fact in facts_before:
+        if fact.kind == "mate_in_1" and fact.side == color and fact.data["uci"] == best_move.uci():
+            return f"it mates in one ({fact.data['san']})"
+    # 2) it captures a piece of the opponent that is hanging
+    if board.is_capture(best_move):
+        target = chess.square_name(best_move.to_square)
+        for fact in facts_before:
+            if (fact.kind == "hanging" and fact.side == opponent
+                    and fact.data["square"] == target):
+                return f"it wins the {fact.data['piece']} on {target}, which is hanging"
+    # 3) it defuses the opponent's mate threat (re-verified after the move)
+    threats = [f for f in facts_before if f.kind == "mate_threat" and f.side == opponent]
+    if threats:
+        after = board.copy()
+        after.push(best_move)
+        if not any(f.kind == "mate_threat" for f in collect_facts(after)):
+            return f"it stops {threats[0].data['san']}"
+    # 4) fallback: the engine's own evaluation (a verified number)
+    pct = line_win_percent(best_line, color)
+    return f"it is the engine's top choice (win chance {pct:.0f}%)"
 
 
 def review_pgn(
@@ -69,7 +134,7 @@ def review_pgn(
     cache: AnalysisCache | None = None,
     time_s: float = REVIEW_TIME_S,
 ) -> list[ReviewEntry]:
-    """Label every move of the first game in `pgn_text`."""
+    """Label every move of the first game in `pgn_text` and explain mistakes."""
     game = chess.pgn.read_game(io.StringIO(pgn_text))
     if game is None:
         raise ValueError("no game found in PGN text")
@@ -84,26 +149,96 @@ def review_pgn(
         color = board.turn
         move_number = board.fullmove_number
         is_black = color == chess.BLACK
+        best_line = before.lines[0]
+        best_move = best_line.moves[0] if best_line.moves else None
+        facts_before = collect_facts(board)
+        reason = ""
+        best_san = None
+        if best_move is not None:
+            best_san = board.san(best_move)
+            reason = _best_move_reason(board, best_move, color, facts_before, best_line)
+
         board.push(move)
         after = analyse_cached(engine, cache, board, time_s=time_s)
-        classification = classify_move(move, before.lines[0], after.lines[0], color)
-        entries.append(
-            ReviewEntry(
-                ply=ply,
-                move_number=move_number,
-                is_black=is_black,
-                san=san,
-                color=color,
-                fen_before=fen_before,
-                fen_after=board.fen(),
-                best_line_before=before.lines[0],
-                best_line_after=after.lines[0],
-                classification=classification,
-            )
+        classification = classify_move(move, best_line, after.lines[0], color)
+
+        facts_after = collect_facts(board, line=after.lines[0])
+        entry = ReviewEntry(
+            ply=ply, move_number=move_number, is_black=is_black, san=san,
+            color=color, fen_before=fen_before, fen_after=board.fen(),
+            best_line_before=best_line, best_line_after=after.lines[0],
+            classification=classification, facts=facts_after,
         )
+        _fill_block(entry, board, after, best_san, reason)
+        entries.append(entry)
     return entries
 
 
+def _fill_block(
+    entry: ReviewEntry,
+    board_after: chess.Board,
+    after: Analysis,
+    best_san: str | None,
+    reason: str,
+) -> None:
+    """Fill What happened / Why it matters / Better for weak moves."""
+    color = entry.color
+    weak = entry.classification.label in FULL_BLOCK_LABELS
+    flagged = entry.classification.missed_mate or entry.classification.walked_into_mate
+    if not (weak or flagged):
+        return
+    dangers = sort_facts(
+        f for f in entry.facts
+        if f.kind in DANGER_KINDS and f.side == color
+    )
+    sentences = [render_fact(f, color) for f in dangers[:2]]
+    if entry.classification.missed_mate:
+        mate_line = entry.best_line_before
+        if mate_line is not None and mate_line.mate is not None:
+            sentences.insert(0, MISSED_MATE_SENTENCE.format(
+                side_name="You",
+                san=f"mate in {abs(mate_line.mate)}",
+            ))
+    if entry.classification.walked_into_mate:
+        mate_line = entry.best_line_after
+        if mate_line is not None and mate_line.mate is not None:
+            opponent = "White" if color == chess.BLACK else "Black"
+            sentences.insert(0, WALKED_INTO_MATE_SENTENCE.format(
+                opponent_name=opponent,
+                san=f"mate in {abs(mate_line.mate)}",
+            ))
+    if not sentences:
+        # e.g. a queen sacrifice-ish blunder with no static danger fact:
+        # quote the verified material change along the engine line
+        material = sort_facts(f for f in entry.facts if f.kind == "material_change")
+        losing = [f for f in material if f.side != color]
+        if losing:
+            sentences.append(render_fact(losing[0], color))
+    entry.what_happened = sentences
+
+    if entry.classification.label in FULL_BLOCK_LABELS:
+        refutation = after.lines[0]
+        if refutation.moves:
+            shown = refutation.moves[:6]
+            line_san = board_after.variation_san(shown)
+            before_pct = entry.classification.win_pct_before
+            after_pct = entry.classification.win_pct_after
+            consequence = (
+                f"after {line_san} your win chance falls from "
+                f"{before_pct:.0f}% to {after_pct:.0f}%"
+            )
+            losing = [f for f in entry.facts
+                      if f.kind == "material_change" and f.side != color]
+            if losing:
+                consequence += "; " + render_fact(losing[0], color).rstrip(".")
+            entry.why_it_matters = consequence
+        if best_san is not None:
+            entry.better = BETTER.format(best_san=best_san, reason=reason)
+
+
 def format_report(entries: list[ReviewEntry]) -> str:
-    """Plain text report: one header line per move (milestone 2 format)."""
-    return "\n".join(entry.header() for entry in entries)
+    """Whole-game report: headers for good moves, blocks for weak ones."""
+    blocks: list[str] = []
+    for entry in entries:
+        blocks.append(entry.render())
+    return "\n\n".join(blocks)

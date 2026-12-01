@@ -30,7 +30,7 @@ def test_review_labels_hung_queen_and_best_reply(engine: Engine) -> None:
 
 def test_review_report_text(engine: Engine) -> None:
     report = format_report(review_pgn(PGN, engine))
-    assert "Move 3. Qxf7+ (blunder)" in report
+    assert "Move 3. Qxf7+?? (blunder)" in report
     assert "Move 3... Kxf7 (best)" in report
 
 

@@ -4,9 +4,9 @@ Positions are built square by square with python-chess, so the printed FEN
 is what the board really contains; the feature tests embed these FENs as
 comments for human verification.
 """
-from __future__ import annotations
-
 import chess
+
+SCHOLAR_FEN = "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4"
 
 
 def build(pieces: dict[str, str]) -> chess.Board:
@@ -79,7 +79,6 @@ POSITIONS: dict[str, dict[str, str]] = {
 }
 
 if __name__ == "__main__":
-    SCHOLAR_FEN = "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4"
     for name, pieces in POSITIONS.items():
         if pieces is None:
             print(f"{name:34s} {SCHOLAR_FEN}")
