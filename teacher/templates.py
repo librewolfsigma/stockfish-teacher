@@ -50,12 +50,20 @@ def _mate_threat_extra(fact: Fact, perspective: chess.Color) -> dict:
 def _material_change_extra(fact: Fact, perspective: chess.Color) -> dict:
     points = abs(fact.data["delta_white_minus_black"]) / 100
     points_str = f"{points:g}"
-    captured = _join([_piece_name(s) for s in fact.data["captured"]]) or "capture"
+    names = [_piece_name(s) for s in fact.data["captured"]]
+    if len(names) >= 5:
+        # a long engine line can chain nine captures for a net of half a
+        # point; itemising every piece buries the number
+        detail = " in the sequence of captures"
+    elif names:
+        detail = f" ({_join(names)})"
+    else:
+        detail = ""
     # fact.side is the WINNER; the sentence is always about the reader
     reader_wins = fact.side == perspective
     return {"side_name": "You", "verb": "win" if reader_wins else "lose",
             "points": points_str, "unit": "point" if points == 1 else "points",
-            "captured": captured}
+            "detail": detail}
 
 
 def _material_balance_extra(fact: Fact, perspective: chess.Color) -> dict:
@@ -103,7 +111,7 @@ KIND_TEMPLATES: dict[str, str] = {
     "mate_in_1": "{side_name} can deliver mate in one: {san}.",
     "mate_threat": "{side_name} threatens mate in one with {san} (if you do nothing).",
     "trapped": "{side_poss} {piece} on {square} is trapped: {escape_count} legal move(s) and none of them is safe.",
-    "material_change": "{side_name} {verb} {points} {unit} of material ({captured}).",
+    "material_change": "{side_name} {verb} {points} {unit} of material{detail}.",
     "material_balance": "{side_name} is {verb} {points} {unit} of material.",
     "back_rank_weakness": "{side_poss} king has no escape squares ({escape_squares} are all occupied) while the enemy rook or queen on {enemy_heavy} eyes the back rank.",
     "missing_pawn_shield": "{side_poss} king is missing its pawn shield on {missing}.",

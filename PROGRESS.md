@@ -325,4 +325,13 @@ sequence, the material sentence quotes every captured piece (9 captured
 items for a net of 0.6 points) — accurate but unreadable; trimming the
 list to the net-relevant captures is future work.
 
+Follow-up (same day): that wart is fixed. When the engine line chains
+five or more captures, the material sentence now reads "You lose 2 points
+of material in the sequence of captures" instead of quoting every
+captured piece; lists of up to four stay itemised, and an empty list no
+longer prints "()" or "(capture)". The template takes a `detail` slot
+computed by `_material_change_extra`. Regression:
+`test_long_capture_sequence_is_summarised`. Full suite after the fix:
+`107 passed, 3 skipped in 62.50s`.
+
 

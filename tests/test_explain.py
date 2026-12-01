@@ -86,3 +86,20 @@ def test_one_point_is_singular() -> None:
     )
     assert "You lose 1 point of material (pawn)." in render_fact(fact, chess.BLACK)
     assert "You win 1 point of material (pawn)." in render_fact(fact, chess.WHITE)
+
+
+def test_long_capture_sequence_is_summarised() -> None:
+    """Regression: a long engine line chains many captures for a tiny net;
+    itemising all of them buries the number (Opera Game: nine pieces for
+    0.6 points)."""
+    four = Fact(kind="material_change", side=chess.WHITE,
+                data={"delta_white_minus_black": 40,
+                      "captured": ["P", "N", "B", "R"]})
+    assert "You lose 0.4 points of material (pawn, knight, bishop and rook)." \
+        in render_fact(four, chess.BLACK)
+    five = Fact(kind="material_change", side=chess.WHITE,
+                data={"delta_white_minus_black": 60,
+                      "captured": ["P", "N", "B", "R", "Q"]})
+    text = render_fact(five, chess.BLACK)
+    assert "in the sequence of captures" in text
+    assert "(" not in text
