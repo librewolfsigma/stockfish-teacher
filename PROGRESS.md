@@ -428,3 +428,33 @@ Executed the reviewer's 5-item prompt in order, one commit each:
    tests still pass unchanged.
 
 Full suite after item 5: `115 passed, 3 skipped in 66.53s`.
+
+## Roadmap round 4: multi-game PGN, Maia integrity, CI maia stack, fact
+## benchmark
+
+1. MULTI-GAME PGN (`3cf771c`): `review_pgn_all` labels every game in a PGN
+   file (one entry list per game, shared AnalysisCache); `review_pgn` stays
+   the first-game wrapper; `cli review` prints each game under a
+   `=== Game i of n ===` separator. 3 regressions (incl. ValueError on
+   game-less text).
+2. MAIA CHECKSUMS (`a04f26e`): sha256 table of all nine official
+   maia-chess v1.0 weight files in `teacher/config.py` (computed from real
+   downloads, not invented); `verify_maia_weights` checks at engine start
+   and `scripts/download_maia.sh` at download time (script self-checked
+   against the real maia-1500 file: "Checksum ok"); unknown Elo / custom
+   nets are never rejected; corruption raises instead of crashing lc0.
+   3 regressions.
+3. CI MAIA STACK (`d3362c8`): lc0 publishes no Linux binaries (verified
+   across all 89 GitHub releases), so CI builds lc0 v0.32.1 from source
+   (meson; subprojects fetch the rest) and downloads checksum-verified
+   weights. Locally reproduced end to end: built lc0 v0.32.1, 9/9 Maia
+   tests pass, full suite `144 passed, 0 skipped` with zero skips.
+4. FACT BENCHMARK (`7e7b9a9`): `scripts/benchmark_facts.py` -- 20 famous
+   positions with hand-verified expected facts (33 expectations, all 9
+   fact kinds), replayed from the games' own moves via python-chess.
+   Adjudication notes: the Opera 15...Nxd7 position is a skewer (b7 is
+   empty after ...b5), the Immortal position has no hanging queen (the
+   h-pawn is on h5) but a mutual pin/discovered web, and the Fried Liver
+   e5 pawn is defended by Nc6 -- each mismatch was resolved by hand and
+   the expectation corrected, never by editing the detector. Wired into
+   the suite as 20 regressions. Report: download/benchmark-report.txt.
