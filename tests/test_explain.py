@@ -3,10 +3,11 @@ explanation block, best moves stay one line."""
 from __future__ import annotations
 
 import chess
+import pytest
 
 from positions import POSITIONS, SCHOLAR_FEN, build
 from teacher.engine import Engine
-from teacher.explain import format_report, review_pgn
+from teacher.explain import format_report, review_pgn, review_pgn_all
 from teacher.features import collect_facts
 from teacher.templates import render_fact
 from teacher.types import Fact, LineEval
@@ -45,6 +46,32 @@ def test_report_has_no_leftover_slots(engine: Engine) -> None:
     assert "{" not in report and "}" not in report
     assert "None" not in report
     assert "Move 3. Qxf7+?? (blunder)" in report
+
+
+MULTI_GAME_PGN = (
+    "1. e4 e5 2. Qh5 Nc6 3. Qxf7+ Kxf7 4. Nf3\n\n"
+    "1. d4 d5 2. c4 e6 3. Nc3 Nf6\n"
+)
+
+
+def test_review_pgn_all_reviews_every_game(engine: Engine) -> None:
+    reviews = review_pgn_all(MULTI_GAME_PGN, engine)
+    assert len(reviews) == 2
+    assert [e.san for e in reviews[0]][:4] == ["e4", "e5", "Qh5", "Nc6"]
+    assert len(reviews[0]) == 7 and len(reviews[1]) == 6
+
+
+def test_review_pgn_returns_only_the_first_game(engine: Engine) -> None:
+    entries = review_pgn(MULTI_GAME_PGN, engine)
+    assert len(entries) == 7  # game 2's six plies are not included
+
+
+def test_review_pgn_no_games_raises(engine: Engine) -> None:
+    for text in ("", "\n\n"):
+        with pytest.raises(ValueError):
+            review_pgn_all(text, engine)
+        with pytest.raises(ValueError):
+            review_pgn(text, engine)
 
 
 def test_every_fact_kind_renders_from_both_perspectives() -> None:

@@ -181,11 +181,39 @@ def review_pgn(
     time_s: float = REVIEW_TIME_S,
 ) -> list[ReviewEntry]:
     """Label every move of the first game in `pgn_text` and explain mistakes."""
-    game = chess.pgn.read_game(io.StringIO(pgn_text))
-    if game is None:
-        raise ValueError("no game found in PGN text")
-    board = game.board()
+    return review_pgn_all(pgn_text, engine, cache=cache, time_s=time_s)[0]
+
+
+def review_pgn_all(
+    pgn_text: str,
+    engine: Engine,
+    cache: AnalysisCache | None = None,
+    time_s: float = REVIEW_TIME_S,
+) -> list[list[ReviewEntry]]:
+    """Label every move of EVERY game in `pgn_text`, one entry list per game
+    (a PGN file may contain many games).  Raises ValueError when the text
+    holds no game at all."""
+    stream = io.StringIO(pgn_text)
     cache = cache if cache is not None else AnalysisCache()
+    reviews: list[list[ReviewEntry]] = []
+    while True:
+        game = chess.pgn.read_game(stream)
+        if game is None:
+            break
+        reviews.append(_review_game(game, engine, cache, time_s=time_s))
+    if not reviews:
+        raise ValueError("no game found in PGN text")
+    return reviews
+
+
+def _review_game(
+    game: chess.pgn.Game,
+    engine: Engine,
+    cache: AnalysisCache,
+    time_s: float,
+) -> list[ReviewEntry]:
+    """Label every move of one already-parsed game and explain mistakes."""
+    board = game.board()
     entries: list[ReviewEntry] = []
     for ply, node in enumerate(game.mainline()):
         move = node.move

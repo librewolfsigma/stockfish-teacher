@@ -21,7 +21,7 @@ logging.getLogger("chess").setLevel(logging.ERROR)
 from .config import find_stockfish
 from .cache import AnalysisCache
 from .engine import Engine
-from .explain import format_report, review_pgn
+from .explain import format_report, review_pgn_all
 from .hints import hint
 from .play import play_interactive
 from .why_not import threats, why_not
@@ -37,7 +37,11 @@ def _read_pgn_arg(path: str) -> str:
 def cmd_review(args: argparse.Namespace) -> int:
     pgn_text = _read_pgn_arg(args.pgn)
     with Engine() as engine:
-        print(format_report(review_pgn(pgn_text, engine)))
+        reviews = review_pgn_all(pgn_text, engine)
+        for i, entries in enumerate(reviews):
+            if len(reviews) > 1:
+                print(f"=== Game {i + 1} of {len(reviews)} ===")
+            print(format_report(entries))
     return 0
 
 
