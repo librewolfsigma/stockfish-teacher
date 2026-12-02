@@ -12,6 +12,23 @@ import shutil
 
 STOCKFISH_DOWNLOAD_URL = "https://stockfishchess.org/download/"
 
+# --- Maia weights integrity ---
+# sha256 of the official CSSLab/maia-chess v1.0 release files (the same
+# files scripts/download_maia.sh fetches); scripts/download_maia.sh and
+# teacher.maia.verify_maia_weights both check against this table so a
+# corrupted or swapped download fails loudly instead of breaking lc0.
+MAIA_WEIGHTS_SHA256: dict[int, str] = {
+    1100: "e1cf1cd0c96b8a4fa6a275f4b9fd54ed1ffebf9fe44641b9fceded310e9619c4",
+    1200: "ead4ba953f233ae732999ebc1e2b675378148527ebcfad2f0acbc5e4c224d98e",
+    1300: "36195f87bf4761834baa0bf87472b18509a7261a9d7d6f1a8443261369a733f2",
+    1400: "d5353ea6766356dad2d28920c6692f37a5f30963767f1a3105d33b4d0af011e8",
+    1500: "35ab6f20421d59e1df3b17c5a5016947af4c6761368ef84044a9a9c7619a9a00",
+    1600: "d2c9e5948581acf4b9fc0b1e720c5dc0fe64ce80cfc4a239d3f8a42e1176c876",
+    1700: "d277eacd792d340a30abb464dc65127254e65cac57abca17facc469889b96478",
+    1800: "0031ad7c4256b1fd09fbebd28418d644d68b26cd2a45df4967ccf5c7ec9c4965",
+    1900: "e2f565f42d7cd9f122557e6dc4eb84e5bbaedceda1d404dc485d3611c7c97a12",
+}
+
 # --- engine defaults (the analysis engine is NEVER weakened) ---
 DEFAULT_THREADS = 2
 DEFAULT_HASH_MB = 256

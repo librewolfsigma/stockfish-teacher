@@ -15,5 +15,22 @@ mkdir -p "$DEST"
 echo "Downloading maia-${ELO}.pb.gz ..."
 curl -L --fail "$URL" -o "$DEST/maia-${ELO}.pb.gz"
 gzip -t "$DEST/maia-${ELO}.pb.gz"
+
+# verify against the sha256 table in teacher/config.py (single source of
+# truth shared with teacher.maia.verify_maia_weights)
+EXPECTED="$(PYTHONPATH="$ROOT" python3 -c "from teacher.config import MAIA_WEIGHTS_SHA256; print(MAIA_WEIGHTS_SHA256.get(${ELO}, ''))")"
+ACTUAL="$(sha256sum "$DEST/maia-${ELO}.pb.gz" | cut -d' ' -f1)"
+if [ -z "$EXPECTED" ]; then
+  echo "No known checksum for maia-${ELO}.pb.gz; skipping verification." >&2
+elif [ "$ACTUAL" != "$EXPECTED" ]; then
+  echo "CHECKSUM MISMATCH for maia-${ELO}.pb.gz:" >&2
+  echo "  got:      $ACTUAL" >&2
+  echo "  expected: $EXPECTED" >&2
+  echo "The download is corrupted or the upstream release changed; delete the file and retry." >&2
+  exit 1
+else
+  echo "Checksum ok: ${ACTUAL:0:16}..."
+fi
+
 echo "OK: $DEST/maia-${ELO}.pb.gz ($(du -h "$DEST/maia-${ELO}.pb.gz" | cut -f1))"
 echo "Run the engine with:  export MAIA_WEIGHTS=\"$DEST/maia-${ELO}.pb.gz\"  (or keep the file in weights/)"

@@ -6,13 +6,17 @@ so the suite still passes on machines without the optional Maia stack.
 from __future__ import annotations
 
 import chess
+import hashlib
 import pytest
 
+from teacher.config import MAIA_WEIGHTS_SHA256
 from teacher.maia import (
     Lc0NotFoundError,
     MaiaEngine,
+    MaiaWeightsChecksumError,
     find_lc0,
     find_maia_weights,
+    verify_maia_weights,
     weights_elo,
 )
 from teacher.play import play_game
@@ -49,6 +53,33 @@ def test_find_maia_weights_env(monkeypatch: pytest.MonkeyPatch, tmp_path) -> Non
     fake.write_bytes(b"x")
     monkeypatch.setenv("MAIA_WEIGHTS", str(fake))
     assert find_maia_weights(1500) == str(fake)
+
+
+def test_verify_maia_weights_accepts_matching_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    monkeypatch.setitem(MAIA_WEIGHTS_SHA256, 1500, hashlib.sha256(b"weights bytes").hexdigest())
+    fake = tmp_path / "maia-1500.pb.gz"
+    fake.write_bytes(b"weights bytes")
+    verify_maia_weights(str(fake), 1500)  # must not raise
+
+
+def test_verify_maia_weights_rejects_corruption(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    monkeypatch.setitem(MAIA_WEIGHTS_SHA256, 1500, "a" * 64)
+    fake = tmp_path / "maia-1500.pb.gz"
+    fake.write_bytes(b"corrupted")
+    with pytest.raises(MaiaWeightsChecksumError) as excinfo:
+        verify_maia_weights(str(fake), 1500)
+    assert "checksum mismatch" in str(excinfo.value)
+    assert "download_maia.sh" in str(excinfo.value)
+
+
+def test_verify_maia_weights_ignores_unknown_elo(tmp_path) -> None:
+    fake = tmp_path / "maia-9999.pb.gz"
+    fake.write_bytes(b"custom training net")
+    verify_maia_weights(str(fake), 9999)  # unknown Elo: cannot verify, must not raise
 
 
 def test_maia_plays_a_legal_move(maia: MaiaEngine) -> None:

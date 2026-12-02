@@ -10,6 +10,7 @@ full-strength Stockfish engine instead.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import shutil
@@ -17,7 +18,7 @@ import shutil
 import chess
 import chess.engine
 
-from .config import StockfishNotFoundError, STOCKFISH_DOWNLOAD_URL
+from .config import MAIA_WEIGHTS_SHA256, StockfishNotFoundError, STOCKFISH_DOWNLOAD_URL
 
 LC0_DOWNLOAD_URL = "https://lczero.org/play/download/"
 MAIA_WEIGHTS_URL = "https://github.com/CSSLab/maia-chess/releases/download/v1.0/maia-{elo}.pb.gz"
@@ -30,6 +31,40 @@ class Lc0NotFoundError(FileNotFoundError):
 
 class MaiaWeightsNotFoundError(FileNotFoundError):
     """Raised when the Maia weights file cannot be located."""
+
+
+class MaiaWeightsChecksumError(Exception):
+    """Raised when the Maia weights file does not match its known sha256."""
+
+
+def sha256_of_file(path: str) -> str:
+    """Streaming sha256 of a file."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def verify_maia_weights(weights_path: str, elo: int) -> None:
+    """Verify the weights file against the known sha256 for this Elo.
+
+    Only Elos listed in MAIA_WEIGHTS_SHA256 are verified — a custom
+    training net or an unknown Elo must not be rejected.  Raises
+    MaiaWeightsChecksumError on a mismatch, so a corrupted or swapped
+    download fails loudly instead of crashing lc0 with an unreadable-net
+    error.
+    """
+    expected = MAIA_WEIGHTS_SHA256.get(elo)
+    if expected is None:
+        return
+    actual = sha256_of_file(weights_path)
+    if actual != expected:
+        raise MaiaWeightsChecksumError(
+            f"maia-{elo}.pb.gz checksum mismatch: got {actual}, expected "
+            f"{expected}. Re-download with scripts/download_maia.sh {elo} "
+            f"({MAIA_WEIGHTS_URL.format(elo=elo)})."
+        )
 
 
 def find_lc0() -> str:
@@ -84,6 +119,7 @@ class MaiaEngine:
     def __enter__(self) -> "MaiaEngine":
         lc0 = self._lc0_path or find_lc0()
         weights = self._weights_path or find_maia_weights(self.elo)
+        verify_maia_weights(weights, self.elo)
         # lc0 requires the equals form: lc0 --weights=/path/to/file.pb.gz
         self._se = chess.engine.SimpleEngine.popen_uci([lc0, f"--weights={weights}"])
         self._se.configure({"Threads": 1})
