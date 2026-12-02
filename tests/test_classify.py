@@ -42,6 +42,10 @@ def test_move_that_delivers_mate_is_not_missed_mate() -> None:
                            chess.WHITE, board_after=board_after)
     assert result.missed_mate is False
     assert result.walked_into_mate is False
+    # the mated board carries no engine score; the numbers must not read
+    # as a 100 -> 50 collapse for the mating side
+    assert result.win_pct_before == 100.0 and result.win_pct_after == 100.0
+    assert result.loss == 0.0
     # legacy callers without board_after keep the old (over-eager) flag
     legacy = classify_move(chess.Move.from_uci("e1e8"), line(mate=1), line(),
                            chess.WHITE)

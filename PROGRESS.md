@@ -458,3 +458,31 @@ Full suite after item 5: `115 passed, 3 skipped in 66.53s`.
    e5 pawn is defended by Nc6 -- each mismatch was resolved by hand and
    the expectation corrected, never by editing the detector. Wired into
    the suite as 20 regressions. Report: download/benchmark-report.txt.
+
+## Roadmap round 5: engine-backed review benchmark + mate-score fix
+
+1. REVIEW BENCHMARK (`scripts/benchmark_review.py`): the engine-backed
+   review path (review_pgn, 0.4s per position) on 6 famous games (Scholar,
+   Opera, Blackburne Shilling, Légal, Petroff, Immortal -- 126 plies), with
+   hand-adjudicated label/flag expectations.  6/6 match.  Adjudication
+   notes:
+   - 13.Rxd7!! in the Opera Game IS the engine's best move at review time
+     (loss 0.0) -- famous sacrifices the engine can see are never slandered.
+   - The "Petroff trap" is NOT the line it is usually cited for: 7...Qxe2+?
+     is a clean queen trade (Bf1xe2; both bishops are home; engine +4 at
+     0.4s and 1s).  The review was RIGHT not to flag it; the expectation
+     was corrected against the engine, not the folklore.
+   - DOCUMENTED HORIZON LIMIT: 18.Bd6!! in the Immortal Game (mate in 6)
+     evaluates worse than 18.Rae1 at 0.4s (+0 vs +418) and 3s (+148 vs
+     +512).  A review that cannot see 12 plies of forced play cannot
+     vindicate it; the benchmark asserts the horizon-limited label and the
+     limitation is stated rather than hidden.
+2. MATE-SCORE FIX (classify_move): a move that DELIVERS mate showed
+   win% 100 -> 50 because a checkmated board carries no engine score and
+   fell back to the 50% default.  It now reads 100 -> 100 for the mating
+   side; unit test extended.
+3. PYTEST SUBSET (tests/test_review_benchmark.py, 4 engine tests): the
+   version-robust core (walked_into_mate flags, Opera Rxd7 = best, Légal
+   queen-grab crash, Petroff queen trade not slandered).  The full
+   benchmark runs offline and its report is saved per run.  Suite: 148
+   passed, 0 skipped (with lc0 + checksum-verified weights).
