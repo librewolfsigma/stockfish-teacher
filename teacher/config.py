@@ -64,6 +64,17 @@ PIECE_VALUES: dict[int, int] = {
     6: 20000, # king (can never be captured; used only in comparisons)
 }
 
+# --- positional reasons for quiet moves -------------------------------------
+# MOBILITY_GAIN_MIN is a PLACEHOLDER chosen as a starting point: a piece is
+# quoted as "improving" only when it gains this many available squares.
+# The rank constants are the spec-fixed detector definitions (outposts live
+# on relative rank 5-7; passed-pawn pushes are quoted from relative rank 5)
+# and are kept here so they are easy to find and tune later.
+MOBILITY_GAIN_MIN = 3
+OUTPOST_MIN_RELATIVE_RANK = 5
+PASSED_PAWN_MIN_RELATIVE_RANK = 5
+KING_ACTIVITY_CENTRE_SQUARES = ("d4", "e4", "d5", "e5")
+
 
 class StockfishNotFoundError(FileNotFoundError):
     """Raised when no Stockfish binary can be located."""

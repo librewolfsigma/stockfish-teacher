@@ -9,7 +9,7 @@ from __future__ import annotations
 import chess
 
 from ..types import Fact, LineEval
-from . import king, material, pawns, tactics
+from . import king, material, pawns, positional, tactics
 
 # Lower number = more important; used when an explanation can quote only a
 # couple of facts.

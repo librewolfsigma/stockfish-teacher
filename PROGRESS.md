@@ -486,3 +486,28 @@ Full suite after item 5: `115 passed, 3 skipped in 66.53s`.
    queen-grab crash, Petroff queen trade not slandered).  The full
    benchmark runs offline and its report is saved per run.  Suite: 148
    passed, 0 skipped (with lc0 + checksum-verified weights).
+
+## Positional reasons, Phase 1: eight verified quiet-move detectors
+
+New teacher/features/positional.py: positional_reasons(board, move) is a
+pure function (no engine, no randomness, board never mutated) returning
+verified Facts with every number stored in Fact.data: development,
+castling (with post-move pawn-shield count), pawn_lever, outpost,
+rook_open_file, mobility_gain, passed_pawn_push, king_activity -- in the
+fixed priority order Phase 2 will quote.  Thresholds are named constants
+in config.py (MOBILITY_GAIN_MIN is the PLACEHOLDER; the rank constants
+are spec-fixed).  The passed-pawn check mirrors pawns.detect_passed
+(that test lives inline in its detect function, which returns Facts, so
+it is mirrored rather than refactoring a file this phase must not touch).
+
+tests/test_positional.py: the ten owner-fixed cases (A,B,C,D,E,G,H,I,N1,
+N2) with EXACT fact-kind sets and data, one black-mirror test per
+detector (expectations derived mechanically from the owner cases), and a
+no-mutation test.  Two fixes made while converging: a bitboard passed to
+sorted() instead of scan_forward (pawn_lever), and case H's UCI
+transcription (the king is on g2 in the owner FEN, so Kf3 = g2f3; the
+owner's expected numbers were correct as fixed and were not edited).
+
+Suite: 167 passed, 0 skipped (sf_19 + lc0 v0.32.1 + checksum-verified
+weights, local).  Phase 2 (explain.py/templates.py wiring) is NOT
+started; awaiting the owner's OK.
