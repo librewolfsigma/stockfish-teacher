@@ -671,3 +671,20 @@ Evidence: `git ls-files | grep env` -> no matches (grep exit 1).
 Full suite (sf_19 + lc0 v0.32.1 + checksum-verified maia-1500 weights):
 `196 passed in 131.05s (0:02:11)` (193 prior + 3 new discovery tests,
 0 skipped).  Exact CI windows subset: `43 passed, 2 skipped`.
+
+### CI #14 (36ad5ad) diagnosis + fix
+Jobs: windows success, packaging success, test (3.11) FAILURE, test (3.12)
+cancelled (matrix fail-fast), macos queued (macos-13 runner still pending).
+Failure log line (job test 3.11, step "Run test suite"):
+```
+E   AttributeError: <module 'shutil' from
+    '/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/shutil.py'>
+    has no attribute '_winapi'
+FAILED tests/test_config.py::test_windows_pathext_lookup_faked_on_posix
+```
+Cause: the _winapi stub in the new PATHEXT test used monkeypatch.setattr
+(raising=True), but Python 3.11's shutil has no _winapi attribute at all
+(only 3.12.x has it, as None on POSIX, for _win_path_needs_curdir).
+Fix: hasattr guard around the stub + fake BOTH os.name (3.11 branch key)
+and sys.platform (3.12+ branch key).  Verified locally on real 3.11
+(uv python 3.11: tests/test_config.py 7 passed) and on 3.12.16 (7 passed).

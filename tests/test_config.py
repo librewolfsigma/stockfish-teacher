@@ -88,14 +88,18 @@ def test_windows_pathext_lookup_faked_on_posix(monkeypatch, tmp_path) -> None:
     fake.write_bytes(b"#!/bin/sh\n")
     fake.chmod(0o755)
     monkeypatch.delenv("STOCKFISH_PATH", raising=False)
+    # both branch keys are faked: shutil.which keyed on os.name in 3.11 and
+    # on sys.platform == "win32" in 3.12+ (verified in the 3.12.16 source)
+    monkeypatch.setattr(os, "name", "nt")
     monkeypatch.setattr(sys, "platform", "win32")
-    # _win_path_needs_curdir (3.12.x) consults _winapi, which is None on
-    # POSIX; a True-returning stub reproduces cmd.exe's normal behaviour
-    monkeypatch.setattr(
-        shutil,
-        "_winapi",
-        types.SimpleNamespace(NeedCurrentDirectoryForExePath=lambda exe: True),
-    )
+    # 3.12.x consults _winapi inside _win_path_needs_curdir (None on POSIX);
+    # 3.11's shutil has no _winapi attribute at all, hence the hasattr guard
+    if hasattr(shutil, "_winapi"):
+        monkeypatch.setattr(
+            shutil,
+            "_winapi",
+            types.SimpleNamespace(NeedCurrentDirectoryForExePath=lambda exe: True),
+        )
     monkeypatch.setenv("PATH", str(spaced))
     monkeypatch.setenv("PATHEXT", os.pathsep.join([".EXE", ".exe"]))
     found = config.find_stockfish()
