@@ -23,16 +23,20 @@ from .cache import AnalysisCache
 from .classify import MoveClassification, classify_move, line_win_percent
 from .engine import Engine
 from .features import DANGER_KINDS, collect_facts, sort_facts
+from .features.positional import positional_reasons
 from .templates import (
     _join,
     BETTER,
     LABEL_MARKS,
+    MISSED_BEST_MATE,
+    MISSED_HANGING,
     MISSED_MATE_SENTENCE,
     MOVE_HEADER,
     WALKED_INTO_MATE_SENTENCE,
     WHAT_HAPPENED,
     WHY_IT_MATTERS,
     render_fact,
+    render_positional_reason,
 )
 from .types import Analysis, Fact, LineEval
 
@@ -169,9 +173,42 @@ def _best_move_reason(
         state = ("which is undefended" if n == 0
                  else f"defended by only {n} piece{'s' if n != 1 else ''}")
         return f"it attacks the {fact.data['piece']} on {fact.data['square']}, {state}"
-    # 8) fallback: the engine's own evaluation (a verified number)
+    # 8) verified positional reasons for a quiet move (pure detectors, in
+    # their fixed priority order: castling, outpost, rook_open_file,
+    # passed_pawn_push, pawn_lever, development, mobility_gain,
+    # king_activity); at most two, joined with " and "
+    reasons = positional_reasons(board, best_move)[:2]
+    if reasons:
+        return " and ".join(render_positional_reason(f) for f in reasons)
+    # 9) fallback: the engine's own evaluation (a verified number)
     pct = line_win_percent(best_line, color)
     return f"it is the engine's top choice (win chance {pct:.0f}%)"
+
+
+def _missed_opportunity(
+    board: chess.Board,
+    played: chess.Move,
+    best_move: chess.Move,
+    color: chess.Color,
+    facts_before: list[Fact],
+) -> str | None:
+    """'You missed that ...' when the played move is not the engine's best
+    and the best move mates or wins hanging material -- both verified by
+    facts the detectors already produce; None otherwise."""
+    if played == best_move:
+        return None
+    opponent = not color
+    for fact in facts_before:
+        if (fact.kind == "mate_in_1" and fact.side == color
+                and fact.data["uci"] == best_move.uci()):
+            return MISSED_BEST_MATE.format(san=fact.data["san"])
+    if board.is_capture(best_move):
+        target = chess.square_name(best_move.to_square)
+        for fact in facts_before:
+            if (fact.kind == "hanging" and fact.side == opponent
+                    and fact.data["square"] == target):
+                return MISSED_HANGING.format(piece=fact.data["piece"], square=target)
+    return None
 
 
 def review_pgn(
@@ -229,9 +266,11 @@ def _review_game(
         facts_before = collect_facts(board)
         reason = ""
         best_san = None
+        missed = None
         if best_move is not None:
             best_san = board.san(best_move)
             reason = _best_move_reason(board, best_move, color, facts_before, best_line)
+            missed = _missed_opportunity(board, move, best_move, color, facts_before)
 
         board.push(move)
         after = analyse_cached(engine, cache, board, time_s=time_s)
@@ -246,7 +285,7 @@ def _review_game(
             best_line_before=best_line, best_line_after=after.lines[0],
             classification=classification, facts=facts_after,
         )
-        _fill_block(entry, board, after, best_san, reason, played=move)
+        _fill_block(entry, board, after, best_san, reason, played=move, missed=missed)
         entries.append(entry)
     return entries
 
@@ -258,6 +297,7 @@ def _fill_block(
     best_san: str | None,
     reason: str,
     played: chess.Move | None = None,
+    missed: str | None = None,
 ) -> None:
     """Fill What happened / Why it matters / Better for weak moves."""
     color = entry.color
@@ -283,13 +323,15 @@ def _fill_block(
         if f.kind in DANGER_KINDS and f.side == color
     )
     sentences = [render_fact(f, color) for f in dangers[:2]]
+    missed_mate_text = None
     if entry.classification.missed_mate:
         mate_line = entry.best_line_before
         if mate_line is not None and mate_line.mate is not None:
-            sentences.insert(0, MISSED_MATE_SENTENCE.format(
+            missed_mate_text = MISSED_MATE_SENTENCE.format(
                 side_name="You",
                 san=f"mate in {abs(mate_line.mate)}",
-            ))
+            )
+            sentences.insert(0, missed_mate_text)
     if entry.classification.walked_into_mate:
         mate_line = entry.best_line_after
         if mate_line is not None and mate_line.mate is not None:
@@ -298,6 +340,11 @@ def _fill_block(
                 opponent_name=opponent,
                 san=f"mate in {abs(mate_line.mate)}",
             ))
+    if missed is not None:
+        # the verified missed fact leads, before any structural fact (the
+        # separate forced-mate sentence would repeat it), and "What
+        # happened" shows at most two facts
+        sentences = [missed] + [s for s in sentences if s != missed_mate_text][:1]
     if not sentences:
         # e.g. a queen sacrifice-ish blunder with no static danger fact:
         # quote the verified material change along the engine line

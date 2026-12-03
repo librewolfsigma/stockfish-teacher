@@ -181,3 +181,43 @@ BETTER = "Better: {best_san} because {reason}"
 
 MISSED_MATE_SENTENCE = "{side_name} had a forced mate ({san}) and let it slip."
 WALKED_INTO_MATE_SENTENCE = "After this move {opponent_name} has a forced mate ({san})."
+
+# The played move was not the best move, and the best move mates or wins
+# hanging material (both verified by facts the detectors already produce).
+# This sentence leads "What happened", before any structural fact.
+MISSED_BEST_MATE = "You missed that you had mate in one ({san})"
+MISSED_HANGING = "You missed that you could win the {piece} on {square}, which is hanging"
+
+# --- positional reasons for quiet best moves ------------------------------
+# Fact kinds produced by features.positional; sentences are spec-fixed.
+# The Better line shows at most two, joined with " and ", in the detector's
+# fixed priority order (castling .. king_activity).
+POSITIONAL_TEMPLATES: dict[str, str] = {
+    "castling": "it castles {side}, tucking the king behind {shield_pawns} pawns",
+    "outpost": ("it puts the knight on {square}, a square protected by a pawn "
+                "that no enemy pawn can attack (an outpost)"),
+    "rook_open_file": "it puts the rook on the {openness} {file}-file",
+    "passed_pawn_push": "it advances your passed pawn to {square}",
+    "passed_pawn_push_created": "it creates a passed pawn on {square}",
+    "pawn_lever_one": "it attacks the pawn on {targets} with a pawn",
+    "pawn_lever_many": "it attacks the pawns on {targets} with a pawn",
+    "development": "it develops the {piece} from {from_square}",
+    "mobility_gain": "it improves the {piece}: from {before} to {after} available squares",
+    "king_activity": ("it brings the king closer to the centre "
+                      "(from {before} to {after} squares away)"),
+}
+
+
+def render_positional_reason(fact: Fact) -> str:
+    """One positional reason sentence, from the mover's point of view."""
+    data = dict(fact.data)
+    if fact.kind == "rook_open_file":
+        data["openness"] = "open" if data["state"] == "open" else "semi-open"
+    elif fact.kind == "passed_pawn_push":
+        key = "passed_pawn_push" if data["was_passed"] else "passed_pawn_push_created"
+        return POSITIONAL_TEMPLATES[key].format(**data)
+    elif fact.kind == "pawn_lever":
+        key = "pawn_lever_one" if len(data["target_squares"]) == 1 else "pawn_lever_many"
+        data["targets"] = _join(data["target_squares"])
+        return POSITIONAL_TEMPLATES[key].format(**data)
+    return POSITIONAL_TEMPLATES[fact.kind].format(**data)

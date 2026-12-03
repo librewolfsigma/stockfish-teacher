@@ -511,3 +511,32 @@ owner's expected numbers were correct as fixed and were not edited).
 Suite: 167 passed, 0 skipped (sf_19 + lc0 v0.32.1 + checksum-verified
 weights, local).  Phase 2 (explain.py/templates.py wiring) is NOT
 started; awaiting the owner's OK.
+
+## Positional reasons, Phase 2: quiet moves get real Better sentences
+
+2a wiring: _best_move_reason keeps its eight tactical steps and their
+priority verbatim, then calls positional_reasons(board, best_move) before
+the engine-choice fallback -- at most two reasons, in the detector's fixed
+order, joined with " and "; with nothing verified the fallback text is
+byte-identical.  All eight sentences live in templates.py (owner wording,
+incl. the two derived variants: "creates a passed pawn" and plural
+pawn-lever targets).
+
+2b missed opportunities: when the played move is not the best and the best
+move mates or captures a hanging piece (both verified by existing facts),
+"You missed that <the verified fact>" now LEADS "What happened", before
+any structural fact, capped at two facts total (the separate forced-mate
+sentence is dropped when it would repeat the missed fact).
+
+Regressions: 13 new tests in tests/test_positional_explain.py -- owner
+cases through the REAL pipeline (A,B,D,E,G,H,I positional sentences; C and
+E-priority preserved where existing tactical steps win: d4 attacks the
+newly-hanging Bc5), template variants, fallback byte-equality, missed
+sentence unit tests, and the engine regression on
+"1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. a3 Nf6 5. h3 d6" (5...d6? now starts
+"You missed that you could win the pawn on e4, which is hanging").
+
+Evidence (2c, scripts/positional_evidence.py, ungraded): A..I table plus
+fallback census over the six benchmark games: 3/14 full-block moves still
+use the fallback (Opera 9...b5?!, Blackburne 4.Nxe5?!, Immortal 8.Nh4?!).
+Suite: 181 passed, 0 skipped.
