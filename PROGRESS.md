@@ -705,3 +705,111 @@ macos retry was attempted and is not possible from this token:
   actions:write)
 macos-13 acquisition is GitHub-side; the job can still start within this
 run.  A maintainer with actions:write can also re-run the job from the UI.
+
+## Phase B + C executed (tasks 6-14, one round, evidence inline)
+
+### Task 6: Immortal Game claim corrected
+18.Bd6 is not a forced mate: Stockfish 16, 25 s, depth 33 scores Bd6 +0.23
+vs best Re1 +3.87 (maintainer measurement).  README gained "Known
+limitations" with the honest sentence (a brilliancy that beats humans but
+is not engine-best is labelled by the engine's evaluation); the "forced
+mate in 6 / KNOWN HORIZON LIMIT" wording was removed from
+scripts/benchmark_review.py and annotated at the old PROGRESS line.
+Re-run after the change (guard on):
+```
+== Immortal Game (45 plies reviewed, 3 guard escalations)
+8/8 games fully match hand-verified expectations (9 guard escalations total)
+```
+
+### Task 7: detector cross-check
+tests/test_detector_crosscheck.py: 8 independent brute-force checkers
+(separate code path, no shared helpers; python-chess primitives only).
+Output:
+```
+cross-check: 300 games, 355279 move checks, fires per detector:
+castling=636, outpost=567, rook_open_file=2022, passed_pawn_push=2939,
+pawn_lever=23119, development=50092, mobility_gain=54705, king_activity=166
+1 passed in 26.04s
+```
+Zero disagreements.
+
+### Task 8: eval-instability guard
+teacher/guard.py + hook in explain.py (escalated flag on ReviewEntry;
+deep re-analysis at DEEP_TIME_S=3.0 when a mistake/blunder loss is within
+10 win%-points of the 20/30 boundaries; deeper label wins; no threshold
+changed).  Pure tests tests/test_guard.py pass; benchmark shows 9
+escalations across the 8 games (Immortal 3, Evergreen 3, Blackburne 1,
+Legal 1, GOTC 1).
+
+### Task 9: threshold report
+scripts/threshold_report.py (one engine pass, guard disabled to isolate
+bands).  Totals across the 8 games (moves=255):
+```
+        label  current(-0)  harsher(-5)  softer(+5)
+        best          215            0         234
+        good           19          215           7
+  inaccuracy           11           26           5
+     mistake            5            5           7
+     blunder            5            9           2
+```
+Lichess comparison quoted verbatim from source in the script docstring and
+README: same win% formula (scalachess eval.scala MULTIPLIER=-0.00368208);
+lila CpAdvice judges deltas >= .1/.2/.3 on the [-1,1] winning-chances
+scale = 5/10/15 win%-points, so our 10/20/30 are stricter.  NO values
+changed (maintainer decides).
+
+### Task 10: unreviewed cases
+scripts/gen_unreviewed_cases.py -> tests/unreviewed_positional_cases.json:
+15 cases (10 positive, 5 negative controls), FENs validated by
+python-chess, expectations are hand reasoning, detector output recorded
+transparently ("detector_says"), status UNREVIEWED, nothing imports it in
+CI.  12/15 agree; 3 mismatches reported NOT fixed:
+- Nf3-e5 "outpost": the AUTHOR's reasoning was wrong (black f7 pawn can
+  reach f6 and attack e5; detector correctly stays silent),
+- Nb1-c3 and Ra1-d1: detector co-fires mobility_gain in addition to the
+  expected kind (maintainer to pick exact vs superset matching).
+
+### Task 11: teacher doctor
+teacher/doctor.py + CLI wiring.  Real output on this machine:
+```
+teacher version      : 0.1.0
+python               : 3.12.16
+os                   : Linux 5.10.134-013.15.kangaroo.al8.x86_64
+stockfish path       : /home/z/my-project/bin/stockfish
+stockfish version    : Stockfish 19
+uci_elo range        : (1320, 3190)
+threads / hash       : 2 / 256 MB
+lc0                  : /tmp/lc0src/build/release/lc0
+maia weights         : weights/maia-1500.pb.gz
+doctor exit: 0
+```
+Tests use a FAKE UCI engine on a temp path (handshake only) + missing-
+engine exit-1 case: tests/test_doctor.py 7 passed.
+
+### Task 12: packaging polish
+Version single-sourced (teacher/__init__.py __version__, pyproject dynamic
+attr); `teacher --version` -> "teacher 0.1.0"; `python -m teacher` works
+(teacher/__main__.py).  CI packaging job now builds sdist+wheel and fails
+on banned content (.env/*.db/*.pb.gz/*.whl/weights/) and missing LICENSE.
+
+### Task 13: repo guard
+Same CI step also fails on tracked files > 1 MB or matching the banned
+patterns (biggest tracked file today is PROGRESS.md at 38 KB, so it is
+trivially green until something bad lands).
+
+### Task 14: README + CHANGELOG + release notes
+README: "How explanations are verified" + "Known limitations" sections;
+doctor/--version in Usage; scripts list updated.  tests/test_readme_labels.py
+re-checks the README sample labels against the tool's real output on
+examples/sample.pgn.  CHANGELOG "Unreleased (draft for v0.1.1)" section;
+RELEASE_NOTES_v0.1.1.md draft with Known limitations (placeholder
+thresholds, engine-dependent labels, CI platform status, Maia on Windows
+untested).  Nothing tagged or published.
+
+### Competitive analysis
+docs/competitive-analysis.md: ChessSigma "Coach Froggy" (free reports;
+paid coach chat 200-400 msgs/mo; Supercoach over 12 months of Chess.com
+games; $14/mo founder / $97/yr / lifetime) compared feature-by-feature
+with cited sources; our gaps: web GUI, cross-game profile, drills, site
+import, open Q&A; the plan to outperform on verifiability (replayable
+facts vs chat), offline/privacy and cost.

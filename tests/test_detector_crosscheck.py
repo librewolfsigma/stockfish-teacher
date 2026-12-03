@@ -1,0 +1,224 @@
+"""Independent brute-force cross-check of the 8 positional detectors.
+
+Rule (task 7): every detector gets a checker on a DIFFERENT code path -- the
+checker copies the board, iterates squares with plain loops and re-derives
+the geometry itself.  It shares NO helper with
+teacher/features/positional.py (no _rel_rank, no _is_passed, no bitboard
+masks, no attackers_mask).  python-chess primitives (is_castling,
+piece_map, attacks_mask, is_capture) are the single shared ground truth,
+the same primitives the detectors themselves must rely on.
+
+On 300 seeded random games, EVERY legal move of every position is run
+through both paths.  The fired KIND SETS must agree exactly; per-detector
+fire counts are printed, and any disagreement is REPORTED by name and
+position (disagreements go to the maintainer -- they are never "fixed" by
+bending the checker to match).
+"""
+from __future__ import annotations
+
+import random
+
+import chess
+
+from teacher.config import (
+    KING_ACTIVITY_CENTRE_SQUARES,
+    MOBILITY_GAIN_MIN,
+    OUTPOST_MIN_RELATIVE_RANK,
+    PASSED_PAWN_MIN_RELATIVE_RANK,
+)
+from teacher.features.positional import positional_reasons
+
+SEED = 20261204
+GAMES = 300
+MAX_PLIES = 40
+
+KINDS = ("castling", "outpost", "rook_open_file", "passed_pawn_push",
+         "pawn_lever", "development", "mobility_gain", "king_activity")
+
+
+def _after(board: chess.Board, move: chess.Move) -> chess.Board:
+    after = board.copy(stack=False)
+    after.push(move)
+    return after
+
+
+def _rel(color: chess.Color, square: chess.Square) -> int:
+    rank = chess.square_rank(square)
+    return rank + 1 if color == chess.WHITE else 8 - rank
+
+
+def checker_castling(board: chess.Board, move: chess.Move) -> bool:
+    # the detector's shield_pawns number is recorded data, not the firing
+    # condition: the castling fact fires iff the move IS castling
+    return board.is_castling(move)
+
+
+def checker_outpost(board: chess.Board, move: chess.Move) -> bool:
+    if board.piece_type_at(move.from_square) != chess.KNIGHT:
+        return False
+    color = board.turn
+    after = _after(board, move)
+    target = move.to_square
+    tf, tr = chess.square_file(target), chess.square_rank(target)
+    if not OUTPOST_MIN_RELATIVE_RANK <= _rel(color, target) <= OUTPOST_MIN_RELATIVE_RANK + 2:
+        return False
+    protected = False
+    for sq, piece in after.piece_map().items():
+        if piece.piece_type == chess.PAWN and piece.color == color:
+            if (abs(chess.square_file(sq) - tf) == 1
+                    and chess.square_rank(sq) + (1 if color == chess.WHITE else -1) == tr):
+                protected = True
+    if not protected:
+        return False
+    for sq, piece in after.piece_map().items():
+        if piece.piece_type == chess.PAWN and piece.color != color:
+            if abs(chess.square_file(sq) - tf) != 1:
+                continue
+            if color == chess.WHITE and chess.square_rank(sq) > tr:
+                return False
+            if color == chess.BLACK and chess.square_rank(sq) < tr:
+                return False
+    return True
+
+
+def checker_rook_open_file(board: chess.Board, move: chess.Move) -> bool:
+    if board.piece_type_at(move.from_square) != chess.ROOK:
+        return False
+    color = board.turn
+    if chess.square_file(move.from_square) == chess.square_file(move.to_square):
+        return False
+    after = _after(board, move)
+    tf = chess.square_file(move.to_square)
+    own = enemy = 0
+    for r in range(8):
+        piece = after.piece_at(chess.square(tf, r))
+        if piece is not None and piece.piece_type == chess.PAWN:
+            if piece.color == color:
+                own += 1
+            else:
+                enemy += 1
+    return own == 0  # open (enemy == 0) or semi-open (enemy > 0) both fire
+
+
+def checker_passed_push(board: chess.Board, move: chess.Move) -> bool:
+    if board.piece_type_at(move.from_square) != chess.PAWN:
+        return False
+    color = board.turn
+    after = _after(board, move)
+    target = move.to_square
+    tf, tr = chess.square_file(target), chess.square_rank(target)
+    direction = 1 if color == chess.WHITE else -1
+    for sq, piece in after.piece_map().items():
+        if piece.piece_type != chess.PAWN or piece.color == color:
+            continue
+        if abs(chess.square_file(sq) - tf) <= 1 and (chess.square_rank(sq) - tr) * direction > 0:
+            return False
+    return _rel(color, target) >= PASSED_PAWN_MIN_RELATIVE_RANK
+
+
+def checker_pawn_lever(board: chess.Board, move: chess.Move) -> bool:
+    if board.piece_type_at(move.from_square) != chess.PAWN:
+        return False
+    if board.is_capture(move):
+        return False
+    color = board.turn
+    after = _after(board, move)
+    tf, tr = chess.square_file(move.to_square), chess.square_rank(move.to_square)
+    dr = 1 if color == chess.WHITE else -1
+    for df in (-1, 1):
+        f, r = tf + df, tr + dr
+        if 0 <= f <= 7 and 0 <= r <= 7:
+            piece = after.piece_at(chess.square(f, r))
+            if piece is not None and piece.piece_type == chess.PAWN and piece.color != color:
+                return True
+    return False
+
+
+def checker_development(board: chess.Board, move: chess.Move) -> bool:
+    if board.piece_type_at(move.from_square) not in (chess.KNIGHT, chess.BISHOP):
+        return False
+    color = board.turn
+    back = 0 if color == chess.WHITE else 7
+    if chess.square_rank(move.from_square) != back:
+        return False
+    if chess.square_file(move.from_square) not in (1, 2, 5, 6):
+        return False
+    return _rel(color, move.to_square) != 1
+
+
+def checker_mobility_gain(board: chess.Board, move: chess.Move) -> bool:
+    if board.piece_type_at(move.from_square) not in (
+            chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN):
+        return False
+    color = board.turn
+    before_count = chess.popcount(
+        board.attacks_mask(move.from_square) & ~board.occupied_co[color])
+    after = _after(board, move)
+    after_count = chess.popcount(
+        after.attacks_mask(move.to_square) & ~after.occupied_co[color])
+    return after_count - before_count >= MOBILITY_GAIN_MIN
+
+
+def checker_king_activity(board: chess.Board, move: chess.Move) -> bool:
+    if board.piece_type_at(move.from_square) != chess.KING:
+        return False
+    for piece in board.piece_map().values():
+        if piece.piece_type == chess.QUEEN:
+            return False
+    color = board.turn
+    centre = [chess.parse_square(name) for name in KING_ACTIVITY_CENTRE_SQUARES]
+
+    def dist(board_: chess.Board) -> int:
+        king = board_.king(color)
+        kr, kf = chess.square_rank(king), chess.square_file(king)
+        return min(max(abs(chess.square_rank(sq) - kr), abs(chess.square_file(sq) - kf))
+                   for sq in centre)
+
+    return dist(_after(board, move)) < dist(board)
+
+
+CHECKERS = {
+    "castling": checker_castling,
+    "outpost": checker_outpost,
+    "rook_open_file": checker_rook_open_file,
+    "passed_pawn_push": checker_passed_push,
+    "pawn_lever": checker_pawn_lever,
+    "development": checker_development,
+    "mobility_gain": checker_mobility_gain,
+    "king_activity": checker_king_activity,
+}
+
+
+def test_positional_detectors_match_independent_checkers() -> None:
+    rng = random.Random(SEED)
+    fires = {kind: 0 for kind in KINDS}
+    moves_checked = 0
+    disagreements: list[str] = []
+    for _ in range(GAMES):
+        board = chess.Board()
+        for _ply in range(MAX_PLIES):
+            if board.is_game_over():
+                break
+            for move in list(board.legal_moves):
+                moves_checked += 1
+                detected = {f.kind for f in positional_reasons(board, move)}
+                for kind, checker in CHECKERS.items():
+                    if checker(board, move):
+                        fires[kind] += 1
+                    if checker(board, move) != (kind in detected):
+                        disagreements.append(
+                            f"{kind}: fen={board.fen()} uci={move.uci()} "
+                            f"detected={sorted(detected)}")
+                if disagreements:
+                    break
+            if disagreements:
+                break
+            board.push(rng.choice(list(board.legal_moves)))
+        if disagreements:
+            break
+    print(f"\ncross-check: {GAMES} games, {moves_checked} move checks, "
+          f"fires per detector: "
+          + ", ".join(f"{k}={v}" for k, v in fires.items()))
+    assert not disagreements, (
+        f"{len(disagreements)} detector/checker disagreements (reported, not "
+        f"fixed): {disagreements[:5]}")

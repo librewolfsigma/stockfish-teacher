@@ -24,6 +24,7 @@ from .classify import MoveClassification, classify_move, line_win_percent
 from .engine import Engine
 from .features import DANGER_KINDS, collect_facts, sort_facts
 from .features.positional import positional_reasons
+from .guard import escalate_if_needed
 from .templates import (
     _join,
     BETTER,
@@ -100,6 +101,7 @@ class ReviewEntry:
     what_happened: list[str] = field(default_factory=list)
     why_it_matters: str | None = None
     better: str | None = None
+    escalated: bool = False  # eval-instability guard re-checked this move
 
     def header(self) -> str:
         dots = "..." if self.is_black else "."
@@ -231,10 +233,11 @@ def review_pgn(
     cache: AnalysisCache | None = None,
     time_s: float = REVIEW_TIME_S,
     adaptive: bool = False,
+    guard_on: bool = True,
 ) -> list[ReviewEntry]:
     """Label every move of the first game in `pgn_text` and explain mistakes."""
     return review_pgn_all(pgn_text, engine, cache=cache, time_s=time_s,
-                          adaptive=adaptive)[0]
+                          adaptive=adaptive, guard_on=guard_on)[0]
 
 
 def review_pgn_all(
@@ -243,6 +246,7 @@ def review_pgn_all(
     cache: AnalysisCache | None = None,
     time_s: float = REVIEW_TIME_S,
     adaptive: bool = False,
+    guard_on: bool = True,
 ) -> list[list[ReviewEntry]]:
     """Label every move of EVERY game in `pgn_text`, one entry list per game
     (a PGN file may contain many games).  Raises ValueError when the text
@@ -255,7 +259,7 @@ def review_pgn_all(
         if game is None:
             break
         reviews.append(_review_game(game, engine, cache, time_s=time_s,
-                                    adaptive=adaptive))
+                                    adaptive=adaptive, guard_on=guard_on))
     if not reviews:
         raise ValueError("no game found in PGN text")
     return reviews
@@ -267,6 +271,7 @@ def _review_game(
     cache: AnalysisCache,
     time_s: float,
     adaptive: bool = False,
+    guard_on: bool = True,
 ) -> list[ReviewEntry]:
     """Label every move of one already-parsed game and explain mistakes."""
     board = game.board()
@@ -296,6 +301,24 @@ def _review_game(
         after = analyse_cached(engine, cache, board, time_s=time_s)
         classification = classify_move(move, best_line, after.lines[0], color,
                                        board_after=board)
+        escalated = False
+        if guard_on:
+            shallow_label = classification.label
+            classification, deep_before, deep_after, escalated = escalate_if_needed(
+                board_before, board, move, color, engine, cache, classification)
+            if escalated:
+                # the deep search is the authority for quoted numbers; when
+                # it disagrees on the LABEL, the Better line is re-derived
+                # from the deep best move as well
+                best_line = deep_before.lines[0]
+                after = deep_after
+                if classification.label != shallow_label and best_line.moves:
+                    deep_best = best_line.moves[0]
+                    best_san = board_before.san(deep_best)
+                    reason = _best_move_reason(board_before, deep_best, color,
+                                               facts_before, best_line)
+                    missed = _missed_opportunity(board_before, move, deep_best,
+                                                 color, facts_before)
 
         facts_after = collect_facts(board, line=after.lines[0],
                                     before=board_before, played=move)
@@ -304,6 +327,7 @@ def _review_game(
             color=color, fen_before=fen_before, fen_after=board.fen(),
             best_line_before=best_line, best_line_after=after.lines[0],
             classification=classification, facts=facts_after,
+            escalated=escalated,
         )
         _fill_block(entry, board, after, best_san, reason, played=move, missed=missed)
         entries.append(entry)

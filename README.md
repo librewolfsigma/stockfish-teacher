@@ -77,14 +77,8 @@ Windows PowerShell example: `$env:STOCKFISH_PATH = "C:\stockfish\stockfish.exe"`
 
 ## Quick start — review your first game
 
-Save a small game to `sample.pgn`:
-
-```text
-1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#
-```
-
-Save or use the shipped example (`examples/sample.pgn` in the repository)
-and run (either the installed command or the module form):
+Use the shipped example (`examples/sample.pgn`) and run (either the
+installed command or the module form):
 
 ```bash
 teacher review examples/sample.pgn
@@ -122,6 +116,8 @@ teacher threats <fen>            # what does the opponent threaten?
 teacher hint <fen> 1             # 1 = theme, 2 = piece, 3 = move
 teacher play                     # play a weakened engine (separate instance)
 teacher play --opponent maia     # play Maia-1500 (human-like, needs lc0)
+teacher doctor                   # diagnose the installation (engines, weights, versions)
+teacher --version                # print the package version
 ```
 
 (All commands also work as `python -m teacher.cli ...`.)
@@ -154,6 +150,44 @@ Stockfish instance — the Maia process never analyses. Other ratings
 `--elo 1900`. If lc0 was built in a conda env, you may also need
 `export LD_LIBRARY_PATH=/path/to/env/lib`.
 
+## How explanations are verified
+
+Every sentence the tool prints is assembled from a *verified Fact*: a fact
+carries the board squares and (where applicable) the move sequence that a
+checker can replay to prove the claim — nothing is free-form text.  The
+eight positional detectors for quiet moves are cross-checked in CI against
+independent brute-force re-implementations on 300 seeded random games
+(`tests/test_detector_crosscheck.py`), and move labels are anchored to the
+engine's own win-percentage numbers, which are quoted in the output.  The
+review benchmark (`scripts/benchmark_review.py`) runs eight famous games
+through the full product path with hand-adjudicated expectations.
+
+## Known limitations
+
+- **Move-label thresholds are placeholders.**  The win%-point cutoffs
+  (5/10/20/30) in `teacher/config.py` were chosen as a starting point and
+  are expected to be tuned.  For reference, Lichess judges the same win%
+  formula at 5/10/15 win%-point drops (inaccuracy/mistake/blunder —
+  `lichess-org/lila`, `modules/tree/src/main/Advice.scala`,
+  `winningChanceJudgements = List(.3 -> Blunder, .2 -> Mistake, .1 ->
+  Inaccuracy)` on the [-1,1] winning-chances scale from
+  `lichess-org/scalachess`, `core/src/main/scala/eval.scala`), so our
+  10/20/30 mistake/blunder cutoffs are *stricter* than Lichess's; labels
+  are therefore engine-honest but not Lichess-compatible.
+- **A brilliancy that wins against a human defence but is not engine-best
+  is labelled by the engine's evaluation.**  Example: the Immortal Game's
+  18.Bd6!! — Stockfish 16 (25 s, depth 33) scores it +0.23 while the best
+  move Re1 scores +3.87, so the tool labels it by that loss, not by its
+  historical fame (an earlier "forced mate in 6 that the engine misses"
+  reading was wrong and has been removed).
+- **Labels depend on the engine and the analysis time.**  Reviews run at
+  0.4 s per position; borderline mistake/blunder labels are re-checked at
+  3 s (the eval-instability guard), but a different Stockfish version or
+  hardware can shift individual labels.
+- **Maia play on Windows is untested** (lc0 Windows builds exist but the
+  CI matrix has no lc0 job outside Ubuntu; the Windows CI job covers the
+  pure-logic subset).
+
 ## Development
 
 ```bash
@@ -166,6 +200,11 @@ Maia tests need lc0 + weights. Benchmarks live in `scripts/`:
 - `benchmark_facts.py` — 20 hand-verified positions through the detectors,
 - `benchmark_review.py` — 8 famous games through the review path,
 - `benchmark_calibration.py` — fast labels vs a deeper search,
-- `benchmark_positional_coverage.py` — which detectors fire on real games.
+- `benchmark_positional_coverage.py` — which detectors fire on real games,
+- `threshold_report.py` — label counts under our thresholds and +/-5-point
+  variants, with the Lichess comparison quoted from source,
+- `gen_unreviewed_cases.py` — regenerates the UNREVIEWED positional case
+  proposals (`tests/unreviewed_positional_cases.json`, not run by CI).
 
-See `PROGRESS.md` for milestone status and real test output.
+`teacher doctor` diagnoses an installation in one command.  See
+`PROGRESS.md` for milestone status and real test output.

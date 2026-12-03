@@ -8,10 +8,17 @@ missed-mate / walked-into-mate flags, and the rendered explanations.
 Expectations were adjudicated by hand against the engine output AND chess
 reasoning, exactly like the fact benchmark; the reasoning is written into
 each entry.  Run:  python3 scripts/benchmark_review.py  (needs Stockfish).
+The eval-instability guard (teacher.guard) runs inside review_pgn_all and
+borderline mistake/blunder labels are re-checked at DEEP_TIME_S; the
+escalation count per game is printed.
 """
 from __future__ import annotations
 
 import io
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import chess.pgn
 
@@ -123,13 +130,15 @@ GAMES: list[dict] = [
     {
         "name": "Immortal Game (Anderssen vs Kieseritzky, 1851)",
         "moves": IMMORTAL,
-        # KNOWN HORIZON LIMIT, documented on purpose: 18.Bd6!! (the famous
-        # double-bishop sacrifice mating in 6) evaluates WORSE than the
-        # quiet 18.Rae1 for any practical review depth -- verified at 0.4s
-        # (+0 vs +418) and 3.0s (+148 vs +512).  A review that cannot see
-        # 12 plies of forced play has no way to vindicate it, so the honest
-        # expectation is the (relative) negative label.  14...Ng8 is
-        # likewise horizon-rated.  The delivered mate is the engine's best.
+        # 18.Bd6!! is the famous brilliancy, but this tool labels moves by
+        # the ENGINE's evaluation, not by human brilliancy: Stockfish 16
+        # (25 s, depth 33) scores Bd6 +0.23 while the best move Re1 scores
+        # +3.87 -- Bd6 is neither engine-best nor a forced mate, so the
+        # honest expectation is the negative label the evaluation implies
+        # (an earlier "forced mate in 6 / horizon limit" reading of this
+        # move was WRONG and has been removed; see README Known
+        # limitations).  14...Ng8 is likewise engine-criticised.  The
+        # delivered mate is the engine's best.
         "expect": {
             "Ng8": {"label_in": {"good", "inaccuracy", "mistake", "blunder"}},
             "Bd6": {"label_in": {"mistake", "blunder"}},
@@ -211,13 +220,16 @@ def check_expectations(entry_list: list, expect: dict) -> list[str]:
 
 
 def main() -> int:
-    passed = failed = 0
+    passed = failed = escalated_total = 0
     with Engine() as engine:
         for spec in GAMES:
             game = build_game(spec["moves"])
             reviews = review_pgn_all(spec["moves"], engine, time_s=REVIEW_TIME_S)
             entries = reviews[0]
-            print(f"\n== {spec['name']} ({len(entries)} plies reviewed)")
+            escalations = sum(1 for entry in entries if entry.escalated)
+            escalated_total += escalations
+            print(f"\n== {spec['name']} ({len(entries)} plies reviewed, "
+                  f"{escalations} guard escalations)")
             for entry in entries:
                 cls = entry.classification
                 flags = []
@@ -238,7 +250,8 @@ def main() -> int:
             else:
                 passed += 1
                 print("  PASS")
-    print(f"\n{passed}/{passed + failed} games fully match hand-verified expectations")
+    print(f"\n{passed}/{passed + failed} games fully match hand-verified expectations "
+          f"({escalated_total} guard escalations total)")
     return 0 if failed == 0 else 1
 
 

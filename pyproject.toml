@@ -4,7 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stockfish-teacher"
-version = "0.1.0"
+# single source of truth: teacher/__init__.py -> __version__
+dynamic = ["version"]
 description = "Chess teaching tool: reviews moves with Stockfish and explains them in plain language. Fully offline."
 requires-python = ">=3.11"
 dependencies = ["chess>=1.10"]

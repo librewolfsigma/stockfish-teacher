@@ -5,6 +5,7 @@
     python -m teacher.cli threats <fen>            what does the opponent threaten?
     python -m teacher.cli hint <fen> [1|2|3]       progressive hint
     python -m teacher.cli play [--elo N] [--color w|b]
+    python -m teacher.cli doctor                   diagnose the installation
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ logging.getLogger("chess").setLevel(logging.ERROR)
 
 from .config import find_stockfish
 from .cache import AnalysisCache
+from .doctor import package_version, run as doctor_run
 from .engine import Engine
 from .explain import format_report, review_pgn_all
 from .hints import hint
@@ -76,8 +78,15 @@ def cmd_play(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_doctor(args: argparse.Namespace) -> int:
+    return doctor_run()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="teacher", description=__doc__.splitlines()[0])
+    parser.add_argument("--version", action="version",
+                        version=f"teacher {package_version()}",
+                        help="print the package version and exit")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("review", help="review a PGN file ('-' for stdin)")
@@ -112,12 +121,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-comment", action="store_true",
                    help="skip per-move comments during play")
     p.set_defaults(func=cmd_play)
+
+    p = sub.add_parser("doctor",
+                       help="diagnose the installation (engines, weights, versions)")
+    p.set_defaults(func=cmd_doctor)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    find_stockfish()  # fail early with the clear download message
+    if args.command != "doctor":
+        find_stockfish()  # fail early with the clear download message
     return args.func(args)
 
 

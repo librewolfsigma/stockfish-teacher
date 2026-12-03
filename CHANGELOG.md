@@ -4,6 +4,43 @@ All notable changes to stockfish-teacher are documented here.  The format
 follows [Keep a Changelog](https://keepachangelog.com/) and the project
 versions [SemVer](https://semver.org/).
 
+## [Unreleased] (draft for v0.1.1)
+
+### Added
+
+- Eval-instability guard (`teacher/guard.py`): borderline mistake/blunder
+  labels are re-checked at DEEP_TIME_S (3 s); deeper search wins, no
+  threshold values changed, escalation counts logged.
+- Independent detector cross-check in CI
+  (`tests/test_detector_crosscheck.py`): 300 seeded random games, every
+  legal move, brute-force checkers on a separate code path.
+- `scripts/threshold_report.py`: label counts under current and +/-5-point
+  thresholds with the Lichess definition quoted from source.
+- `teacher doctor` (install diagnosis, exit 1 with fix message when
+  Stockfish is missing) and `teacher --version`; `python -m teacher` works;
+  version single-sourced in `teacher/__init__.py`.
+- CI packaging policy + repo guard: sdist/wheel must not contain `.env`,
+  `*.db`, `*.pb.gz`, wheels or `weights/`; sdist must include LICENSE; no
+  tracked file over 1 MB or matching the banned patterns.
+- README: "How explanations are verified" + "Known limitations" sections;
+  a test re-checks the README sample labels against the tool's real output.
+- `RELEASE_NOTES_v0.1.1.md` (draft).
+
+### Changed
+
+- Corrected the Immortal Game claim: 18.Bd6 is not a forced mate (Stockfish
+  16, 25 s, depth 33: Bd6 +0.23 vs best Re1 +3.87); the tool labels moves
+  by engine evaluation. The wrong "forced mate in 6 / horizon limit"
+  wording was removed from README, benchmark comments and annotated in
+  PROGRESS.md.
+- `scripts/benchmark_review.py` runs the eval-instability guard and prints
+  per-game escalation counts.
+
+### Removed
+
+- Stray `.env` from the repository (content was a local sandbox path, not
+  a secret); `.gitignore` now covers `.env`, `.env.*`, `*.db`.
+
 ## [0.1.0] - 2026-12-03
 
 First public release.
