@@ -39,7 +39,18 @@ jobs:
   macos:
     # macOS compatibility: Stockfish via Homebrew, engine-backed suite runs;
     # lc0/Maia tests skip cleanly (no lc0 build here -- CI time)
-    runs-on: macos-latest
+    #
+    # Runner-pool evidence (CI #12/#13, both failures preceded every step):
+    #   #12 macos log: "The job was not acquired by Runner of type hosted
+    #     even after multiple attempts" + "Due to capacity constraints, jobs
+    #     targeting macOS arm64 runners may experience longer queue times."
+    #   #13 macos (job 144455215039): conclusion "cancelled"; the job's log
+    #     endpoint returns BlobNotFound -- no step ever ran, no log stored.
+    # macos-latest is arm64 and lands in the contended pool, so pin macos-13
+    # (Intel pool).  A retry cannot wrap runner acquisition (it happens
+    # before any step), so the bounded retry (max 2) guards the job's actual
+    # network steps (pip, brew) instead.
+    runs-on: macos-13
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -48,8 +59,20 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install chess pytest
-          brew install stockfish
+          ok=0
+          for attempt in 1 2; do
+            if pip install chess pytest; then ok=1; break; fi
+            echo "pip install attempt $attempt failed"
+            [ "$attempt" = "2" ] || sleep 10
+          done
+          [ "$ok" = "1" ] || { echo "pip install failed after 2 attempts"; exit 1; }
+          ok=0
+          for attempt in 1 2; do
+            if brew install stockfish; then ok=1; break; fi
+            echo "brew install attempt $attempt failed"
+            [ "$attempt" = "2" ] || sleep 10
+          done
+          [ "$ok" = "1" ] || { echo "brew install failed after 2 attempts"; exit 1; }
       - name: Run test suite
         run: python -m pytest -q
 

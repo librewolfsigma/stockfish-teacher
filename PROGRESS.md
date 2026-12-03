@@ -616,3 +616,58 @@ verified by their server-side sha256 at upload + the clean-venv E2E at
 release time, not by rebuild comparison.
 
 Suite: 193 passed, 0 skipped.  Windows subset locally: 41 passed.
+
+## Phase A (v0.1.1 prep): release blockers -- evidence for tasks 1-4
+
+### Task 2: CI #13 diagnosis (from the API, not guessed)
+Jobs of run 47162954831 (GET /actions/runs/47162954831/jobs):
+```
+windows      | completed | success   | 144455214481
+test (3.12)  | completed | success   | 144455214882
+macos        | completed | cancelled | 144455215039
+packaging    | completed | success   | 144455215056
+test (3.11)  | completed | success   | 144455215245
+```
+The macos job's log endpoint returns a 3-line XML:
+```
+<Error><Code>BlobNotFound</Code><Message>The specified blob does not exist.
+RequestId:9e713a27-101e-004e-5d68-83c969000000
+Time:2026-12-03T20:54:02.7827326Z</Message></Error>
+```
+i.e. the job was cancelled while waiting for a hosted runner: no step ever
+ran, no log was persisted.  This matches CI #12's macos annotations verbatim:
+"The job was not acquired by Runner of type hosted even after multiple
+attempts" and "Due to capacity constraints, jobs targeting macOS arm64
+runners may experience longer queue times."  No code failure on macOS.
+
+### Task 4: macOS fix
+The failure precedes every step, so a retry cannot wrap it.  Changes:
+runs-on macos-latest -> macos-13 (moves the job out of the arm64 pool named
+in the capacity notice above), plus a bounded retry (max 2 attempts, 10 s
+pause between) around the macos job's actual network steps (pip install,
+brew install stockfish) -- the only steps a retry can physically wrap.
+
+### Task 3: Windows
+The normcase fix from the post-release round is confirmed by CI #13:
+windows job = success (see the API table above).  Added discovery tests so
+this no longer depends on the Windows runner alone:
+- STOCKFISH_PATH accepts an existing file named stockfish.exe inside a
+  directory with spaces,
+- PATH lookup finds the binary inside "My Tools",
+- the Windows PATHEXT branch of shutil.which is exercised on POSIX by
+  faking sys.platform="win32" -- the real branch key on Python 3.11+
+  (reading the 3.12.16 source: `if sys.platform == "win32": # PATHEXT ...`)
+  -- plus a _winapi stub (shutil._win_path_needs_curdir calls
+  _winapi.NeedCurrentDirectoryForExePath, None on POSIX) and PATHEXT joined
+  with os.pathsep.  Local: tests/test_config.py 7 passed; the exact CI
+  windows subset: 43 passed, 2 skipped.
+
+### Task 1: stray .env
+`.env` (content was only `DATABASE_URL=file:/home/z/my-project/db/custom.db`)
+removed from the index and disk; .gitignore gained .env, .env.*, *.db.
+Evidence: `git ls-files | grep env` -> no matches (grep exit 1).
+
+### Local verification before push
+Full suite (sf_19 + lc0 v0.32.1 + checksum-verified maia-1500 weights):
+`196 passed in 131.05s (0:02:11)` (193 prior + 3 new discovery tests,
+0 skipped).  Exact CI windows subset: `43 passed, 2 skipped`.

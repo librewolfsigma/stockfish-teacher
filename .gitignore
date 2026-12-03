@@ -14,3 +14,8 @@ weights/
 /skills/
 /upload/
 /scripts/*.log
+
+# secrets & local workspace junk (never part of the product)
+.env
+.env.*
+*.db
