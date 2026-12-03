@@ -76,13 +76,13 @@ def _danger_sentences(facts: list[Fact], perspective: chess.Color, limit: int = 
 
 def _asked_move_sentence(board: chess.Board, san: str, move: chess.Move) -> str | None:
     """What the asked move itself does, verified by the same pure detectors
-    the Better line uses ("d6: it advances your passed pawn to d6").
+    the Better line uses ("d6: it advances your passed pawn to d6.").
     None when no positional detector fires for it."""
     reasons = positional_reasons(board, move)[:2]
     if not reasons:
         return None
     joined = " and ".join(render_positional_reason(f) for f in reasons)
-    return f"{san}: {joined}"
+    return f"{san}: {joined}."
 
 
 def why_not(fen: str, move_str: str, engine: Engine, cache: AnalysisCache | None = None) -> str:

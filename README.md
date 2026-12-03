@@ -83,11 +83,12 @@ Save a small game to `sample.pgn`:
 1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#
 ```
 
-Then run (either the installed command or the module form):
+Save or use the shipped example (`examples/sample.pgn` in the repository)
+and run (either the installed command or the module form):
 
 ```bash
-teacher review sample.pgn
-# or, without installing:  python -m teacher.cli review sample.pgn
+teacher review examples/sample.pgn
+# or, without installing:  python -m teacher.cli review examples/sample.pgn
 ```
 
 Real output of that exact game:
@@ -124,6 +125,14 @@ teacher play --opponent maia     # play Maia-1500 (human-like, needs lc0)
 ```
 
 (All commands also work as `python -m teacher.cli ...`.)
+
+Follow-up questions work too — real output of
+`teacher why-not "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4" Nf3`
+(Scholar's setup, black to move, asking about Nf3):
+
+```text
+Nf3 would be a blunder: your win chance falls from 100% to 3%. Nf3: it develops the knight from g1. Stockfish answers 4...Nxh5 5. Nc3 Nf4 6. d4. White threatens mate in one with Qxf7# (if you do nothing). Your pawn on e4 is attacked by the piece(s) on f6 and is undefended. You lose 9 points of material (a queen). You had a forced mate in 1 and would let it slip. Better: Qxf7# because it mates in one (Qxf7#)
+```
 
 ## Play against Maia (optional, human-like opponent)
 

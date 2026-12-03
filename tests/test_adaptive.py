@@ -32,6 +32,14 @@ def test_adaptive_off_is_always_base() -> None:
     assert _analysis_time(facts, REVIEW_TIME_S, adaptive=False) == REVIEW_TIME_S
 
 
+def test_cli_review_accepts_adaptive_flag() -> None:
+    from teacher.cli import build_parser
+    args = build_parser().parse_args(["review", "game.pgn", "--adaptive"])
+    assert args.adaptive is True
+    args_plain = build_parser().parse_args(["review", "game.pgn"])
+    assert args_plain.adaptive is False
+
+
 YOU_MISSED_PGN = "1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. a3 Nf6 5. h3 d6"
 
 

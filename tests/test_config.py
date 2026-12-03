@@ -32,7 +32,9 @@ def test_path_lookup(monkeypatch, tmp_path) -> None:
         fake.chmod(0o755)
     monkeypatch.delenv("STOCKFISH_PATH", raising=False)
     monkeypatch.setenv("PATH", str(tmp_path))
-    assert config.find_stockfish() == str(fake)
+    # shutil.which may return the extension with different casing on Windows
+    # (PATHEXT is ".EXE"), so compare case-insensitively via normcase
+    assert os.path.normcase(config.find_stockfish()) == os.path.normcase(str(fake))
 
 
 def test_not_found_message_mentions_download(monkeypatch) -> None:

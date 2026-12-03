@@ -585,3 +585,34 @@ review time, unlike the Immortal's Bd6).
 
 Suite: 192 passed, 0 skipped (sf_19 + lc0 v0.32.1 + checksum-verified
 weights).  Review benchmark: 8/8.  Fact benchmark: 20/20.
+
+## Post-release round: CI #12 diagnosis + sandbox-reset recovery
+
+CI #12 (f0b8df3) verified per-job: Ubuntu test 3.11/3.12 + packaging GREEN;
+macos failed on GitHub infra (runner acquisition / arm64 capacity, not
+code); windows failed on exactly one test -- the new discovery test
+compared shutil.which() output case-sensitively while Windows PATHEXT
+returns stockfish.EXE.  Fix: os.path.normcase on both sides (the product
+behavior was already correct; 38/38 sibling tests passed on Windows).
+
+The sandbox reset mid-round also wiped untracked local artifacts (bin/,
+weights/, dist/) and flipped executable bits on six committed files;
+recovered by re-downloading sf_19 + checksum-verified Maia weights,
+rebuilding wheel+sdist, and chmod 644.  Lesson recorded: reset recovery
+must restore ALL untracked artifacts, not just /tmp.
+
+Round deliverables: sdist E2E (clean-venv install of the .tar.gz, import
+with -I, `teacher review` outside the checkout) PASS; the real why-not
+capture exposed a missing sentence period in the Phase 3 asked-move line
+("...from g1 Stockfish answers" -> "...from g1. Stockfish answers") --
+fixed with the exact-string test updated; the Kd2 why-not test was
+engine-nondeterministic (asserted the non-best path; this run Kd2 WAS
+best) -- made path-independent; CLI --adaptive flag wiring regression;
+MANIFEST.in ships examples/, PROGRESS.md, CHANGELOG.md in the sdist;
+examples/sample.pgn + README quick start now point at it; README gained
+a real captured why-not example.  Release-asset digests: rebuilds are
+not byte-reproducible (gzip timestamps), so the released assets are
+verified by their server-side sha256 at upload + the clean-venv E2E at
+release time, not by rebuild comparison.
+
+Suite: 193 passed, 0 skipped.  Windows subset locally: 41 passed.
