@@ -41,6 +41,15 @@ REVIEW_MULTI_PV = 1
 PLAY_TIME_S = 0.5     # opponent thinking time in play mode
 HINT_TIME_S = 1.5     # level-3 hint reveals the engine's move
 
+# --- adaptive analysis time (opt-in, experimental) ---------------------------
+# When enabled (review_pgn(..., adaptive=True) or `review --adaptive`),
+# tactically loaded positions get ADAPTIVE_TIME_MULTIPLIER times the review
+# time -- that is where a shallow search is most dangerous.  Default OFF:
+# the hand-adjudicated review benchmark was measured at the fixed review
+# time, and multithreaded Stockfish at a fixed wall time is not perfectly
+# reproducible anyway.
+ADAPTIVE_TIME_MULTIPLIER = 3.0
+
 # --- classification thresholds: win%-points lost by the mover ---
 # best < best_cutoff <= good < good_cutoff <= inaccuracy < ...
 # (label names follow the Lichess vocabulary used on its puzzle themes page)

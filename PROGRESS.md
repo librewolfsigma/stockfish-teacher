@@ -540,3 +540,48 @@ Evidence (2c, scripts/positional_evidence.py, ungraded): A..I table plus
 fallback census over the six benchmark games: 3/14 full-block moves still
 use the fallback (Opera 9...b5?!, Blackburne 4.Nxe5?!, Immortal 8.Nh4?!).
 Suite: 181 passed, 0 skipped.
+
+## External-audit round: claim verification + release prep (0.1.0)
+
+Every factual claim of the external audit (84/100) was re-verified from the
+sandbox, nothing taken on trust: threshold table = config.py verbatim
+(incl. the PLACEHOLDER docstring); README install quote accurate; no tags
+exist (git ls-remote) => "no release" TRUE; CI = ubuntu-only 2-python
+matrix + packaging job TRUE; the cited CI run #11 (879f8e1) verified
+green via the public Actions page; wheel-into-clean-venv job TRUE; Maia
+checksum table in config TRUE.  Own recorded numbers were re-derived too:
+benchmark_facts 20/20, review benchmark 6/6, A..I Better sentences
+byte-identical, the live 5...d6 block intact.  ONE recorded claim FAILED
+the re-check: the fallback census is NOT stable across runs (recorded
+3/14, live 2/13 -- Immortal's 8.Nh4?! flipped) because multithreaded
+Stockfish at a fixed wall time is nondeterministic; census numbers are
+approximate evidence, not regressions.
+
+Phase 3 (why-not positional lines): the asked move's own verified facts
+now appear in why_not answers ("d6: it advances your passed pawn to d6")
+via the same pure detectors; latent missing LineEval import fixed; 3
+regressions.
+
+P0/P1/P2 work items from the audit, delivered: README installation
+overhaul (venv + pip install . + per-platform Stockfish incl. Windows
+PowerShell + real sample output + teacher command); `teacher` console
+entry point in pyproject (verified by wheel E2E: clean-venv install,
+import with repo off sys.path, `teacher review` outside the checkout);
+CHANGELOG.md; Windows + macOS CI jobs (win runs the pure-logic subset,
+macOS the full suite with brew Stockfish); opt-in adaptive analysis
+(`review --adaptive`, 3x time on tactically loaded positions, OFF by
+default) + scripts/experiment_horizon.py -- rerun finding: Bd6 does not
+even reach the top-3 at 0.4/1.2/3/9s (Re1 426->595cp), so more time does
+not rescue the Immortal move and adaptive stays opt-in; calibration
+benchmark (fast labels vs 3.0s gold, 22 full-block moves: 16/22 exact
+agreement, ALL 5 blunders hold, disagreements are adjacent-band flips at
+the inaccuracy/good boundary); positional-detector coverage report over
+255 plies (development 19%, mobility_gain 18%, castling/rook-file 2%,
+outpost/king_activity 0; full-block Better reasons: 67% tactical, 29%
+positional, 5% fallback); benchmark expanded to 8 famous games
+(Evergreen + Game of the Century, move-verified against Wikipedia,
+threshold-independent expectations -- 17...Be6!! is engine-best even at
+review time, unlike the Immortal's Bd6).
+
+Suite: 192 passed, 0 skipped (sf_19 + lc0 v0.32.1 + checksum-verified
+weights).  Review benchmark: 8/8.  Fact benchmark: 20/20.

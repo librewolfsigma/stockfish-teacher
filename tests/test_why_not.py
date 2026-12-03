@@ -52,3 +52,34 @@ def test_threats_on_quiet_position(engine: Engine) -> None:
     answer = threats(chess.STARTING_FEN, engine, AnalysisCache())
     assert answer  # always says something verified
     assert "{" not in answer and "None" not in answer
+
+
+# --- Phase 3: the asked move's own verified positional line ----------------
+
+PASSED_PAWN_FEN = "8/5k2/8/3P4/8/8/4K3/8 w - - 0 1"  # case G: d5->d6 is passed-pawn push
+
+
+def test_asked_move_sentence_pure() -> None:
+    from teacher.why_not import _asked_move_sentence
+    board = chess.Board(PASSED_PAWN_FEN)
+    sentence = _asked_move_sentence(board, "d6", chess.Move.from_uci("d5d6"))
+    assert sentence == "d6: it advances your passed pawn to d6"
+    # a move with no verified positional fact gets no sentence (Kd2 keeps
+    # the king's centre distance unchanged)
+    assert _asked_move_sentence(board, "Kd2", chess.Move.from_uci("e2d2")) is None
+
+
+def test_why_not_names_the_asked_move_positional_fact(engine: Engine) -> None:
+    # d6 either IS the engine's best (early-return Better path) or is a
+    # non-best alternative -- either way its verified fact is named
+    answer = why_not(PASSED_PAWN_FEN, "d6", engine, AnalysisCache())
+    assert "it advances your passed pawn to d6" in answer
+
+
+def test_why_not_without_positional_fact_stays_as_before(engine: Engine) -> None:
+    board = chess.Board(PASSED_PAWN_FEN)
+    assert chess.Move.from_uci("e2d2") in board.legal_moves
+    answer = why_not(PASSED_PAWN_FEN, "Kd2", engine, AnalysisCache())
+    assert "would be a" in answer
+    assert "Better:" in answer
+    assert "Kd2: it" not in answer  # no positional fact, no invented line

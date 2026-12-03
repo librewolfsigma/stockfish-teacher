@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 import chess
 import chess.pgn
 
-from .config import PIECE_VALUES, REVIEW_TIME_S
+from .config import ADAPTIVE_TIME_MULTIPLIER, PIECE_VALUES, REVIEW_TIME_S
 from .cache import AnalysisCache
 from .classify import MoveClassification, classify_move, line_win_percent
 from .engine import Engine
@@ -66,6 +66,20 @@ def analyse_cached(
     if cache is not None:
         cache.put(key, analysis)
     return analysis
+
+
+# fact kinds that mark a position as tactically loaded -- where a shallow
+# search is most dangerous; used by the opt-in adaptive analysis time
+TACTICAL_FACT_KINDS = {"hanging", "mate_in_1", "mate_threat", "fork", "trapped"}
+
+
+def _analysis_time(facts: list[Fact], base_time_s: float, adaptive: bool) -> float:
+    """Per-position analysis time.  With adaptive on, tactically loaded
+    positions get ADAPTIVE_TIME_MULTIPLIER times longer."""
+    if not adaptive:
+        return base_time_s
+    loaded = any(f.kind in TACTICAL_FACT_KINDS for f in facts)
+    return base_time_s * (ADAPTIVE_TIME_MULTIPLIER if loaded else 1.0)
 
 
 @dataclass
@@ -216,9 +230,11 @@ def review_pgn(
     engine: Engine,
     cache: AnalysisCache | None = None,
     time_s: float = REVIEW_TIME_S,
+    adaptive: bool = False,
 ) -> list[ReviewEntry]:
     """Label every move of the first game in `pgn_text` and explain mistakes."""
-    return review_pgn_all(pgn_text, engine, cache=cache, time_s=time_s)[0]
+    return review_pgn_all(pgn_text, engine, cache=cache, time_s=time_s,
+                          adaptive=adaptive)[0]
 
 
 def review_pgn_all(
@@ -226,6 +242,7 @@ def review_pgn_all(
     engine: Engine,
     cache: AnalysisCache | None = None,
     time_s: float = REVIEW_TIME_S,
+    adaptive: bool = False,
 ) -> list[list[ReviewEntry]]:
     """Label every move of EVERY game in `pgn_text`, one entry list per game
     (a PGN file may contain many games).  Raises ValueError when the text
@@ -237,7 +254,8 @@ def review_pgn_all(
         game = chess.pgn.read_game(stream)
         if game is None:
             break
-        reviews.append(_review_game(game, engine, cache, time_s=time_s))
+        reviews.append(_review_game(game, engine, cache, time_s=time_s,
+                                    adaptive=adaptive))
     if not reviews:
         raise ValueError("no game found in PGN text")
     return reviews
@@ -248,6 +266,7 @@ def _review_game(
     engine: Engine,
     cache: AnalysisCache,
     time_s: float,
+    adaptive: bool = False,
 ) -> list[ReviewEntry]:
     """Label every move of one already-parsed game and explain mistakes."""
     board = game.board()
@@ -256,14 +275,15 @@ def _review_game(
         move = node.move
         fen_before = board.fen()
         board_before = board.copy(stack=False)
-        before = analyse_cached(engine, cache, board, time_s=time_s)
+        facts_before = collect_facts(board)
+        before = analyse_cached(engine, cache, board,
+                                time_s=_analysis_time(facts_before, time_s, adaptive))
         san = board.san(move)
         color = board.turn
         move_number = board.fullmove_number
         is_black = color == chess.BLACK
         best_line = before.lines[0]
         best_move = best_line.moves[0] if best_line.moves else None
-        facts_before = collect_facts(board)
         reason = ""
         best_san = None
         missed = None

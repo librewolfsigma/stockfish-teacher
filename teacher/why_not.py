@@ -14,8 +14,9 @@ from .classify import classify_move
 from .engine import Engine
 from .explain import _best_move_reason, analyse_cached
 from .features import DANGER_KINDS, collect_facts, sort_facts
-from .templates import BETTER, render_fact
-from .types import Analysis, Fact
+from .features.positional import positional_reasons
+from .templates import BETTER, render_fact, render_positional_reason
+from .types import Analysis, Fact, LineEval
 
 
 def _parse_move(board: chess.Board, move_str: str) -> chess.Move:
@@ -73,6 +74,17 @@ def _danger_sentences(facts: list[Fact], perspective: chess.Color, limit: int = 
     return [render_fact(f, perspective) for f in dangers[:limit]]
 
 
+def _asked_move_sentence(board: chess.Board, san: str, move: chess.Move) -> str | None:
+    """What the asked move itself does, verified by the same pure detectors
+    the Better line uses ("d6: it advances your passed pawn to d6").
+    None when no positional detector fires for it."""
+    reasons = positional_reasons(board, move)[:2]
+    if not reasons:
+        return None
+    joined = " and ".join(render_positional_reason(f) for f in reasons)
+    return f"{san}: {joined}"
+
+
 def why_not(fen: str, move_str: str, engine: Engine, cache: AnalysisCache | None = None) -> str:
     """Explain what would happen if `move_str` were played in `fen`."""
     board = chess.Board(fen)
@@ -86,6 +98,7 @@ def why_not(fen: str, move_str: str, engine: Engine, cache: AnalysisCache | None
     best_line = before.lines[0]
     best_move = best_line.moves[0] if best_line.moves else None
     san = board.san(move)
+    asked_sentence = _asked_move_sentence(board, san, move)
 
     if best_move is not None and move == best_move:
         facts_before = collect_facts(board)
@@ -101,6 +114,8 @@ def why_not(fen: str, move_str: str, engine: Engine, cache: AnalysisCache | None
     parts = [f"{san} would be a {classification.label}: "
              f"your win chance falls from {classification.win_pct_before:.0f}% "
              f"to {classification.win_pct_after:.0f}%."]
+    if asked_sentence is not None:
+        parts.append(asked_sentence)
     refutation = after.lines[0]
     if refutation.moves:
         parts.append(f"Stockfish answers {board.variation_san(refutation.moves[:4])}.")

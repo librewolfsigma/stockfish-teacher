@@ -34,6 +34,25 @@ IMMORTAL = (
     "15.Bxf4 Qf6 16.Nc3 Bc5 17.Nd5 Qxb2 18.Bd6 Bxg1 19.e5 Qxa1+ 20.Ke2 Na6 "
     "21.Nxg7+ Kd8 22.Qf6+ Nxf6 23.Be7#"
 )
+# move-verified against the Wikipedia articles (Evergreen Game; Game of the
+# Century (chess)), December 2026
+EVERGREEN = (
+    "1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4 Bxb4 5. c3 Ba5 6. d4 exd4 "
+    "7. O-O d3 8. Qb3 Qf6 9. e5 Qg6 10. Re1 Nge7 11. Ba3 b5 "
+    "12. Qxb5 Rb8 13. Qa4 Bb6 14. Nbd2 Bb7 15. Ne4 Qf5 16. Bxd3 Qh5 "
+    "17. Nf6+ gxf6 18. exf6 Rg8 19. Rad1 Qxf3 20. Rxe7+ Nxe7 "
+    "21. Qxd7+ Kxd7 22. Bf5+ Ke8 23. Bd7+ Kf8 24. Bxe7# 1-0"
+)
+GOTC = (
+    "1. Nf3 Nf6 2. c4 g6 3. Nc3 Bg7 4. d4 O-O 5. Bf4 d5 6. Qb3 dxc4 "
+    "7. Qxc4 c6 8. e4 Nbd7 9. Rd1 Nb6 10. Qc5 Bg4 11. Bg5 Na4 "
+    "12. Qa3 Nxc3 13. bxc3 Nxe4 14. Bxe7 Qb6 15. Bc4 Nxc3 16. Bc5 Rfe8+ "
+    "17. Kf1 Be6 18. Bxb6 Bxc4+ 19. Kg1 Ne2+ 20. Kf1 Nxd4+ 21. Kg1 Ne2+ "
+    "22. Kf1 Nc3+ 23. Kg1 axb6 24. Qb4 Ra4 25. Qxb6 Nxd1 26. h3 Rxa2 "
+    "27. Kh2 Nxf2 28. Re1 Rxe1 29. Qd8+ Bf8 30. Nxe1 Bd5 31. Nf3 Ne4 "
+    "32. Qb8 b5 33. h4 h5 34. Ne5 Kg7 35. Kg1 Bc5+ 36. Kf1 Ng3+ "
+    "37. Ke1 Bb4+ 38. Kd1 Bb3+ 39. Kc1 Ne2+ 40. Kb1 Nc3+ 41. Kc1 Rc2# 0-1"
+)
 
 GAMES: list[dict] = [
     {
@@ -115,6 +134,36 @@ GAMES: list[dict] = [
             "Ng8": {"label_in": {"good", "inaccuracy", "mistake", "blunder"}},
             "Bd6": {"label_in": {"mistake", "blunder"}},
             "Be7#": {"label": "best"},
+        },
+    },
+    {
+        "name": "Evergreen Game (Anderssen vs Dufresne, 1852)",
+        "moves": EVERGREEN,
+        # Literature marks 19...Qxf3 "?" (Steinitz et al.) and the article
+        # states 20...Nxe7 "loses instantly" to the mate-in-four finished by
+        # 22.Bf5+, a double check.  At 0.4s the engine scores Qxf3 as a
+        # blunder (loss ~31) but does NOT yet see the forced mate after it
+        # (same horizon phenomenon as the Immortal), so walked_into_mate is
+        # deliberately NOT asserted there; after 20...Nxe7 the mate is found
+        # (win% 12 -> 0), making the flag threshold-independent.  The
+        # delivered mate is the engine's best.
+        "expect": {
+            "Qxf3": {"label_in": {"mistake", "blunder"}, "loss_at_least": 25},
+            "Nxe7": {"walked_into_mate": True, "loss_at_least": 10},
+            "Bxe7#": {"label": "best"},
+        },
+    },
+    {
+        "name": "Game of the Century (Donald Byrne vs Bobby Fischer, 1956)",
+        "moves": GOTC,
+        # 17...Be6!! (the famous queen sacrifice) is engine-BEST even at
+        # review time (loss 0.2): unlike the Immortal's 18.Bd6, the
+        # compensation ( Ne2+ forks, Bxc4+, ... ) shows up within a few
+        # plies, so no horizon caveat is needed.  The final 41...Rc2# is
+        # the mating move, hence "best" on any Stockfish.
+        "expect": {
+            "Be6": {"label_in": {"best", "good"}},
+            "Rc2#": {"label": "best"},
         },
     },
 ]

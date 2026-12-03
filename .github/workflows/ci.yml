@@ -36,6 +36,41 @@ jobs:
       - name: Run test suite
         run: python -m pytest -q
 
+  macos:
+    # macOS compatibility: Stockfish via Homebrew, engine-backed suite runs;
+    # lc0/Maia tests skip cleanly (no lc0 build here -- CI time)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install chess pytest
+          brew install stockfish
+      - name: Run test suite
+        run: python -m pytest -q
+
+  windows:
+    # Windows compatibility: the pure-logic subset (no engine binary on the
+    # runner; engine-backed tests skip cleanly via conftest).  Demonstrates
+    # that the chess logic and the binary-discovery path are portable.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install chess pytest
+      - name: Run pure-logic test subset
+        run: |
+          python -m pytest tests/test_config.py tests/test_positional.py tests/test_positional_explain.py tests/test_adaptive.py -q
+
   packaging:
     # the wheel must be self-contained: an installed copy of teacher.cli has
     # to import from a clean venv with the repo nowhere on sys.path (-I)

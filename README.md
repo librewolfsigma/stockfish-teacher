@@ -19,36 +19,111 @@ carries a move sequence that can be replayed to prove it).
   the project never invents chess logic.
 - Feature detectors produce `Fact` objects (hanging piece, fork, pin,
   skewer, discovered attack, mate threat, back-rank weakness, pawn
-  structure, material balance...). `explain.py` turns facts + engine lines
-  into text via `templates.py`. No free-form generation.
+  structure, plus eight positional detectors for quiet moves).
+  `explain.py` turns facts + engine lines into text via `templates.py`.
+  No free-form generation.
 
 ## Install
 
+### 1. The Python package
+
+From a virtual environment (recommended), which also installs the `teacher`
+command:
+
+Linux / macOS:
+
 ```bash
-pip install chess pytest        # the only dependency is python-chess
+python3 -m venv .venv
+source .venv/bin/activate
+pip install .          # installs the package + its dependencies
 ```
 
-## Locate Stockfish
+Windows PowerShell:
 
-The tool looks for the engine in this order:
+```powershell
+py -3 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install .
+```
+
+For development (editable install + test runner):
+
+```bash
+git clone https://github.com/librewolfsigma/stockfish-teacher.git
+cd stockfish-teacher
+pip install -e ".[dev]"
+```
+
+### 2. The Stockfish engine
+
+The tool needs the Stockfish binary on your machine (one per platform):
+
+| Platform    | Easiest install                                                    |
+| ----------- | ------------------------------------------------------------------ |
+| Ubuntu      | `sudo apt-get install stockfish`                                   |
+| macOS       | `brew install stockfish`                                           |
+| Windows     | download the official Windows build from <https://stockfishchess.org/download/>, extract the zip, e.g. `Expand-Archive stockfish-windows-x86-64-avx2.zip` |
+| any         | or build/download from <https://stockfishchess.org/download/>      |
+
+The binary is located in this order:
 
 1. `STOCKFISH_PATH` environment variable (absolute path to the binary),
 2. `stockfish` on your `PATH`,
 3. otherwise it fails with a clear message pointing to
    <https://stockfishchess.org/download/>.
 
-Example: `export STOCKFISH_PATH=/opt/stockfish/stockfish`
+Linux/macOS example: `export STOCKFISH_PATH=/opt/stockfish/stockfish`
+Windows PowerShell example: `$env:STOCKFISH_PATH = "C:\stockfish\stockfish.exe"`
+
+## Quick start — review your first game
+
+Save a small game to `sample.pgn`:
+
+```text
+1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#
+```
+
+Then run (either the installed command or the module form):
+
+```bash
+teacher review sample.pgn
+# or, without installing:  python -m teacher.cli review sample.pgn
+```
+
+Real output of that exact game:
+
+```text
+Move 1. e4 (best)
+
+Move 1... e5 (best)
+
+Move 2. Bc4 (best)
+
+Move 2... Nc6 (best)
+
+Move 3. Qh5 (best)
+
+Move 3... Nf6?? (blunder)
+What happened: After this move White has a forced mate (mate in 1). Your pawn on f7 is pinned against the king by the piece on h5.
+Why it matters: after 4. Qxf7# your win chance falls from 52% to 0%; You lose 1 point of material (a pawn)
+Better: g6 because it stops Qxf7#
+
+Move 4. Qxf7# (best)
+```
 
 ## Usage
 
 ```bash
-python -m teacher.cli review game.pgn      # label every move, explain mistakes
-python -m teacher.cli why-not <fen> <move> # "why is Nf3 not best here?"
-python -m teacher.cli threats <fen>        # what does the opponent threaten?
-python -m teacher.cli hint <fen> 1         # 1 = theme, 2 = piece, 3 = move
-python -m teacher.cli play                 # play a weakened engine (separate instance)
-python -m teacher.cli play --opponent maia # play Maia-1500 (human-like, needs lc0)
+teacher review game.pgn          # label every move, explain mistakes
+teacher review game.pgn --adaptive   # experimental: more time on tactical positions
+teacher why-not <fen> <move>     # "why is Nf3 not best here?"
+teacher threats <fen>            # what does the opponent threaten?
+teacher hint <fen> 1             # 1 = theme, 2 = piece, 3 = move
+teacher play                     # play a weakened engine (separate instance)
+teacher play --opponent maia     # play Maia-1500 (human-like, needs lc0)
 ```
+
+(All commands also work as `python -m teacher.cli ...`.)
 
 ## Play against Maia (optional, human-like opponent)
 
@@ -61,7 +136,7 @@ plus the weights file:
 ```bash
 ./scripts/download_maia.sh 1500        # downloads weights/maia-1500.pb.gz (~1.3 MB)
 export LC0_PATH=/path/to/lc0           # or put lc0 on your PATH
-python -m teacher.cli play --opponent maia --elo 1500
+teacher play --opponent maia --elo 1500
 ```
 
 Move quality and per-move comments still come from the full-strength
@@ -75,5 +150,13 @@ Stockfish instance — the Maia process never analyses. Other ratings
 ```bash
 python -m pytest          # from the project root
 ```
+
+Engine-backed tests skip cleanly when no Stockfish is available, and the
+Maia tests need lc0 + weights. Benchmarks live in `scripts/`:
+
+- `benchmark_facts.py` — 20 hand-verified positions through the detectors,
+- `benchmark_review.py` — 8 famous games through the review path,
+- `benchmark_calibration.py` — fast labels vs a deeper search,
+- `benchmark_positional_coverage.py` — which detectors fire on real games.
 
 See `PROGRESS.md` for milestone status and real test output.

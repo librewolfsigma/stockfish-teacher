@@ -37,7 +37,7 @@ def _read_pgn_arg(path: str) -> str:
 def cmd_review(args: argparse.Namespace) -> int:
     pgn_text = _read_pgn_arg(args.pgn)
     with Engine() as engine:
-        reviews = review_pgn_all(pgn_text, engine)
+        reviews = review_pgn_all(pgn_text, engine, adaptive=args.adaptive)
         for i, entries in enumerate(reviews):
             if len(reviews) > 1:
                 print(f"=== Game {i + 1} of {len(reviews)} ===")
@@ -82,6 +82,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("review", help="review a PGN file ('-' for stdin)")
     p.add_argument("pgn")
+    p.add_argument("--adaptive", action="store_true",
+                   help="experimental: spend more time on tactically loaded "
+                        "positions (3x the review time)")
     p.set_defaults(func=cmd_review)
 
     p = sub.add_parser("why-not", help="explain why a move is not best")
