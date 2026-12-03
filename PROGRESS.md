@@ -813,3 +813,16 @@ games; $14/mo founder / $97/yr / lifetime) compared feature-by-feature
 with cited sources; our gaps: web GUI, cross-game profile, drills, site
 import, open Q&A; the plan to outperform on verifiability (replayable
 facts vs chat), offline/privacy and cost.
+
+### CI #17 (a1f9b8b) diagnosis + fix
+test (3.12) failed on the new README-labels test:
+```
+AssertionError: README says Qh5 -> 'best', the tool says 'good'
+```
+CI's apt Stockfish build labels 3.Qh5 "good" (loss >= 5 at 0.4 s) while
+local SF19 says "best" -- quiet moves on the best/good boundary flip by
+build, exactly the engine-dependence the maintainer warned about.
+Fix: two-tier test (strict for the engine-independent labels Nf6??=blunder
+and Qxf7#=best; tolerant best/good band for the five quiet moves, i.e. no
+build may slander them) + a README caveat sentence.  Local SF19: 2/2 runs
+green.  windows + packaging were already green in #17.

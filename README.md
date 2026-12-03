@@ -106,6 +106,11 @@ Better: g6 because it stops Qxf7#
 Move 4. Qxf7# (best)
 ```
 
+(The two decisive labels — Nf6?? = blunder, Qxf7# = best — are stable on
+any Stockfish build.  The near-equal quiet moves sit on the best/good
+boundary and can flip by engine build; the block above is one captured
+run.)
+
 ## Usage
 
 ```bash

@@ -1,6 +1,15 @@
 """The README's sample output must match the tool's real labels on the
-shipped sample PGN.  Labels only: win% numbers legitimately vary with the
-engine version and hardware, so they are not asserted.
+shipped sample PGN.  Labels only, two tiers (win% numbers legitimately
+vary with the engine version and hardware, so they are not asserted):
+
+- STRICT for threshold-independent labels: Nf6?? is a blunder (it walks
+  into Qxf7#) and Qxf7# is best (a delivered mate is the engine's top
+  move) on every Stockfish build.
+- TOLERANT for near-equal quiet moves: e4/e5/Bc4/Nc6/Qh5 sit on the
+  best/good boundary (a 5-point loss decides) and flip between "best" and
+  "good" across Stockfish builds (CI's apt build says Qh5=good, local
+  SF19 says best); the README block is one captured run.  The test only
+  requires that this build does not slander them.
 
 Engine-backed test: skips cleanly when no Stockfish is available."""
 from __future__ import annotations
@@ -17,6 +26,9 @@ from teacher.explain import review_pgn_all
 ROOT = Path(__file__).resolve().parent.parent
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 SAMPLE = ROOT / "examples" / "sample.pgn"
+
+STRICT_LABELS = {"Nf6??": "blunder", "Qxf7#": "best"}
+QUIET_MOVES = {"e4", "e5", "Bc4", "Nc6", "Qh5"}
 
 
 def readme_labels() -> dict[str, str]:
@@ -43,6 +55,14 @@ def test_readme_move_labels_match_the_tool() -> None:
         entries = review_pgn_all(pgn_text, engine, time_s=REVIEW_TIME_S)[0]
     actual = {_plain(entry.san): entry.classification.label for entry in entries}
     for san, label in expected.items():
-        assert actual.get(_plain(san)) == label, (
-            f"README says {san} -> {label!r}, the tool says "
-            f"{actual.get(_plain(san))!r} (README sample output is stale)")
+        actual_label = actual.get(_plain(san))
+        if san in STRICT_LABELS:
+            assert actual_label == label, (
+                f"README says {san} -> {label!r}, the tool says "
+                f"{actual_label!r} (this label is engine-independent, so the "
+                "README sample output is stale or the labelling broke)")
+        else:
+            assert san in QUIET_MOVES and actual_label in ("best", "good"), (
+                f"README shows {san} -> {label!r}; this Stockfish build says "
+                f"{actual_label!r} (quiet moves near the best/good boundary "
+                "may flip by build, but no build may slander them)")
