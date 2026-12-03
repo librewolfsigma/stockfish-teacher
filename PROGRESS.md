@@ -688,3 +688,20 @@ Cause: the _winapi stub in the new PATHEXT test used monkeypatch.setattr
 Fix: hasattr guard around the stub + fake BOTH os.name (3.11 branch key)
 and sys.platform (3.12+ branch key).  Verified locally on real 3.11
 (uv python 3.11: tests/test_config.py 7 passed) and on 3.12.16 (7 passed).
+
+### CI #15 (d4fbb29) status: 4/5 green, macos queued on runner capacity
+Job table at ~55 min after push (GET /actions/runs/47204954708/jobs):
+```
+packaging      | completed   | success
+test (3.12)    | completed   | success
+test (3.11)    | completed   | success
+windows        | completed   | success
+macos          | queued      | None
+```
+The 3.11 fix is verified in CI itself (test 3.11 = success).  A forced
+macos retry was attempted and is not possible from this token:
+- POST /actions/jobs/144606443222/cancel -> 404 (queued job not cancellable)
+- POST /actions/runs/47204954708/rerun-failed-jobs -> 403 (token lacks
+  actions:write)
+macos-13 acquisition is GitHub-side; the job can still start within this
+run.  A maintainer with actions:write can also re-run the job from the UI.
