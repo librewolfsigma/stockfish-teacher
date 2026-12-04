@@ -46,6 +46,14 @@ versions [SemVer](https://semver.org/).
   html-escaped.
 - lc0 v0.32.1 rebuild procedure fixed (pip meson/ninja + PATH export);
   the 3 Maia tests now run locally instead of skipping.
+- Release readiness: fixed the dynamic-version packaging blocker (the
+  wheel built as 0.0.0 because pyproject lacked
+  `[tool.setuptools.dynamic]`; now resolves `teacher.__version__` = 0.1.1,
+  regression-tested in tests/test_packaging.py), added README
+  long_description metadata (twine check now warning-free), per-move
+  lichess analysis deep-links in the HTML report, finalized
+  RELEASE_NOTES_v0.1.1.md and added docs/RELEASE_CHECKLIST.md with the
+  exact publish steps.
 
 ### Changed
 

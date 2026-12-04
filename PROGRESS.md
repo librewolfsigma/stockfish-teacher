@@ -927,3 +927,41 @@ The v0.32.1 rebuild succeeded after exporting pip's user bin onto PATH
 
 ### Suite
 Ran before commit; result recorded in the commit message.
+
+## Round 4 (2026-12-04): release readiness
+
+### Scheduling (3rd consecutive check)
+Scheduler tool still "No such tool available" on explicit retest. User
+asked to "test again" - tested, same verdict. No cron possible from the
+sandbox; each user message = one full round.
+
+### Release blocker FOUND AND FIXED
+`python -m build` produced stockfish_teacher-0.0.0 artifacts: pyproject
+declared dynamic = ["version"] with NO [tool.setuptools.dynamic] mapping,
+so setuptools silently fell back to 0.0.0 while teacher.__version__ said
+0.1.1. Fixed with version = { attr = "teacher.__version__" }.
+Rebuild: stockfish_teacher-0.1.1 wheel + sdist; twine check PASSED;
+added readme = "README.md" -> twine check now 0 warnings, 2 PASSED.
+Fresh-venv wheel install: `teacher --version` prints "teacher 0.1.1".
+Regression tests: tests/test_packaging.py (3).
+
+### Report: FEN deep-links
+Every move row in teacher report now links the played SAN to
+https://lichess.org/analysis#fen=<url-encoded FEN> (plain link out; the
+file stays self-contained - no external assets). Live: 122 links on 2
+imported games, all round-trip to valid FENs, no raw spaces in hrefs.
+
+### Live release verification (this session)
+teacher import lichess thibault --games 2 -> 2 games; doctor -> teacher
+version 0.1.1, Stockfish 19, elo 1320-3190; report -> 33909 bytes.
+chess.com import retested (hikaru, gothamchess): HTTP 403 both - 3rd
+consecutive session; limitation documented in notes + checklist.
+
+### Release artifacts
+RELEASE_NOTES_v0.1.1.md finalized (no longer DRAFT); docs/
+RELEASE_CHECKLIST.md added (tag + gh release + optional PyPI, with the
+honest gaps: macOS runner capacity, chess.com 403, no scheduler).
+README release paragraph added.
+
+### Suite
+Result recorded in the commit message.

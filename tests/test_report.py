@@ -36,6 +36,10 @@ def test_report_is_self_contained_and_real() -> None:
     assert "Lichess formula" in document
     assert ">blunder<" in document  # a real label from these games
     assert "<table>" in document and "Engine best" in document
+    # every move row deep-links to lichess analysis with the exact FEN
+    assert "https://lichess.org/analysis#fen=" in document
+    assert "<a href='" in document
+    assert " src=" not in document  # links out, never loads external assets
 
 
 def test_report_escapes_user_supplied_title() -> None:

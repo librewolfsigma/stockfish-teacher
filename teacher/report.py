@@ -77,6 +77,15 @@ def _best_san(entry: ReviewEntry) -> str:
     return chess.Board(entry.fen_before).san(line.moves[0])
 
 
+def _analysis_link(fen: str) -> str:
+    """Deep-link to the position on lichess.org's (free) analysis board.
+
+    A plain link out -- the report itself stays self-contained (no asset
+    fetches, works offline; only the link needs the user's browser)."""
+    from urllib.parse import quote
+    return "https://lichess.org/analysis#fen=" + quote(fen, safe="")
+
+
 def _move_rows(entries: list[ReviewEntry]) -> str:
     rows = []
     for e in entries:
@@ -85,7 +94,8 @@ def _move_rows(entries: list[ReviewEntry]) -> str:
         dots = "…" if e.is_black else "."
         rows.append(
             f"<tr><td>{e.move_number}{dots}</td>"
-            f"<td>{html.escape(e.san)}</td>"
+            f"<td><a href='{_analysis_link(e.fen_before)}'>"
+            f"{html.escape(e.san)}</a></td>"
             f"<td class='l-{label}'>{html.escape(label)}</td>"
             f"<td>{e.classification.win_pct_before:.0f}%</td>"
             f"<td>{e.classification.win_pct_after:.0f}%</td>"
@@ -136,7 +146,9 @@ def build_report(games: list[list[ReviewEntry]], title: str) -> str:
         "</div>"
     )
     body_parts = [cards, "<h2>Recurring verified patterns</h2>",
-                  f"<pre>{html.escape(pattern_report(games))}</pre>"]
+                  f"<pre>{html.escape(pattern_report(games))}</pre>",
+                  "<p class='note'>Click any played move to open that "
+                  "position on lichess.org's analysis board.</p>"]
     body_parts.append("<h2>Accuracy per game</h2>"
                       f"<pre>{html.escape(accuracy_report(games))}</pre>")
     for index, entries in enumerate(games):
