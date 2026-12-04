@@ -826,3 +826,63 @@ Fix: two-tier test (strict for the engine-independent labels Nf6??=blunder
 and Qxf7#=best; tolerant best/good band for the five quiet moves, i.e. no
 build may slander them) + a README caveat sentence.  Local SF19: 2/2 runs
 green.  windows + packaging were already green in #17.
+
+## Round 3 (2026-12-04, second half): four competitive gaps closed + scheduling verdict
+
+### Scheduling verdict (honest)
+The platform's scheduler tool is NOT available in this session (the tool
+call returns "No such tool available"), so the job configured the previous
+night could not be audited or recreated, and NO scheduled prompts fired.
+Roadmap continuation now happens per user message: each incoming message
+runs a full work round.  Background processes do not survive between
+messages in this sandbox, so self-scheduling is impossible from here.
+
+### Task A: teacher import (gap: site import)
+teacher/import_games.py + `teacher import <lichess|chesscom> <user>
+[--games N] [--out f.pgn]`.  The ONLY network-touching step, opt-in;
+save_pgn parses before writing so a blocked/HTML response can never
+masquerade as an import.  Tests are fully offline (HTTP monkeypatched):
+request shapes (Accept header for lichess PGN; User-Agent for chess.com),
+archive walking newest-first, cap, lowercasing, unparsable rejection.
+LIVE evidence from this sandbox: `teacher import lichess thibault --games
+2` -> "imported 2 game(s)" (the export API 404s for some accounts/IPs via
+curl but worked through the CLI path; chess.com stays behind Cloudflare
+and is documented as best-effort).
+
+### Task B: teacher patterns (gap: cross-game profile)
+teacher/patterns.py + `teacher patterns games.pgn`: aggregates weak moves
+across all games in a PGN into recurring VERIFIED causes (Fact kinds on
+the position after the move + the two mate flags), count-desc order, one
+replayable FEN example per pattern.  Live evidence on the 2 imported
+games (126 moves, 22 weak moves): missing_pawn_shield 22x,
+open_file_near_king 17x, pin_relative 16x, hanging 11x, skewer 6x,
+pin_absolute 3x, mate_threat/missed_mate/trapped/walked_into_mate 1x each.
+
+### Task C: teacher drill (gap: training loop)
+teacher/drill.py + `teacher drill games.pgn [--labels blunder,mistake]`:
+replays each weak position, asks for the engine-approved improvement,
+accepts SAN or UCI, reveals the verified explanation on a miss; skip/quit
+supported; session IO injected -> 8 headless tests.  Drills without an
+engine best line are dropped (nothing to drill towards).
+
+### Task D: teacher accuracy (gap: accuracy score)
+teacher/accuracy.py + `teacher accuracy games.pgn`: Lichess's own formula
+(constants quoted verbatim from lila AccuracyPercent.scala:
+103.1668100711649 * exp(-0.04354415386753951 * winDiff) - 3.166924740191411,
++1 bonus, clamp 0-100).  Tests: clamp anchors, monotonic decrease, mean
+aggregation.  Live evidence: 81.0% / 86.1%, overall 83.6% on the imported
+games.
+
+### Task E/F: CLI + docs
+Four subcommands wired (import needs no engine -> the early find_stockfish
+check now exempts doctor AND import); README Usage + typical-loop block;
+docs/competitive-analysis.md feature table updated (4 of 5 gaps closed;
+remaining: HTML report layer, deliberate no-chat) + round-2 evidence
+section; CHANGELOG Unreleased extended.
+
+### Suite + skips
+222 passed, 3 skipped.  The skips are the Maia tests: LC0_PATH pointed at
+a binary that does not exist because this session's lc0 rebuild failed
+("MESON: Could not find meson" -- pip-installed meson not on the
+background shell's PATH).  CI runs without lc0 as well, so CI parity
+holds; a future round can rebuild lc0 for full local coverage.

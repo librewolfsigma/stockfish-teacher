@@ -5,6 +5,10 @@
     python -m teacher.cli threats <fen>            what does the opponent threaten?
     python -m teacher.cli hint <fen> [1|2|3]       progressive hint
     python -m teacher.cli play [--elo N] [--color w|b]
+    python -m teacher.cli import <site> <user>     fetch games as PGN (only online step)
+    python -m teacher.cli patterns <pgn>           recurring verified weak-move causes
+    python -m teacher.cli drill <pgn>              replay your blunders, find the fix
+    python -m teacher.cli accuracy <pgn>           Lichess-formula accuracy score
     python -m teacher.cli doctor                   diagnose the installation
 """
 from __future__ import annotations
@@ -19,12 +23,16 @@ import chess
 # engine; that is normal operation for `threats`, not something to show users.
 logging.getLogger("chess").setLevel(logging.ERROR)
 
+from .accuracy import accuracy_report
 from .config import find_stockfish
 from .cache import AnalysisCache
 from .doctor import package_version, run as doctor_run
+from .drill import build_drills, run_session
 from .engine import Engine
 from .explain import format_report, review_pgn_all
 from .hints import hint
+from .import_games import import_games, save_pgn
+from .patterns import pattern_report
 from .play import play_interactive
 from .why_not import threats, why_not
 
@@ -82,6 +90,39 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return doctor_run()
 
 
+def cmd_import(args: argparse.Namespace) -> int:
+    text = import_games(args.site, args.user, max_games=args.games)
+    count = save_pgn(text, args.out)
+    print(f"imported {count} game(s) to {args.out}")
+    return 0
+
+
+def cmd_patterns(args: argparse.Namespace) -> int:
+    pgn_text = _read_pgn_arg(args.pgn)
+    with Engine() as engine:
+        reviews = review_pgn_all(pgn_text, engine)
+    print(pattern_report(reviews))
+    return 0
+
+
+def cmd_drill(args: argparse.Namespace) -> int:
+    pgn_text = _read_pgn_arg(args.pgn)
+    labels = tuple(x.strip() for x in args.labels.split(",") if x.strip())
+    with Engine() as engine:
+        reviews = review_pgn_all(pgn_text, engine)
+    drills = [d for entries in reviews for d in build_drills(entries, labels)]
+    run_session(drills)
+    return 0
+
+
+def cmd_accuracy(args: argparse.Namespace) -> int:
+    pgn_text = _read_pgn_arg(args.pgn)
+    with Engine() as engine:
+        reviews = review_pgn_all(pgn_text, engine)
+    print(accuracy_report(reviews))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="teacher", description=__doc__.splitlines()[0])
     parser.add_argument("--version", action="version",
@@ -125,12 +166,43 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("doctor",
                        help="diagnose the installation (engines, weights, versions)")
     p.set_defaults(func=cmd_doctor)
+
+    p = sub.add_parser("import",
+                       help="fetch recent games from lichess or chesscom as "
+                            "PGN (the only network-touching step)")
+    p.add_argument("site", choices=("lichess", "chesscom"))
+    p.add_argument("user")
+    p.add_argument("--games", type=int, default=10,
+                   help="how many recent games to fetch (default 10)")
+    p.add_argument("--out", default="imported_games.pgn",
+                   help="output PGN path (default imported_games.pgn)")
+    p.set_defaults(func=cmd_import)
+
+    p = sub.add_parser("patterns",
+                       help="recurring verified causes behind the weak moves "
+                            "across all games in a PGN")
+    p.add_argument("pgn")
+    p.set_defaults(func=cmd_patterns)
+
+    p = sub.add_parser("drill",
+                       help="replay your own weak moves and find the "
+                            "engine-approved improvement")
+    p.add_argument("pgn")
+    p.add_argument("--labels", default="blunder",
+                   help="comma-separated labels to drill "
+                        "(e.g. blunder,mistake)")
+    p.set_defaults(func=cmd_drill)
+
+    p = sub.add_parser("accuracy",
+                       help="Lichess-formula accuracy score for a PGN")
+    p.add_argument("pgn")
+    p.set_defaults(func=cmd_accuracy)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    if args.command != "doctor":
+    if args.command not in ("doctor", "import"):
         find_stockfish()  # fail early with the clear download message
     return args.func(args)
 

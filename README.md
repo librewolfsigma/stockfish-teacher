@@ -121,11 +121,27 @@ teacher threats <fen>            # what does the opponent threaten?
 teacher hint <fen> 1             # 1 = theme, 2 = piece, 3 = move
 teacher play                     # play a weakened engine (separate instance)
 teacher play --opponent maia     # play Maia-1500 (human-like, needs lc0)
+teacher import lichess <user>    # fetch recent games as PGN (the ONLY online step)
+teacher patterns games.pgn       # recurring verified causes behind weak moves
+teacher drill games.pgn          # replay your own blunders, find the fix
+teacher accuracy games.pgn       # Lichess-formula accuracy score
 teacher doctor                   # diagnose the installation (engines, weights, versions)
 teacher --version                # print the package version
 ```
 
 (All commands also work as `python -m teacher.cli ...`.)
+
+`import` is the only command that touches the network (public Lichess /
+Chess.com APIs, no token); everything else runs fully offline on the PGN
+file it produces.  Chess.com sits behind Cloudflare and may challenge
+non-browser clients — `lichess` is the reliable source.  A typical loop:
+
+```bash
+teacher import lichess <user> --games 20
+teacher patterns imported_games.pgn   # what keeps going wrong (with FEN evidence)
+teacher drill imported_games.pgn      # replay those mistakes
+teacher accuracy imported_games.pgn   # score comparable to lichess.org
+```
 
 Follow-up questions work too — real output of
 `teacher why-not "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4" Nf3`

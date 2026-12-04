@@ -26,6 +26,30 @@ guessed; gaps are stated plainly.
   kingchess.io/compare/chessigma-alternatives, Sep 2026;
   chesslogix.com/compare/chesslogix-vs-chessigma, Sep 2026).
 
+## Update 2026-12-04 (second round): four of five gaps closed
+
+Landed and live-tested in this round (all offline except the import
+fetch):
+
+- `teacher import lichess <user>` / `chesscom` — pulls recent games as
+  PGN (public APIs, no token).  Live evidence: imported 2 games from
+  lichess in one command from this sandbox.
+- `teacher patterns games.pgn` — the cross-game verified pattern report
+  (Supercoach's headline feature, on provable terms).  Live evidence on
+  2 imported blitz games (126 moves, 22 weak moves): missing_pawn_shield
+  22x, open_file_near_king 17x, pin_relative 16x, hanging 11x, skewer 6x,
+  pin_absolute 3x, plus mate flags — every count carries a replayable FEN.
+- `teacher drill games.pgn` — replays YOUR weak positions; you find the
+  engine's improvement; verified explanation on a miss.  Headless
+  testable (injected IO), so CI covers the session logic.
+- `teacher accuracy games.pgn` — Lichess's own accuracy formula
+  (constants quoted verbatim from `AccuracyPercent.scala`).  Live
+  evidence on the imported games: 81.0% / 86.1%, overall 83.6% —
+  directly comparable to a lichess.org report.
+
+Remaining gaps after this round: the web/HTML report surface (planned)
+and open-ended chat (deliberately excluded — see the strategy note).
+
 ## Feature-by-feature (them vs us today)
 
 | Feature | Froggy/Chessigma | stockfish-teacher (verified in repo) |
@@ -34,27 +58,25 @@ guessed; gaps are stated plainly.
 | Move explanations | "learn each move with Coach Froggy" | every sentence from replay-verified Facts; zero free-form generation |
 | Follow-up questions | open chat (paid, 200-400 msgs/mo) | fixed commands: `why-not`, `threats`, `hint` (free, offline) |
 | Play/sparring | bot sparring | play vs strength-limited Stockfish or Maia-1500/1900 (human-like neural net) |
-| Cross-game pattern analysis | Supercoach reads 12 months of Chess.com games | NOT PRESENT (single-game only) |
-| Personalized training plan | 15-minute daily plan | NOT PRESENT |
-| Drills from own mistakes | blunder training | NOT PRESENT |
-| Game import from chess sites | Chess.com native | NOT PRESENT (PGN file/stdin only) |
-| Board/GUI | web UI with arrows | CLI only (plain text) |
-| Accuracy score | yes | NOT PRESENT (we label moves, not a summary score) |
-| Offline / privacy | unknown (web service) | fully offline; no account; no data leaves the machine |
+| Cross-game pattern analysis | Supercoach reads 12 months of Chess.com games | YES since 2026-12-04: `teacher patterns` aggregates verified causes across games, each with replayable FEN evidence |
+| Personalized training plan | 15-minute daily plan | NOT PRESENT (patterns + drills form the loop, but nothing schedules it) |
+| Drills from own mistakes | blunder training | YES since 2026-12-04: `teacher drill` replays your own weak positions |
+| Game import from chess sites | Chess.com native | YES since 2026-12-04: `teacher import` (lichess + chesscom; the only online step) |
+| Board/GUI | web UI with arrows | CLI only (plain text; a static HTML report layer is the next planned item) |
+| Accuracy score | yes | YES since 2026-12-04: `teacher accuracy` uses Lichess's exact formula |
+| Offline / privacy | unknown (web service) | fully offline except the optional import; no account; no data leaves the machine |
 | Explanation verifiability | LLM chat (no replayable proof) | every claim carries replayable evidence; detectors cross-checked vs independent re-implementations (355,279 checks, 0 disagreements) |
 | Price | free reports; coach behind $14/mo / $97/yr / lifetime | free (this repo), MIT-style openness, no server |
 
 ## What we honestly lack (ranked by user impact)
 
 1. **No web GUI** — the single biggest adoption blocker vs a click-to-use
-   website.  Our whole product is a terminal command.
-2. **No cross-game profile** — Supercoach's core value (patterns over
-   months of games) has no equivalent here.
-3. **No drills / training loop** — we diagnose mistakes but never feed
-   them back as practice.
-4. **No site import** — users must export PGNs themselves.
-5. **No free-form Q&A** — "why not Nf3?" works, "what should my plan be?"
-   does not.
+   website.  Our whole product is a terminal command.  (A static,
+   self-contained HTML report is the planned middle ground.)
+2. **No scheduled training plan** — patterns + drills exist, but nothing
+   sequences them into a daily plan like Froggy's 15-minute plan.
+3. **No free-form Q&A** — "why not Nf3?" works, "what should my plan be?"
+   does not (deliberate: no unprovable text).
 
 ## How to close the gaps — and outperform by margins
 

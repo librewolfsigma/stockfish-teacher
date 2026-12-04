@@ -1,0 +1,77 @@
+"""Cross-game verified pattern report.
+
+Supercoach-style analysis, but on OUR terms: aggregate the weak moves
+(inaccuracy/mistake/blunder) of many reviewed games into recurring causes.
+Every counted cause is either a verified Fact kind the detectors found on
+the position AFTER the weak move (the dangers the mover allowed) or one of
+the two verifiable mate flags.  The report quotes counts and one replayable
+example (FEN + move) per pattern -- no free-form chess claims anywhere.
+"""
+from __future__ import annotations
+
+from collections import Counter
+
+from .explain import ReviewEntry
+from .features import DANGER_KINDS
+
+WEAK_LABELS = ("inaccuracy", "mistake", "blunder")
+# classification flags are verifiable on the board, so they count as causes
+FLAG_KINDS = ("missed_mate", "walked_into_mate")
+
+
+def weak_moves(games: list[list[ReviewEntry]]) -> list[tuple[int, ReviewEntry]]:
+    """(game_index, entry) for every weak move across all games."""
+    return [
+        (index, entry)
+        for index, entries in enumerate(games)
+        for entry in entries
+        if entry.classification.label in WEAK_LABELS
+    ]
+
+
+def pattern_counts(
+    weak: list[tuple[int, ReviewEntry]],
+) -> dict[str, tuple[int, tuple[int, ReviewEntry]]]:
+    """kind -> (count, first example (game_index, entry))."""
+    counts: Counter[str] = Counter()
+    examples: dict[str, tuple[int, ReviewEntry]] = {}
+    for game_index, entry in weak:
+        kinds = {fact.kind for fact in entry.facts if fact.kind in DANGER_KINDS}
+        if entry.classification.missed_mate:
+            kinds.add("missed_mate")
+        if entry.classification.walked_into_mate:
+            kinds.add("walked_into_mate")
+        for kind in kinds:
+            counts[kind] += 1
+            examples.setdefault(kind, (game_index, entry))
+    return {kind: (count, examples[kind]) for kind, count in counts.items()}
+
+
+def pattern_report(games: list[list[ReviewEntry]]) -> str:
+    """The rendered report (deterministic: count desc, then kind name)."""
+    weak = weak_moves(games)
+    total = sum(len(entries) for entries in games)
+    lines = [
+        f"pattern report over {len(games)} game(s), {total} moves reviewed, "
+        f"{len(weak)} weak move(s) (inaccuracy/mistake/blunder)"
+    ]
+    if not weak:
+        lines.append("no weak moves: nothing to report")
+        return "\n".join(lines)
+    counted = pattern_counts(weak)
+    lines.append(
+        "recurring verified causes (a Fact kind found on the position after "
+        "the weak move, or a mate flag):"
+    )
+    for kind, (count, (game_index, entry)) in sorted(
+            counted.items(), key=lambda item: (-item[1][0], item[0])):
+        lines.append(
+            f"- {kind}: {count}x -- e.g. game {game_index + 1}: "
+            f"{entry.san} ({entry.classification.label}), position "
+            f"{entry.fen_before}"
+        )
+    lines.append(
+        "every claim above is replayable: set up the FEN and check the fact "
+        "on the board."
+    )
+    return "\n".join(lines)

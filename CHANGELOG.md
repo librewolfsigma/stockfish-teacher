@@ -25,6 +25,18 @@ versions [SemVer](https://semver.org/).
 - README: "How explanations are verified" + "Known limitations" sections;
   a test re-checks the README sample labels against the tool's real output.
 - `RELEASE_NOTES_v0.1.1.md` (draft).
+- `teacher import <lichess|chesscom> <user>`: fetch recent games as PGN —
+  the only network-touching step, explicitly opt-in; save_pgn refuses to
+  write unparsable downloads.  Live-tested against lichess.
+- `teacher patterns games.pgn`: cross-game verified pattern report —
+  recurring Fact-kind causes behind weak moves, each with a replayable FEN
+  example (live-tested: 10 distinct causes over 2 imported games).
+- `teacher drill games.pgn`: replays YOUR weak positions from a reviewed
+  PGN; you find the engine's improvement; verified explanation on a miss.
+  Session IO is injected, so tests run headless.
+- `teacher accuracy games.pgn`: Lichess-formula accuracy score (constants
+  quoted verbatim from lila AccuracyPercent.scala; comparable to
+  lichess.org reports).
 
 ### Changed
 
