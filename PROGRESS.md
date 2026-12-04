@@ -1038,3 +1038,27 @@ summary/export wired with --cache; README loop + usage lines; CHANGELOG.
 
 ### Suite
 Result recorded in the commit message.
+
+## Round 7 (2026-12-04): openings + trends
+
+### Scheduling (6th check, user asked to START the task)
+Direct cron attempt again failed: "No such tool available" (6th
+consecutive session). Nothing was started; no scheduled task exists.
+
+### teacher openings games.pgn
+teacher/openings.py: built-in table of ~50 WELL-KNOWN opening sequences
+(standard ECO codes/names only - a wrong name is worse than none);
+longest-prefix match; reports opening, code, and the exact deviation
+point (e.g. "left book at 3.a6") or "still in book".  No engine, no
+network.  Unknown sequences are reported as "not in the built-in
+table", never guessed.  summary_report gained an openings line.
+Test bug caught in dev: Game has no .san(); SAN needs the board.
+
+### teacher trends old.pgn new.pgn
+teacher/trends.py: batch-over-batch comparison from already-verified
+review data only: overall accuracy delta, weak moves and blunders per
+100 moves, and recurring-cause counts old -> new.  Deterministic.
+CLI shares one FileAnalysisCache across both batches.
+
+### Suite
+Result recorded in the commit message.

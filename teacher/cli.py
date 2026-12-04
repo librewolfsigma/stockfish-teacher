@@ -36,11 +36,13 @@ from .export import export_to_file
 from .filecache import FileAnalysisCache
 from .hints import hint
 from .import_games import import_games, save_pgn
+from .openings import openings_report
 from .patterns import pattern_report
 from .plan import plan_text
 from .play import play_interactive
 from .report import report_to_file
 from .summary import summary_report
+from .trends import trends_report
 from .why_not import threats, why_not
 
 
@@ -186,6 +188,41 @@ def cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def _sans_per_game(pgn_text: str) -> list[list[str]]:
+    import io
+
+    import chess.pgn
+    sans_per_game: list[list[str]] = []
+    stream = io.StringIO(pgn_text)
+    while True:
+        game = chess.pgn.read_game(stream)
+        if game is None:
+            break
+        board = game.board()
+        sans: list[str] = []
+        for move in game.mainline_moves():
+            sans.append(board.san(move))
+            board.push(move)
+        sans_per_game.append(sans)
+    return sans_per_game
+
+
+def cmd_openings(args: argparse.Namespace) -> int:
+    print(openings_report(_sans_per_game(_read_pgn_arg(args.pgn))))
+    return 0
+
+
+def cmd_trends(args: argparse.Namespace) -> int:
+    with Engine() as engine:
+        cache = (FileAnalysisCache(args.cache) if args.cache else None)
+        old = review_pgn_all(_read_pgn_arg(args.old_pgn), engine, cache=cache)
+        new = review_pgn_all(_read_pgn_arg(args.new_pgn), engine, cache=cache)
+        if cache is not None:
+            cache.save()
+    print(trends_report(old, new))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="teacher", description=__doc__.splitlines()[0])
     parser.add_argument("--version", action="version",
@@ -311,12 +348,27 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")
     p.set_defaults(func=cmd_export)
+
+    p = sub.add_parser("openings",
+                       help="detect the opening of every game from a built-in "
+                            "ECO table (no engine, no network)")
+    p.add_argument("pgn")
+    p.set_defaults(func=cmd_openings)
+
+    p = sub.add_parser("trends",
+                       help="compare two reviewed batches: accuracy, weak-move "
+                            "rate, blunder rate, recurring causes")
+    p.add_argument("old_pgn", help="the older batch (e.g. last month)")
+    p.add_argument("new_pgn", help="the newer batch (e.g. this month)")
+    p.add_argument("--cache", default=None, metavar="FILE",
+                   help="persistent JSON analysis cache")
+    p.set_defaults(func=cmd_trends)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    if args.command not in ("doctor", "import"):
+    if args.command not in ("doctor", "import", "openings"):
         find_stockfish()  # fail early with the clear download message
     return args.func(args)
 

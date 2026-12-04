@@ -81,6 +81,8 @@ and open-ended chat (deliberately excluded — see the strategy note).
 | Game import from chess sites | Chess.com native | YES since 2026-12-04: `teacher import` (lichess + chesscom, `--since` filter; the only online step) |
 | Board/GUI | web UI with arrows | CLI + static HTML report + annotated PGN export since 2026-12-04 (`teacher report` self-contained with per-move lichess deep-links; `teacher export` writes ?!/?? glyphs + verified comments, opens in any GUI); hosted interactive GUI still absent |
 | One-page overview | dashboard | YES since 2026-12-04: `teacher summary` aggregates labels, accuracy, weakest game, top verified causes |
+| Opening detection | unknown | YES since 2026-12-04: `teacher openings` names the opening + ECO code of every game and the exact deviation point (built-in table of ~50 well-known sequences; unknown = "not in table", never guessed) |
+| Progress tracking | "Supercoach tracks your progress" | YES since 2026-12-04: `teacher trends` compares two batches (accuracy, weak/blunder rates, per-cause counts old -> new) |
 | Accuracy score | yes | YES since 2026-12-04: `teacher accuracy` uses Lichess's exact formula |
 | Offline / privacy | unknown (web service) | fully offline except the optional import; no account; no data leaves the machine; `--cache` keeps re-reviews at zero engine cost |
 | Explanation verifiability | LLM chat (no replayable proof) | every claim carries replayable evidence; detectors cross-checked vs independent re-implementations (355,279 checks, 0 disagreements) |

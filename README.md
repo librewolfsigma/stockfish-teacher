@@ -133,6 +133,8 @@ teacher accuracy games.pgn       # Lichess-formula accuracy score
 teacher plan games.pgn           # 15-minute training plan from the review data
 teacher summary games.pgn        # one-page overview: labels, accuracy, weakest game
 teacher export games.pgn -o annotated.pgn  # reviewed games as annotated PGN (?!/?? + comments)
+teacher openings games.pgn       # opening of every game from a built-in ECO table (no engine)
+teacher trends last_month.pgn this_month.pgn  # are you improving? accuracy/rates/causes
 teacher report games.pgn -o out.html  # static self-contained HTML report
 teacher doctor                   # diagnose the installation (engines, weights, versions)
 teacher --version                # print the package version
@@ -148,10 +150,12 @@ non-browser clients — `lichess` is the reliable source.  A typical loop:
 ```bash
 teacher import lichess <user> --games 20
 teacher summary imported_games.pgn    # one page: what happened across the batch
+teacher openings imported_games.pgn   # which openings you actually played
 teacher patterns imported_games.pgn   # what keeps going wrong (with FEN evidence)
 teacher drill imported_games.pgn      # replay those mistakes
 teacher plan imported_games.pgn       # today's 15-minute plan, from your data
 teacher export imported_games.pgn -o annotated.pgn  # annotations into any GUI
+teacher trends last_month.pgn imported_games.pgn    # is the training working?
 teacher report imported_games.pgn -o report.html   # open in any browser
 teacher accuracy imported_games.pgn   # score comparable to lichess.org
 ```

@@ -49,6 +49,15 @@ versions [SemVer](https://semver.org/).
 - `teacher summary games.pgn`: one-page overview across all games —
   label counts, overall accuracy, weakest/best game, top verified causes
   with a replayable example; deterministic, builds only on review data.
+- `teacher openings games.pgn`: opening detection for every game from a
+  built-in ECO table (~50 well-known sequences, longest-prefix match) —
+  no engine, no network; each line names the opening, the ECO code and
+  the exact deviation point ("left book at 3.a6"); the summary command
+  gained an openings line too. Unknown sequences are reported as "not
+  in the built-in table" instead of guessed.
+- `teacher trends old.pgn new.pgn`: batch-over-batch comparison —
+  accuracy, weak moves per 100, blunders per 100, and per-cause counts
+  old -> new; the summary/training feedback loop is now closed.
 - `teacher export games.pgn -o annotated.pgn`: writes the reviewed games
   back as standard annotated PGN — standard glyphs (?! inaccuracy,
   ? mistake, ?? blunder) and the verified explanation block as comments

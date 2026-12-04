@@ -11,6 +11,7 @@ from collections import Counter
 
 from .accuracy import game_accuracy
 from .explain import ReviewEntry
+from .openings import opening_for
 from .patterns import pattern_counts, weak_moves
 
 LABEL_ORDER = ("best", "good", "inaccuracy", "mistake", "blunder")
@@ -24,6 +25,13 @@ def summary_report(games: list[list[ReviewEntry]]) -> str:
     lines.append("labels: " + ", ".join(
         f"{counts[label]} {label}"
         for label in LABEL_ORDER if counts.get(label)))
+    if games:
+        openings = []
+        for index, entries in enumerate(games, start=1):
+            info = opening_for([e.san for e in entries])
+            openings.append(f"#{index} {info.name} ({info.eco})"
+                            if info else f"#{index} not in table")
+        lines.append("openings: " + ", ".join(openings))
     accuracies = [game_accuracy(entries) for entries in games]
     if accuracies:
         overall = sum(accuracies) / len(accuracies)
