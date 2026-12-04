@@ -131,6 +131,8 @@ teacher patterns games.pgn       # recurring verified causes behind weak moves
 teacher drill games.pgn          # replay your own blunders, find the fix
 teacher accuracy games.pgn       # Lichess-formula accuracy score
 teacher plan games.pgn           # 15-minute training plan from the review data
+teacher summary games.pgn        # one-page overview: labels, accuracy, weakest game
+teacher export games.pgn -o annotated.pgn  # reviewed games as annotated PGN (?!/?? + comments)
 teacher report games.pgn -o out.html  # static self-contained HTML report
 teacher doctor                   # diagnose the installation (engines, weights, versions)
 teacher --version                # print the package version
@@ -145,9 +147,11 @@ non-browser clients — `lichess` is the reliable source.  A typical loop:
 
 ```bash
 teacher import lichess <user> --games 20
+teacher summary imported_games.pgn    # one page: what happened across the batch
 teacher patterns imported_games.pgn   # what keeps going wrong (with FEN evidence)
 teacher drill imported_games.pgn      # replay those mistakes
 teacher plan imported_games.pgn       # today's 15-minute plan, from your data
+teacher export imported_games.pgn -o annotated.pgn  # annotations into any GUI
 teacher report imported_games.pgn -o report.html   # open in any browser
 teacher accuracy imported_games.pgn   # score comparable to lichess.org
 ```
@@ -155,10 +159,10 @@ teacher accuracy imported_games.pgn   # score comparable to lichess.org
 Three conveniences for repeated use:
 
 - `--cache analysis.json` (review, patterns, drill, accuracy, report,
-  plan): analyses are stored in a JSON file keyed by position + settings,
-  so re-running on the same games costs **zero engine time** the second
-  time. A corrupt cache file is treated as empty — it can never break a
-  review.
+  plan, summary, export): analyses are stored in a JSON file keyed by
+  position + settings, so re-running on the same games costs **zero
+  engine time** the second time. A corrupt cache file is treated as
+  empty — it can never break a review.
 - `teacher import ... --since 30` — only games from the last 30 days
   (exact via lichess `since=`, month-granular for chess.com archives).
 - `teacher drill ... --stats drill_stats.json` — solve rates per position

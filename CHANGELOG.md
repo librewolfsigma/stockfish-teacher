@@ -46,6 +46,14 @@ versions [SemVer](https://semver.org/).
   html-escaped.
 - lc0 v0.32.1 rebuild procedure fixed (pip meson/ninja + PATH export);
   the 3 Maia tests now run locally instead of skipping.
+- `teacher summary games.pgn`: one-page overview across all games —
+  label counts, overall accuracy, weakest/best game, top verified causes
+  with a replayable example; deterministic, builds only on review data.
+- `teacher export games.pgn -o annotated.pgn`: writes the reviewed games
+  back as standard annotated PGN — standard glyphs (?! inaccuracy,
+  ? mistake, ?? blunder) and the verified explanation block as comments
+  on weak moves; round-trip-parsed in tests, headers preserved, moves
+  unchanged (importable into any GUI).
 - `--cache analysis.json` on review/patterns/drill/accuracy/report/plan:
   a persistent JSON analysis cache (FileAnalysisCache) — re-reviewing the
   same games makes zero engine calls the second time (regression-tested

@@ -1013,3 +1013,28 @@ quit after the wrong answer.
 
 ### Suite
 Result recorded in the commit message.
+
+## Round 6 (2026-12-04): overview + annotated export
+
+### Scheduling (5th consecutive check)
+Scheduler tool still "No such tool available" on retest. Verdict unchanged.
+
+### teacher summary games.pgn
+teacher/summary.py: one-page aggregation of already-verified review data
+only: label counts, overall accuracy (Lichess formula), weakest/best
+game, top 3 verified causes with replayable FEN example. Deterministic
+(two calls identical, tested). Engine-backed test over 2 games.
+
+### teacher export games.pgn -o annotated.pgn
+teacher/export.py: reviewed games written back as standard PGN with
+glyphs on weak moves (?! 6 / ? 2 / ?? 4) and the verified explanation
+block as comment; best/good moves untouched; headers preserved; moves
+unchanged (round-trip re-parse tested). Live: annotations importable
+into any GUI. Bug caught during development: python-chess node.nags is
+a SET (add, not assign).
+
+### CLI
+summary/export wired with --cache; README loop + usage lines; CHANGELOG.
+
+### Suite
+Result recorded in the commit message.

@@ -32,6 +32,7 @@ from .doctor import package_version, run as doctor_run
 from .drill import build_drills, run_session
 from .engine import Engine
 from .explain import format_report, review_pgn_all
+from .export import export_to_file
 from .filecache import FileAnalysisCache
 from .hints import hint
 from .import_games import import_games, save_pgn
@@ -39,6 +40,7 @@ from .patterns import pattern_report
 from .plan import plan_text
 from .play import play_interactive
 from .report import report_to_file
+from .summary import summary_report
 from .why_not import threats, why_not
 
 
@@ -164,6 +166,26 @@ def cmd_plan(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_summary(args: argparse.Namespace) -> int:
+    with Engine() as engine:
+        reviews, cache = _review_with_cache(args, engine)
+        if cache is not None:
+            cache.save()
+    print(summary_report(reviews))
+    return 0
+
+
+def cmd_export(args: argparse.Namespace) -> int:
+    with Engine() as engine:
+        reviews, cache = _review_with_cache(args, engine)
+        if cache is not None:
+            cache.save()
+    pgn_text = _read_pgn_arg(args.pgn)
+    size = export_to_file(reviews, pgn_text, args.out)
+    print(f"wrote {args.out} ({size} bytes)")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="teacher", description=__doc__.splitlines()[0])
     parser.add_argument("--version", action="version",
@@ -271,6 +293,24 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")
     p.set_defaults(func=cmd_plan)
+
+    p = sub.add_parser("summary",
+                       help="one-page overview across all games in a PGN "
+                            "(labels, accuracy, weakest game, top causes)")
+    p.add_argument("pgn")
+    p.add_argument("--cache", default=None, metavar="FILE",
+                   help="persistent JSON analysis cache")
+    p.set_defaults(func=cmd_summary)
+
+    p = sub.add_parser("export",
+                       help="write the reviewed games back as annotated PGN "
+                            "(?!/?/?? glyphs + verified comments)")
+    p.add_argument("pgn")
+    p.add_argument("-o", "--out", default="annotated.pgn",
+                   help="output PGN path (default annotated.pgn)")
+    p.add_argument("--cache", default=None, metavar="FILE",
+                   help="persistent JSON analysis cache")
+    p.set_defaults(func=cmd_export)
     return parser
 
 
