@@ -886,3 +886,44 @@ a binary that does not exist because this session's lc0 rebuild failed
 ("MESON: Could not find meson" -- pip-installed meson not on the
 background shell's PATH).  CI runs without lc0 as well, so CI parity
 holds; a future round can rebuild lc0 for full local coverage.
+
+## Round 3 continued (2026-12-04, third batch): plan + HTML report, lc0 restored
+
+### Scheduling verdict (re-checked this session)
+The scheduler tool is STILL unavailable ("No such tool available" on both
+the list and create attempts, second consecutive session).  No hourly
+prompt can fire from here; every user message triggers a full round.
+Documented again in the final report to the user with the workaround
+(user-side reminder -> manual message).
+
+### teacher plan (gap: personalized training plan)
+teacher/plan.py + `teacher plan games.pgn`: 15-minute plan built ONLY
+from verified review data - accuracy baseline, top-3 verified patterns
+(each with replayable FEN example), the user's own drill queue, one
+focused play block; minutes sum to 15 and the play block is never
+0 minutes (min 3, absorbs leftover).  Empty input points to import.
+Tests: 5 (sequencing, 15-minute sum, top-pattern order, empty input,
+rendered text + engine-backed integration).
+
+### teacher report (gap: web surface - middle ground)
+teacher/report.py + `teacher report games.pgn -o report.html`: ONE
+self-contained HTML file (inline CSS only, no external assets, viewport
+meta + clamp + overflow-x table wrapper per the repo's HTML rules),
+summary cards, verified pattern report (html-escaped pre), per-game
+accuracy, per-move table with label coloring.  Deterministic (no
+timestamps).  Tests: 3 (self-contained contract, title escaping,
+file write + size).
+
+### Live end-to-end evidence (this session)
+teacher import lichess thibault --games 2 -> 2 games; teacher plan ->
+"training plan (15 minutes...)": 91.0% accuracy over 152 moves, 10 weak
+moves, missing_pawn_shield 10x / hanging 9x / skewer 5x, 5 drills
+queued; teacher report -> 20981 bytes, 152 table rows, valid HTML.
+
+### lc0 restored
+The v0.32.1 rebuild succeeded after exporting pip's user bin onto PATH
+(meson/ninja installed via pip).  LC0_PATH now resolvable locally -> the
+3 Maia tests run locally instead of skipping; CI (no lc0) unchanged.
+
+### Suite
+Ran before commit; result recorded in the commit message.

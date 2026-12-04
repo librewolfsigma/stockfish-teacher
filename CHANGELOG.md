@@ -37,6 +37,15 @@ versions [SemVer](https://semver.org/).
 - `teacher accuracy games.pgn`: Lichess-formula accuracy score (constants
   quoted verbatim from lila AccuracyPercent.scala; comparable to
   lichess.org reports).
+- `teacher plan games.pgn`: 15-minute training plan sequenced from the
+  review data only — accuracy baseline, top verified patterns with FEN
+  examples, own drill queue, focused game; minutes always sum to 15.
+- `teacher report games.pgn -o report.html`: static, self-contained,
+  responsive HTML report (summary cards, verified patterns, per-game
+  accuracy, full per-move table); deterministic output, all data
+  html-escaped.
+- lc0 v0.32.1 rebuild procedure fixed (pip meson/ninja + PATH export);
+  the 3 Maia tests now run locally instead of skipping.
 
 ### Changed
 

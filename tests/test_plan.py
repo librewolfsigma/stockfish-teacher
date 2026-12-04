@@ -1,0 +1,66 @@
+"""Training-plan tests: pure fakes for the logic, one engine-backed end
+to end check on the two-game PGN."""
+from __future__ import annotations
+
+from teacher.plan import build_plan, plan_text, top_patterns
+
+START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+
+def fake_entry(label, fact_kinds=(), has_best=True):
+    cls = type("C", (), {"label": label,
+                         "win_pct_before": 60.0, "win_pct_after": 40.0,
+                         "missed_mate": False, "walked_into_mate": False})
+    facts = [type("F", (), {"kind": k})() for k in fact_kinds]
+    best = type("L", (), {"moves": [__import__("chess").Move.from_uci("g1f3")]})() \
+        if has_best else None
+    return type("E", (), {"classification": cls, "fen_before": START,
+                          "facts": facts, "what_happened": ["hanging"],
+                          "best_line_before": best, "move_number": 2,
+                          "is_black": False, "san": "Nf6"})()
+
+
+def test_plan_sums_to_15_minutes_and_is_sequenced() -> None:
+    games = [[fake_entry("blunder", ("hanging",)),
+              fake_entry("mistake", ("hanging",)),
+              fake_entry("best")]]
+    items = build_plan(games)
+    assert sum(i.minutes for i in items) == 15
+    assert items[0].activity == "baseline check"
+    assert items[-1].activity == "play one focused game"
+    assert any("drill" in i.activity for i in items)
+    # the top pattern is the verified one, with its replayable FEN example
+    pattern_items = [i for i in items if "recurring" in i.activity]
+    assert pattern_items and "hanging" in pattern_items[0].detail
+    assert START in pattern_items[0].detail
+
+
+def test_top_patterns_orders_by_verified_count() -> None:
+    games = [[fake_entry("blunder", ("hanging",)),
+              fake_entry("blunder", ("hanging",)),
+              fake_entry("blunder", ("trapped",))]]
+    ordered = top_patterns(games)
+    assert ordered[0][0] == "hanging" and ordered[0][1] == 2
+    assert ordered[1][0] == "trapped"
+
+
+def test_empty_input_points_to_import() -> None:
+    items = build_plan([])
+    assert len(items) == 1 and "import" in items[0].activity
+
+
+def test_plan_text_is_rendered() -> None:
+    text = plan_text([[fake_entry("blunder", ("hanging",))]])
+    assert text.startswith("training plan (15 minutes")
+    assert "1. [" in text and "teacher drill" in text
+
+
+def test_plan_on_real_reviewed_games() -> None:
+    from teacher.engine import Engine
+    from teacher.explain import review_pgn_all
+    pgn = ('[Event "Scholar"]\n[Result "1-0"]\n\n'
+           "1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0\n")
+    with Engine() as engine:
+        games = review_pgn_all(pgn, engine)
+    text = plan_text(games)
+    assert "15 minutes" in text and "teacher drill" in text

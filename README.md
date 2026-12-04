@@ -125,6 +125,8 @@ teacher import lichess <user>    # fetch recent games as PGN (the ONLY online st
 teacher patterns games.pgn       # recurring verified causes behind weak moves
 teacher drill games.pgn          # replay your own blunders, find the fix
 teacher accuracy games.pgn       # Lichess-formula accuracy score
+teacher plan games.pgn           # 15-minute training plan from the review data
+teacher report games.pgn -o out.html  # static self-contained HTML report
 teacher doctor                   # diagnose the installation (engines, weights, versions)
 teacher --version                # print the package version
 ```
@@ -140,6 +142,8 @@ non-browser clients — `lichess` is the reliable source.  A typical loop:
 teacher import lichess <user> --games 20
 teacher patterns imported_games.pgn   # what keeps going wrong (with FEN evidence)
 teacher drill imported_games.pgn      # replay those mistakes
+teacher plan imported_games.pgn       # today's 15-minute plan, from your data
+teacher report imported_games.pgn -o report.html   # open in any browser
 teacher accuracy imported_games.pgn   # score comparable to lichess.org
 ```
 

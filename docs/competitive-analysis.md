@@ -26,6 +26,23 @@ guessed; gaps are stated plainly.
   kingchess.io/compare/chessigma-alternatives, Sep 2026;
   chesslogix.com/compare/chesslogix-vs-chessigma, Sep 2026).
 
+## Update 2026-12-04 (third round): plan sequencer + static HTML report
+
+- `teacher plan games.pgn` — the sequenced answer to Froggy's
+  "15-minute daily plan": accuracy baseline, top verified patterns with
+  replayable FEN examples, your own drill queue, one focused game.  Live
+  evidence on 2 freshly imported games (152 moves): accuracy 91.0%
+  baseline, missing_pawn_shield 10x / hanging 9x / skewer 5x, 5 drills
+  queued, minutes always sum to 15 with no zero-minute filler.
+- `teacher report games.pgn -o report.html` — a static, self-contained
+  HTML report (no server, no external assets, responsive): summary
+  cards, the verified pattern report, per-game accuracy, and a per-move
+  table (played / label / win% before-after / drop / engine best).  Live
+  evidence: 21 KB, 152 move rows on the imported games.  Middle ground
+  for the web-GUI gap: double-click the file, it works offline.
+- lc0 v0.32.1 rebuilt locally (meson PATH fix): the 3 Maia tests now run
+  locally instead of skipping (CI still runs without lc0 — parity holds).
+
 ## Update 2026-12-04 (second round): four of five gaps closed
 
 Landed and live-tested in this round (all offline except the import
@@ -59,10 +76,10 @@ and open-ended chat (deliberately excluded — see the strategy note).
 | Follow-up questions | open chat (paid, 200-400 msgs/mo) | fixed commands: `why-not`, `threats`, `hint` (free, offline) |
 | Play/sparring | bot sparring | play vs strength-limited Stockfish or Maia-1500/1900 (human-like neural net) |
 | Cross-game pattern analysis | Supercoach reads 12 months of Chess.com games | YES since 2026-12-04: `teacher patterns` aggregates verified causes across games, each with replayable FEN evidence |
-| Personalized training plan | 15-minute daily plan | NOT PRESENT (patterns + drills form the loop, but nothing schedules it) |
+| Personalized training plan | 15-minute daily plan | YES since 2026-12-04: `teacher plan` sequences baseline + top patterns + drill queue + focused game (no reminder scheduling yet) |
 | Drills from own mistakes | blunder training | YES since 2026-12-04: `teacher drill` replays your own weak positions |
 | Game import from chess sites | Chess.com native | YES since 2026-12-04: `teacher import` (lichess + chesscom; the only online step) |
-| Board/GUI | web UI with arrows | CLI only (plain text; a static HTML report layer is the next planned item) |
+| Board/GUI | web UI with arrows | CLI + static HTML report since 2026-12-04 (`teacher report`, self-contained, responsive); hosted interactive GUI still absent |
 | Accuracy score | yes | YES since 2026-12-04: `teacher accuracy` uses Lichess's exact formula |
 | Offline / privacy | unknown (web service) | fully offline except the optional import; no account; no data leaves the machine |
 | Explanation verifiability | LLM chat (no replayable proof) | every claim carries replayable evidence; detectors cross-checked vs independent re-implementations (355,279 checks, 0 disagreements) |
@@ -70,11 +87,13 @@ and open-ended chat (deliberately excluded — see the strategy note).
 
 ## What we honestly lack (ranked by user impact)
 
-1. **No web GUI** — the single biggest adoption blocker vs a click-to-use
-   website.  Our whole product is a terminal command.  (A static,
-   self-contained HTML report is the planned middle ground.)
-2. **No scheduled training plan** — patterns + drills exist, but nothing
-   sequences them into a daily plan like Froggy's 15-minute plan.
+1. **No hosted interactive GUI** — the report is now a shareable static
+   HTML file (responsive, self-contained), but there is no hosted web
+   app with arrows/moves like Froggy's site.  Deliberate trade: no
+   server, no accounts, no data leaves the machine.
+2. **No reminder scheduling** — the plan exists; nothing pings you to do
+   it (the platform scheduler is unavailable to the agent; the CLI
+   prints the plan on demand).
 3. **No free-form Q&A** — "why not Nf3?" works, "what should my plan be?"
    does not (deliberate: no unprovable text).
 

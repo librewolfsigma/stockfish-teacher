@@ -1,0 +1,87 @@
+"""Turn reviewed games into a concrete training plan.
+
+The sequenced answer to Froggy's "15-minute daily plan": the plan is
+built ONLY from data the review already proved -- the overall accuracy,
+the top recurring verified patterns, and the queue of your own blunder
+positions to drill.  Every suggestion names the exact command to run,
+so the loop is: import -> review -> plan -> do it tomorrow.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .accuracy import game_accuracy
+from .drill import build_drills
+from .explain import ReviewEntry
+from .patterns import pattern_counts, weak_moves
+
+WEAK_LABELS = ("inaccuracy", "mistake", "blunder")
+
+
+@dataclass
+class PlanItem:
+    """One block of the training session."""
+
+    minutes: int
+    activity: str
+    detail: str
+
+
+def top_patterns(games: list[list[ReviewEntry]], count: int = 3):
+    """The (kind, count, example) triples with the highest verified counts."""
+    counted = pattern_counts(weak_moves(games))
+    ordered = sorted(counted.items(), key=lambda item: (-item[1][0], item[0]))
+    return [(kind, c, example) for kind, (c, example) in ordered[:count]]
+
+
+def build_plan(games: list[list[ReviewEntry]]) -> list[PlanItem]:
+    """Deterministic 15-minute plan: patterns -> drills -> play."""
+    items: list[PlanItem] = []
+    entries = [e for game in games for e in game]
+    weak = [e for e in entries if e.classification.label in WEAK_LABELS]
+    if not entries:
+        return [PlanItem(15, "import and review a game first",
+                         "run: teacher import lichess <user> then "
+                         "teacher review imported_games.pgn")]
+    accuracy = sum(game_accuracy(game) for game in games) / len(games)
+    items.append(PlanItem(
+        2, "baseline check",
+        f"your verified accuracy is {accuracy:.1f}% over {len(entries)} "
+        f"moves ({len(weak)} weak moves). Rerun after training to see the "
+        "trend (teacher accuracy imported_games.pgn)."))
+    patterns = top_patterns(games)
+    if patterns:
+        detail_lines = []
+        for kind, occurrences, (game_index, entry) in patterns:
+            detail_lines.append(
+                f"- {kind} ({occurrences}x): replay the example -- game "
+                f"{game_index + 1}, {entry.san} ({entry.classification.label}), "
+                f"position {entry.fen_before}")
+        items.append(PlanItem(
+            5, "study your top recurring causes",
+            "for each pattern, set up the FEN, find what the fact sees, then "
+            "find the move that removes it:\n" + "\n".join(detail_lines)))
+    drills = [d for game in games for d in build_drills(game)]
+    if drills:
+        items.append(PlanItem(
+            5, f"drill your own mistakes ({len(drills)} queued)",
+            "run: teacher drill imported_games.pgn --labels blunder,mistake "
+            "-- until you solve every position without the hint."))
+    # the focused game gets whatever the other blocks left: never zero
+    items.append(PlanItem(
+        max(3, 15 - sum(i.minutes for i in items)),
+        "play one focused game",
+        "run: teacher play --opponent maia --elo 1500 (or plain Stockfish) "
+        "-- one game, applying today's top pattern only."))
+    return items
+
+
+def plan_text(games: list[list[ReviewEntry]]) -> str:
+    items = build_plan(games)
+    lines = [f"training plan ({sum(i.minutes for i in items)} minutes, "
+             "built only from verified review data):"]
+    for i, item in enumerate(items, start=1):
+        lines.append(f"{i}. [{item.minutes} min] {item.activity}")
+        for line in item.detail.splitlines():
+            lines.append(f"   {line}")
+    return "\n".join(lines)

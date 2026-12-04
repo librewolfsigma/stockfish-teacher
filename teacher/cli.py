@@ -9,6 +9,8 @@
     python -m teacher.cli patterns <pgn>           recurring verified weak-move causes
     python -m teacher.cli drill <pgn>              replay your blunders, find the fix
     python -m teacher.cli accuracy <pgn>           Lichess-formula accuracy score
+    python -m teacher.cli report <pgn> -o out.html static self-contained HTML report
+    python -m teacher.cli plan <pgn>               15-minute training plan from review data
     python -m teacher.cli doctor                   diagnose the installation
 """
 from __future__ import annotations
@@ -33,7 +35,9 @@ from .explain import format_report, review_pgn_all
 from .hints import hint
 from .import_games import import_games, save_pgn
 from .patterns import pattern_report
+from .plan import plan_text
 from .play import play_interactive
+from .report import report_to_file
 from .why_not import threats, why_not
 
 
@@ -123,6 +127,23 @@ def cmd_accuracy(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_report(args: argparse.Namespace) -> int:
+    pgn_text = _read_pgn_arg(args.pgn)
+    with Engine() as engine:
+        reviews = review_pgn_all(pgn_text, engine)
+    size = report_to_file(reviews, args.out, title=args.title)
+    print(f"wrote {args.out} ({size} bytes)")
+    return 0
+
+
+def cmd_plan(args: argparse.Namespace) -> int:
+    pgn_text = _read_pgn_arg(args.pgn)
+    with Engine() as engine:
+        reviews = review_pgn_all(pgn_text, engine)
+    print(plan_text(reviews))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="teacher", description=__doc__.splitlines()[0])
     parser.add_argument("--version", action="version",
@@ -197,6 +218,19 @@ def build_parser() -> argparse.ArgumentParser:
                        help="Lichess-formula accuracy score for a PGN")
     p.add_argument("pgn")
     p.set_defaults(func=cmd_accuracy)
+
+    p = sub.add_parser("report",
+                       help="write a static self-contained HTML report")
+    p.add_argument("pgn")
+    p.add_argument("-o", "--out", default="report.html",
+                   help="output HTML path (default report.html)")
+    p.add_argument("--title", default="Game review report")
+    p.set_defaults(func=cmd_report)
+
+    p = sub.add_parser("plan",
+                       help="15-minute training plan from the review data")
+    p.add_argument("pgn")
+    p.set_defaults(func=cmd_plan)
     return parser
 
 

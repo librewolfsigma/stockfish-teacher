@@ -1,0 +1,53 @@
+"""Tests for the static HTML report (engine-backed: a real two-game review
+feeds the generator)."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from teacher.report import build_report, report_to_file
+
+TWO_GAMES = """[Event "Scholar"]
+[Result "1-0"]
+
+1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0
+
+[Event "Legal"]
+[Result "1-0"]
+
+1. e4 e5 2. Bc4 d6 3. Nf3 Bg4 4. Nc3 g6 5. Nxe5 Bxd1 6. Bxf7+ Ke7 7. Nd5# 1-0
+"""
+
+
+def _review_two_games():
+    from teacher.engine import Engine
+    from teacher.explain import review_pgn_all
+    with Engine() as engine:
+        return review_pgn_all(TWO_GAMES, engine)
+
+
+def test_report_is_self_contained_and_real() -> None:
+    games = _review_two_games()
+    document = build_report(games, title="My report")
+    assert document.startswith("<!DOCTYPE html>")
+    assert 'name="viewport"' in document  # responsive per repo HTML rules
+    assert "<style>" in document and "src=" not in document  # no externals
+    assert "Overall accuracy" in document
+    assert "Recurring verified patterns" in document
+    assert "Lichess formula" in document
+    assert ">blunder<" in document  # a real label from these games
+    assert "<table>" in document and "Engine best" in document
+
+
+def test_report_escapes_user_supplied_title() -> None:
+    games = _review_two_games()
+    document = build_report(games, title="<script>alert(1)</script>")
+    assert "<script>alert(1)</script>" not in document
+    assert "&lt;script&gt;" in document
+
+
+def test_report_to_file_writes_nonempty(tmp_path: Path) -> None:
+    games = _review_two_games()
+    out = tmp_path / "report.html"
+    size = report_to_file(games, str(out), title="t")
+    assert size > 5000 and out.read_text(encoding="utf-8").startswith(
+        "<!DOCTYPE html>")
