@@ -46,6 +46,18 @@ versions [SemVer](https://semver.org/).
   html-escaped.
 - lc0 v0.32.1 rebuild procedure fixed (pip meson/ninja + PATH export);
   the 3 Maia tests now run locally instead of skipping.
+- `--cache analysis.json` on review/patterns/drill/accuracy/report/plan:
+  a persistent JSON analysis cache (FileAnalysisCache) — re-reviewing the
+  same games makes zero engine calls the second time (regression-tested
+  with a counting engine wrapper: 0 analyse calls, identical labels);
+  corrupt cache files behave as empty.
+- `teacher import ... --since DAYS`: only recent games (lichess `since=`
+  epoch-ms, month-granular archive cutoff for chess.com); URL construction
+  tested without network via a patched transport.
+- `teacher drill ... --stats drill_stats.json`: per-position solve rates
+  merged across sessions (solved/asked/skipped), all-time summary with
+  the weakest positions printed at the end; corrupt stats files never
+  break a session.
 - Release readiness: fixed the dynamic-version packaging blocker (the
   wheel built as 0.0.0 because pyproject lacked
   `[tool.setuptools.dynamic]`; now resolves `teacher.__version__` = 0.1.1,

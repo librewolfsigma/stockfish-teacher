@@ -32,6 +32,7 @@ from .doctor import package_version, run as doctor_run
 from .drill import build_drills, run_session
 from .engine import Engine
 from .explain import format_report, review_pgn_all
+from .filecache import FileAnalysisCache
 from .hints import hint
 from .import_games import import_games, save_pgn
 from .patterns import pattern_report
@@ -48,10 +49,23 @@ def _read_pgn_arg(path: str) -> str:
         return handle.read()
 
 
+def _review_with_cache(args: argparse.Namespace, engine: Engine,
+                       adaptive: bool = False):
+    """Review the PGN named by args, honoring --cache (a persistent JSON
+    cache: re-reviewing the same games makes zero engine calls)."""
+    cache = (FileAnalysisCache(args.cache)
+             if getattr(args, "cache", None) else None)
+    reviews = review_pgn_all(_read_pgn_arg(args.pgn), engine,
+                             cache=cache, adaptive=adaptive)
+    return reviews, cache
+
+
 def cmd_review(args: argparse.Namespace) -> int:
-    pgn_text = _read_pgn_arg(args.pgn)
     with Engine() as engine:
-        reviews = review_pgn_all(pgn_text, engine, adaptive=args.adaptive)
+        reviews, cache = _review_with_cache(args, engine,
+                                            adaptive=args.adaptive)
+        if cache is not None:
+            cache.save()
         for i, entries in enumerate(reviews):
             if len(reviews) > 1:
                 print(f"=== Game {i + 1} of {len(reviews)} ===")
@@ -95,51 +109,57 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def cmd_import(args: argparse.Namespace) -> int:
-    text = import_games(args.site, args.user, max_games=args.games)
+    text = import_games(args.site, args.user, max_games=args.games,
+                        since_days=args.since)
     count = save_pgn(text, args.out)
     print(f"imported {count} game(s) to {args.out}")
     return 0
 
 
 def cmd_patterns(args: argparse.Namespace) -> int:
-    pgn_text = _read_pgn_arg(args.pgn)
     with Engine() as engine:
-        reviews = review_pgn_all(pgn_text, engine)
+        reviews, cache = _review_with_cache(args, engine)
+        if cache is not None:
+            cache.save()
     print(pattern_report(reviews))
     return 0
 
 
 def cmd_drill(args: argparse.Namespace) -> int:
-    pgn_text = _read_pgn_arg(args.pgn)
     labels = tuple(x.strip() for x in args.labels.split(",") if x.strip())
     with Engine() as engine:
-        reviews = review_pgn_all(pgn_text, engine)
+        reviews, cache = _review_with_cache(args, engine)
+        if cache is not None:
+            cache.save()
     drills = [d for entries in reviews for d in build_drills(entries, labels)]
-    run_session(drills)
+    run_session(drills, stats_path=args.stats)
     return 0
 
 
 def cmd_accuracy(args: argparse.Namespace) -> int:
-    pgn_text = _read_pgn_arg(args.pgn)
     with Engine() as engine:
-        reviews = review_pgn_all(pgn_text, engine)
+        reviews, cache = _review_with_cache(args, engine)
+        if cache is not None:
+            cache.save()
     print(accuracy_report(reviews))
     return 0
 
 
 def cmd_report(args: argparse.Namespace) -> int:
-    pgn_text = _read_pgn_arg(args.pgn)
     with Engine() as engine:
-        reviews = review_pgn_all(pgn_text, engine)
+        reviews, cache = _review_with_cache(args, engine)
+        if cache is not None:
+            cache.save()
     size = report_to_file(reviews, args.out, title=args.title)
     print(f"wrote {args.out} ({size} bytes)")
     return 0
 
 
 def cmd_plan(args: argparse.Namespace) -> int:
-    pgn_text = _read_pgn_arg(args.pgn)
     with Engine() as engine:
-        reviews = review_pgn_all(pgn_text, engine)
+        reviews, cache = _review_with_cache(args, engine)
+        if cache is not None:
+            cache.save()
     print(plan_text(reviews))
     return 0
 
@@ -156,6 +176,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--adaptive", action="store_true",
                    help="experimental: spend more time on tactically loaded "
                         "positions (3x the review time)")
+    p.add_argument("--cache", default=None, metavar="FILE",
+                   help="persistent JSON analysis cache (re-reviews of the "
+                        "same games then skip the engine)")
     p.set_defaults(func=cmd_review)
 
     p = sub.add_parser("why-not", help="explain why a move is not best")
@@ -195,6 +218,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("user")
     p.add_argument("--games", type=int, default=10,
                    help="how many recent games to fetch (default 10)")
+    p.add_argument("--since", type=float, default=None, metavar="DAYS",
+                   help="only games from the last N days (exact via "
+                        "lichess since=, month-granular for chesscom)")
     p.add_argument("--out", default="imported_games.pgn",
                    help="output PGN path (default imported_games.pgn)")
     p.set_defaults(func=cmd_import)
@@ -203,6 +229,9 @@ def build_parser() -> argparse.ArgumentParser:
                        help="recurring verified causes behind the weak moves "
                             "across all games in a PGN")
     p.add_argument("pgn")
+    p.add_argument("--cache", default=None, metavar="FILE",
+                   help="persistent JSON analysis cache (re-reviews of the "
+                        "same games then skip the engine)")
     p.set_defaults(func=cmd_patterns)
 
     p = sub.add_parser("drill",
@@ -212,11 +241,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--labels", default="blunder",
                    help="comma-separated labels to drill "
                         "(e.g. blunder,mistake)")
+    p.add_argument("--cache", default=None, metavar="FILE",
+                   help="persistent JSON analysis cache")
+    p.add_argument("--stats", default=None, metavar="FILE",
+                   help="persist solve rates per position and print an "
+                        "all-time summary (e.g. drill_stats.json)")
     p.set_defaults(func=cmd_drill)
 
     p = sub.add_parser("accuracy",
                        help="Lichess-formula accuracy score for a PGN")
     p.add_argument("pgn")
+    p.add_argument("--cache", default=None, metavar="FILE",
+                   help="persistent JSON analysis cache")
     p.set_defaults(func=cmd_accuracy)
 
     p = sub.add_parser("report",
@@ -225,11 +261,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--out", default="report.html",
                    help="output HTML path (default report.html)")
     p.add_argument("--title", default="Game review report")
+    p.add_argument("--cache", default=None, metavar="FILE",
+                   help="persistent JSON analysis cache")
     p.set_defaults(func=cmd_report)
 
     p = sub.add_parser("plan",
                        help="15-minute training plan from the review data")
     p.add_argument("pgn")
+    p.add_argument("--cache", default=None, metavar="FILE",
+                   help="persistent JSON analysis cache")
     p.set_defaults(func=cmd_plan)
     return parser
 

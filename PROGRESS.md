@@ -965,3 +965,51 @@ README release paragraph added.
 
 ### Suite
 Result recorded in the commit message.
+
+## Round 5 (2026-12-04): persistence round
+
+### Scheduling (4th consecutive check)
+Scheduler tool still "No such tool available" on retest. Verdict unchanged.
+
+### teacher filecache: persistent review cache
+teacher/filecache.py (FileAnalysisCache extends AnalysisCache): JSON
+file keyed by (FEN, limit, multipv); save() writes only when dirty
+(atomic tmp+replace); missing/corrupt file = empty cache. Wired as
+--cache on review/patterns/drill/accuracy/report/plan via
+cli._review_with_cache. Regression test: real two-pass review where the
+second pass makes ZERO engine analyse calls and produces identical
+(san, label, win%) sequence; legality check over every cached move.
+
+### import --since DAYS
+fetch_lichess gains since= (epoch ms, exact); fetch_chesscom stops the
+archive walk at the first monthly archive older than the cutoff
+(_archive_older_than, month-granular by design). URL/cutoff tests use a
+patched _get - no network in the suite.
+
+### drill --stats FILE
+run_session(stats_path=...): per-position solved/asked/skipped merged
+across sessions, atomic save, all-time summary line with the two
+weakest positions; quit mid-drill records the partial attempt; corrupt
+file = empty book. Bug caught in review: a session that loops on wrong
+answers requires the reply callable to eventually quit/skip - the
+test that fed a perpetual wrong answer spun forever and was fixed to
+quit after the wrong answer.
+
+### Live evidence (this session)
+- import --since 365 lichess thibault --games 5 -> 5 games (since= URL
+  accepted by the live API).
+- report --cache r5.json (first run): 4m16s, 84892 bytes; cache 371
+  entries.
+- plan --cache (second command on the same games): 2.9s TOTAL (the cache
+  turned a ~4-minute review into ~3 seconds); accuracy baseline 87.8%
+  over 332 moves, 38 weak moves.
+- accuracy --cache: 2.97s for all 5 games (87.8% overall).
+- drill --cache --stats dstats.json (piped skips + EOF): session runs
+  instantly off the cache, 4 positions recorded with skipped/last state,
+  all-time summary printed; stats file survives across sessions.
+- EOF bug found live: piped input exhaustion crashed the session with
+  EOFError -> now treated as clean quit (EOF mid-drill keeps recorded
+  stats); regression test added (8 drillstats tests total).
+
+### Suite
+Result recorded in the commit message.

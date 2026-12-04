@@ -75,13 +75,13 @@ and open-ended chat (deliberately excluded — see the strategy note).
 | Move explanations | "learn each move with Coach Froggy" | every sentence from replay-verified Facts; zero free-form generation |
 | Follow-up questions | open chat (paid, 200-400 msgs/mo) | fixed commands: `why-not`, `threats`, `hint` (free, offline) |
 | Play/sparring | bot sparring | play vs strength-limited Stockfish or Maia-1500/1900 (human-like neural net) |
-| Cross-game pattern analysis | Supercoach reads 12 months of Chess.com games | YES since 2026-12-04: `teacher patterns` aggregates verified causes across games, each with replayable FEN evidence |
+| Cross-game pattern analysis | Supercoach reads 12 months of Chess.com games | YES since 2026-12-04: `teacher patterns` aggregates verified causes across games, each with replayable FEN evidence; `import --since 365` covers a year of games |
 | Personalized training plan | 15-minute daily plan | YES since 2026-12-04: `teacher plan` sequences baseline + top patterns + drill queue + focused game (no reminder scheduling yet) |
-| Drills from own mistakes | blunder training | YES since 2026-12-04: `teacher drill` replays your own weak positions |
-| Game import from chess sites | Chess.com native | YES since 2026-12-04: `teacher import` (lichess + chesscom; the only online step) |
-| Board/GUI | web UI with arrows | CLI + static HTML report since 2026-12-04 (`teacher report`, self-contained, responsive); hosted interactive GUI still absent |
+| Drills from own mistakes | blunder training | YES since 2026-12-04: `teacher drill` replays your own weak positions; `--stats` persists per-position solve rates across sessions with an all-time summary |
+| Game import from chess sites | Chess.com native | YES since 2026-12-04: `teacher import` (lichess + chesscom, `--since` filter; the only online step) |
+| Board/GUI | web UI with arrows | CLI + static HTML report since 2026-12-04 (`teacher report`, self-contained, responsive, per-move lichess deep-links); hosted interactive GUI still absent |
 | Accuracy score | yes | YES since 2026-12-04: `teacher accuracy` uses Lichess's exact formula |
-| Offline / privacy | unknown (web service) | fully offline except the optional import; no account; no data leaves the machine |
+| Offline / privacy | unknown (web service) | fully offline except the optional import; no account; no data leaves the machine; `--cache` keeps re-reviews at zero engine cost |
 | Explanation verifiability | LLM chat (no replayable proof) | every claim carries replayable evidence; detectors cross-checked vs independent re-implementations (355,279 checks, 0 disagreements) |
 | Price | free reports; coach behind $14/mo / $97/yr / lifetime | free (this repo), MIT-style openness, no server |
 

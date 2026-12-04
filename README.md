@@ -152,6 +152,19 @@ teacher report imported_games.pgn -o report.html   # open in any browser
 teacher accuracy imported_games.pgn   # score comparable to lichess.org
 ```
 
+Three conveniences for repeated use:
+
+- `--cache analysis.json` (review, patterns, drill, accuracy, report,
+  plan): analyses are stored in a JSON file keyed by position + settings,
+  so re-running on the same games costs **zero engine time** the second
+  time. A corrupt cache file is treated as empty — it can never break a
+  review.
+- `teacher import ... --since 30` — only games from the last 30 days
+  (exact via lichess `since=`, month-granular for chess.com archives).
+- `teacher drill ... --stats drill_stats.json` — solve rates per position
+  are merged across sessions and each session ends with an all-time
+  summary naming your weakest positions.
+
 Follow-up questions work too — real output of
 `teacher why-not "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4" Nf3`
 (Scholar's setup, black to move, asking about Nf3):

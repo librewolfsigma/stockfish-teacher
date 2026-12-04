@@ -7,8 +7,15 @@ session logic is testable headless and the CLI stays a thin wrapper.
 
 Every drill's "better move" is the engine's own best move from the review
 (that is why drilling runs on a reviewed PGN, not raw games).
+
+With stats_path set, results are merged into a small JSON file keyed by
+position FEN (solved/asked/skipped counts across sessions), and the
+session ends with an all-time summary including your weakest positions.
 """
 from __future__ import annotations
+
+import json
+import os
 
 import chess
 from dataclasses import dataclass
@@ -86,15 +93,74 @@ def ask_once(drill: Drill, reply_text: str) -> tuple[bool, str]:
                    f"{drill.explanation}".rstrip())
 
 
+def load_stats(path: str) -> dict:
+    """The persisted per-position stats; a missing or corrupt file is
+    an empty book (stats must never break a drill session)."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def save_stats(stats: dict, path: str) -> int:
+    """Write the stats atomically; returns the number of positions."""
+    tmp_path = path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as handle:
+        json.dump(stats, handle, indent=1)
+    os.replace(tmp_path, path)
+    return len(stats)
+
+
+def _record(stats: dict, drill: Drill, asked: int, solved: bool,
+            skipped: bool) -> None:
+    entry = stats.setdefault(
+        drill.fen_before, {"solved": 0, "asked": 0, "skipped": 0})
+    entry["asked"] += asked
+    entry["solved"] += 1 if solved else 0
+    entry["skipped"] += 1 if skipped else 0
+    entry["label"] = drill.label
+    entry["last"] = ("skipped" if skipped else
+                     "solved" if solved else "missed")
+
+
+def stats_summary(stats: dict) -> str:
+    """One-line all-time summary with the weakest positions named."""
+    asked = sum(e["asked"] for e in stats.values())
+    solved = sum(e["solved"] for e in stats.values())
+    rate = (100.0 * solved / asked) if asked else 0.0
+    line = (f"all-time: {solved}/{asked} solved ({rate:.0f}%) "
+            f"over {len(stats)} drilled positions")
+    scored = [(e["solved"] / e["asked"], fen, e) for fen, e in stats.items()
+              if e["asked"]]
+    if scored:
+        weakest = sorted(scored)[:2]
+        parts = [f"{fen.split()[0][:24]}... {e['solved']}/{e['asked']}"
+                 for _, fen, e in weakest]
+        line += "; weakest: " + ", ".join(parts)
+    return line
+
+
 def run_session(
     drills: list[Drill],
     reply=input,
     say=print,
+    stats_path: str | None = None,
 ) -> str:
-    """Run the drills interactively; returns "correct/asked"."""
+    """Run the drills interactively; returns "correct/asked".  With
+    stats_path, per-position results are merged into that file and an
+    all-time summary is printed at the end."""
+    stats = load_stats(stats_path) if stats_path else {}
+
+    def finish() -> str:
+        if stats_path:
+            save_stats(stats, stats_path)
+            say(stats_summary(stats))
+        return f"{correct}/{asked}"
+
     if not drills:
         say("no drills: no matching weak moves in these games")
-        return "0/0"
+        return finish() if stats_path is not None else "0/0"
     correct = asked = 0
     for index, drill in enumerate(drills, start=1):
         dots = "..." if drill.is_black else "."
@@ -102,16 +168,31 @@ def run_session(
             f"{drill.move_number}{dots} {drill.san} was a {drill.label}")
         say(f"  position (FEN): {drill.fen_before}")
         say("  find the better move (SAN), 'skip' to pass, 'q' to quit:")
+        drill_asked = 0
+        skipped = False
+        solved = False
         while True:
-            text = reply().strip()
+            try:
+                text = reply().strip()
+            except EOFError:
+                # piped input exhausted or Ctrl-D: quit cleanly, keep the
+                # stats recorded so far
+                text = "q"
             if text.lower() in QUIT_WORDS:
-                return f"{correct}/{asked}"
+                _record(stats, drill, drill_asked, solved=False, skipped=False)
+                return finish()
             if text.lower() in SKIP_WORDS:
+                skipped = True
+                _record(stats, drill, 0, solved=False, skipped=True)
                 break
+            drill_asked += 1
             asked += 1
             is_correct, feedback = ask_once(drill, text)
             say(feedback)
             if is_correct:
                 correct += 1
+                solved = True
                 break
-    return f"{correct}/{asked}"
+        if not skipped:
+            _record(stats, drill, drill_asked, solved, skipped=False)
+    return finish()
