@@ -1,9 +1,11 @@
 """In-memory cache of engine analyses.
 
-Key: (FEN, limit kind, limit value, multipv).  Re-running a review over the
-same game, or asking repeated single questions about one position, then costs
-nothing.  Time-limited entries are reused as-is (same settings, same query);
-the cache stores the Analysis object with whatever depth the engine reached.
+Key: (FEN, limit kind, limit value, multipv, ENGINE IDENTITY, SCHEMA).
+The engine identity and schema version are part of the key because evals
+are engine-build-specific (labels flip between builds): an entry written
+by one Stockfish must never be served to another.  Time-limited entries
+are reused as-is (same settings, same query); the cache stores the
+Analysis object with whatever depth the engine reached.
 """
 from __future__ import annotations
 
@@ -11,6 +13,11 @@ from collections import OrderedDict
 from dataclasses import dataclass
 
 from .types import Analysis
+
+# Bumped whenever the Analysis payload shape or the key semantics change.
+# Version 2: key gained engine identity + schema (pre-schema caches are
+# ignored).  FileAnalysisCache refuses to load files with any other value.
+CACHE_SCHEMA_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -21,6 +28,8 @@ class CacheKey:
     limit_kind: str  # "depth" or "time"
     limit_value: float
     multipv: int
+    engine: str = ""  # UCI "id name"; key_for() REQUIRES it explicitly
+    schema: int = CACHE_SCHEMA_VERSION
 
 
 class AnalysisCache:
@@ -33,10 +42,21 @@ class AnalysisCache:
         self.misses = 0
 
     @staticmethod
-    def key_for(fen: str, *, time_s: float | None = None, depth: int | None = None, multipv: int = 1) -> CacheKey:
+    def key_for(
+        fen: str,
+        *,
+        engine: str,
+        time_s: float | None = None,
+        depth: int | None = None,
+        multipv: int = 1,
+    ) -> CacheKey:
+        # `engine` is REQUIRED: an engine-blind key silently mixed evals
+        # across engine builds (see tests/test_round1_trust.py)
         if depth is not None:
-            return CacheKey(fen=fen, limit_kind="depth", limit_value=float(depth), multipv=multipv)
-        return CacheKey(fen=fen, limit_kind="time", limit_value=float(time_s or 0.0), multipv=multipv)
+            return CacheKey(fen=fen, limit_kind="depth", limit_value=float(depth),
+                            multipv=multipv, engine=engine)
+        return CacheKey(fen=fen, limit_kind="time", limit_value=float(time_s or 0.0),
+                        multipv=multipv, engine=engine)
 
     def get(self, key: CacheKey) -> Analysis | None:
         analysis = self._store.get(key)

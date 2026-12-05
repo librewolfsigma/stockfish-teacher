@@ -50,15 +50,26 @@ class Engine:
         self.analysis_allowed = not limit_strength
         self._se: chess.engine.SimpleEngine | None = None
         self._spawn_count = 0
+        self._id_name: str | None = None
 
     @property
     def spawn_count(self) -> int:
         """How many engine processes this object has started (1 = reused)."""
         return self._spawn_count
 
+    def identity(self) -> str:
+        """The running engine's UCI "id name" (e.g. "Stockfish 17.1").
+
+        Part of the cache key: analysis results are engine-build specific,
+        so an entry written by one Stockfish must never be served to
+        another.  Before the engine is started this returns a placeholder
+        (real callers only analyse inside the `with` block)."""
+        return self._id_name or "unstarted-engine"
+
     def __enter__(self) -> "Engine":
         self._se = chess.engine.SimpleEngine.popen_uci(self._path or find_stockfish())
         self._spawn_count += 1
+        self._id_name = self._se.id.get("name") or "unknown-engine"
         options: dict = {"Threads": self._threads, "Hash": self._hash_mb}
         try:
             if self._limit_strength:

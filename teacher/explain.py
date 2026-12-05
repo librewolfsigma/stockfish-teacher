@@ -80,8 +80,12 @@ def analyse_cached(
     depth: int | None = None,
     multipv: int = 1,
 ) -> Analysis:
-    """engine.analyse, but first consulting the (FEN, limit, multipv) cache."""
-    key = AnalysisCache.key_for(board.fen(), time_s=time_s, depth=depth, multipv=multipv)
+    """engine.analyse, but first consulting the cache.
+
+    The key carries the engine's identity: an entry written by one engine
+    build must never be served to another (labels flip between builds)."""
+    key = AnalysisCache.key_for(board.fen(), time_s=time_s, depth=depth,
+                                multipv=multipv, engine=engine.identity())
     if cache is not None:
         cached = cache.get(key)
         if cached is not None:

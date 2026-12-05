@@ -35,7 +35,8 @@ def near_boundary(loss: float) -> bool:
 
 def _cached_deep(engine, cache: AnalysisCache, board: chess.Board):
     """engine.analyse at DEEP_TIME_S, consulting the shared cache first."""
-    key = AnalysisCache.key_for(board.fen(), time_s=DEEP_TIME_S, multipv=1)
+    key = AnalysisCache.key_for(board.fen(), time_s=DEEP_TIME_S, multipv=1,
+                                engine=engine.identity())
     cached = cache.get(key)
     if cached is not None:
         return cached
