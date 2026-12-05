@@ -14,16 +14,18 @@ def _cls(label: str, loss: float) -> MoveClassification:
 
 
 def test_near_boundary_truth_table() -> None:
-    # near_boundary is pure geometry: any loss within 10 of the 20 or 30
+    # near_boundary is pure geometry: any loss within 2 of the 10 or 15
     # boundary is "near" -- the LABEL gate decides escalation, not this
-    assert near_boundary(20.5)
-    assert near_boundary(24.0)
-    assert near_boundary(29.0)
-    assert near_boundary(12.0)   # 8 below the 20 boundary
-    assert near_boundary(16.0)
-    assert near_boundary(31.0)   # blunder, 1 above the 30 boundary
-    assert not near_boundary(4.0)   # 16 from the nearest boundary
-    assert not near_boundary(45.0)  # 15 from the nearest boundary
+    assert near_boundary(10.5)
+    assert near_boundary(11.5)
+    assert near_boundary(8.5)    # 1.5 below the 10 boundary
+    assert near_boundary(14.0)
+    assert near_boundary(13.5)
+    assert near_boundary(16.5)   # blunder, 1.5 above the 15 boundary
+    assert not near_boundary(4.0)   # 6 from the nearest boundary
+    assert not near_boundary(12.5)  # 2.5 from BOTH boundaries (strict <2)
+    assert not near_boundary(20.0)  # 5 from the nearest boundary
+    assert not near_boundary(45.0)  # far above the whole ladder
 
 
 def test_non_borderline_labels_short_circuit_without_engine() -> None:

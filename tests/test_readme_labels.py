@@ -33,7 +33,7 @@ QUIET_MOVES = {"e4", "e5", "Bc4", "Nc6", "Qh5"}
 
 
 def readme_labels() -> dict[str, str]:
-    """san -> label parsed from the README's captured output block."""
+    """san (as annotated in the README) -> label parsed from the block."""
     block = README.split("Real output of that exact game:")[1]
     text = block.split("```text")[1].split("```")[0]
     labels: dict[str, str] = {}
@@ -50,7 +50,7 @@ def _plain(san: str) -> str:
 
 def test_readme_move_labels_match_the_tool() -> None:
     expected = readme_labels()
-    assert set(expected) == {"e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6??", "Qxf7#"}
+    assert set(expected) == {"e4", "e5", "Bc4", "Nc6", "Qh5?!", "Nf6??", "Qxf7#"}
     pgn_text = SAMPLE.read_text(encoding="utf-8")
     with make_engine() as engine:
         entries = review_pgn_all(pgn_text, engine, time_s=REVIEW_TIME_S)[0]
@@ -63,7 +63,11 @@ def test_readme_move_labels_match_the_tool() -> None:
                 f"{actual_label!r} (this label is engine-independent, so the "
                 "README sample output is stale or the labelling broke)")
         else:
-            assert san in QUIET_MOVES and actual_label in ("best", "good"), (
+            # TOLERANT band (B3 widened it): under the Lichess-aligned
+            # thresholds a quiet move losing 5-10 win% is legitimately an
+            # "inaccuracy" — that is the published standard, not slander.
+            # Slander = mistake/blunder on a near-equal quiet move.
+            assert _plain(san) in QUIET_MOVES and actual_label in ("best", "good", "inaccuracy"), (
                 f"README shows {san} -> {label!r}; this Stockfish build says "
-                f"{actual_label!r} (quiet moves near the best/good boundary "
-                "may flip by build, but no build may slander them)")
+                f"{actual_label!r} (quiet moves may sit anywhere from best to "
+                "inaccuracy by build, but no build may call them mistake/blunder)")

@@ -97,24 +97,28 @@ Move 1. e4 (best)
 
 Move 1... e5 (best)
 
-Move 2. Bc4 (best)
+Move 2. Bc4 (good)
 
 Move 2... Nc6 (best)
 
-Move 3. Qh5 (best)
+Move 3. Qh5?! (inaccuracy)
+Why it matters: after 3...g6 your win chance falls from 53% to 47%
+Better: Nf3 because it develops the knight from g1
 
 Move 3... Nf6?? (blunder)
-What happened: After this move White has a forced mate (mate in 1). Your pawn on f7 is pinned against the king by the piece on h5.
-Why it matters: after 4. Qxf7# your win chance falls from 52% to 0%; You lose 1 point of material (a pawn)
+What happened: After this move White has a forced mate (mate in 1). Your pawn on f7 is attacked by the piece(s) on c4 and h5 and is undefended. Your pawn on f7 is pinned against the king by the piece on h5.
+Why it matters: after 4. Qxf7# your win chance falls from 53% to 0%; You lose 1 point of material (a pawn)
 Better: g6 because it stops Qxf7#
 
 Move 4. Qxf7# (best)
 ```
 
 (The two decisive labels — Nf6?? = blunder, Qxf7# = best — are stable on
-any Stockfish build.  The near-equal quiet moves sit on the best/good
-boundary and can flip by engine build; the block above is one captured
-run.)
+any Stockfish build.  The quiet moves sit from best to inaccuracy: since
+the Lichess-aligned thresholds (round 1, item B3) an inaccuracy starts at
+a 5 win%-point loss, so quiet developments near that line flip by engine
+build; the block above is one captured run, engine and time noted in the
+repo's capture script.)
 
 ## Usage
 
@@ -230,16 +234,22 @@ through the full product path with hand-adjudicated expectations.
 
 ## Known limitations
 
-- **Move-label thresholds are placeholders.**  The win%-point cutoffs
-  (5/10/20/30) in `teacher/config.py` were chosen as a starting point and
-  are expected to be tuned.  For reference, Lichess judges the same win%
-  formula at 5/10/15 win%-point drops (inaccuracy/mistake/blunder —
-  `lichess-org/lila`, `modules/tree/src/main/Advice.scala`,
-  `winningChanceJudgements = List(.3 -> Blunder, .2 -> Mistake, .1 ->
-  Inaccuracy)` on the [-1,1] winning-chances scale from
-  `lichess-org/scalachess`, `core/src/main/scala/eval.scala`), so our
-  10/20/30 mistake/blunder cutoffs are *stricter* than Lichess's; labels
-  are therefore engine-honest but not Lichess-compatible.
+- **The weak-move labels are Lichess-aligned; the two tiers below the
+  published line remain ours.**  Since round 1 (item B3) `teacher/config.py`
+  judges the same win% formula exactly where Lichess does — 5/10/15
+  win%-point drops for inaccuracy/mistake/blunder (`lichess-org/lila`,
+  `modules/tree/src/main/Advice.scala`, `winningChanceJudgements = List(.3
+  -> Blunder, .2 -> Mistake, .1 -> Inaccuracy)` on the [-1,1]
+  winning-chances scale from `lichess-org/scalachess`,
+  `core/src/main/scala/eval.scala`; 0.1/0.2/0.3 chance drops are 5/10/15
+  points on the 0-100 win% scale).  The "best" (<3 win%) and "good"
+  (<5 win%) tiers are this project's teaching vocabulary below Lichess's
+  own inaccuracy line; the split at 3 win% is the one remaining arbitrary
+  boundary, documented in config.py.  Compared to the old placeholder
+  ladder (5/10/20/30) the labels are more sensitive — blunders start at a
+  15-point loss instead of 30 — so drill queues and weak-move counts grow;
+  the before/after distribution on 12 seeded games is pasted in
+  PROGRESS.md ("Round 1").
 - **A brilliancy that wins against a human defence but is not engine-best
   is labelled by the engine's evaluation.**  Example: the Immortal Game's
   18.Bd6!! — Stockfish 16 (25 s, depth 33) scores it +0.23 while the best

@@ -7,8 +7,18 @@ the engine's best line BEFORE the move with the win% that remains AFTER the
 played move; the drop decides the label.  Mate scores are handled explicitly:
 a forced mate is 100% for the mating side and 0% for the mated side.
 
-Thresholds are PLACEHOLDERS (5 / 10 / 20 / 30) kept in teacher/config.py so they are
-easy to tune.
+Thresholds (teacher/config.py) were aligned with Lichess's published
+judgement cutoffs -- lichess-org/lila modules/tree/src/main/Advice.scala:
+    winningChanceJudgements = List(
+        .3 -> Advice.Judgement.Blunder,
+        .2 -> Advice.Judgement.Mistake,
+        .1 -> Advice.Judgement.Inaccuracy)
+on the [-1, 1] winning-chances scale; win% = (1 + chances) / 2, so those
+are 5 / 10 / 15 win%-points on this file's 0-100 scale:
+inaccuracy >= 5, mistake >= 10, blunder >= 15.  The two tiers below the
+published inaccuracy line ("best", "good") are this project's teaching
+vocabulary; the "best" boundary at 3 win% is the one remaining arbitrary
+value and is documented as such in config.py.
 """
 from __future__ import annotations
 

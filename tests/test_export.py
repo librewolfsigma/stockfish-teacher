@@ -49,10 +49,15 @@ def test_export_round_trips_with_nags_and_comments() -> None:
     blunder_entries = [e for e in reviews[0]
                        if e.classification.label == "blunder"]
     assert any(e.san in first_blunder.comment for e in blunder_entries)
-    # best/good moves carry neither comment nor nag
+    # best/good moves carry neither comment nor nag; weak moves (including
+    # a legitimate Lichess-aligned inaccuracy like Qh5 in this game, since
+    # round 1 item B3) get NAG_FOR_LABEL + a fact block.  Count by label,
+    # not by a hardcoded number: threshold changes move quiet moves.
+    plain_expected = sum(1 for e in reviews[0]
+                         if e.classification.label in ("best", "good"))
     plain = [n for n in games[0].mainline()
              if not n.nags and not n.comment]
-    assert len(plain) >= len(reviews[0]) - 1
+    assert len(plain) == plain_expected
 
 
 def test_exported_moves_are_unchanged() -> None:

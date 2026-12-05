@@ -51,14 +51,27 @@ HINT_TIME_S = 1.5     # level-3 hint reveals the engine's move
 ADAPTIVE_TIME_MULTIPLIER = 3.0
 
 # --- classification thresholds: win%-points lost by the mover ---
+# Aligned (round 1, item B3) with Lichess's published judgement cutoffs:
+#   lichess-org/lila modules/tree/src/main/Advice.scala:
+#     winningChanceJudgements = List(
+#       .3 -> Advice.Judgement.Blunder,
+#       .2 -> Advice.Judgement.Mistake,
+#       .1 -> Advice.Judgement.Inaccuracy)
+# on the [-1,1] winning-chances scale (sister project scalachess
+# core/.../eval.scala).  win% = (1 + chances) / 2, so 0.1/0.2/0.3 chance
+# drops are 5/10/15 points on the 0-100 win% scale used here:
+#   inaccuracy >= 5, mistake >= 10, blunder >= 15 win%-points.
+# The two tiers BELOW the published inaccuracy line ("best", "good") are
+# this project's teaching vocabulary, not Lichess's; the split at 3 win%
+# is the one remaining arbitrary boundary (moves losing less than 5 win%
+# can never be an inaccuracy, so they are never drill candidates).
 # best < best_cutoff <= good < good_cutoff <= inaccuracy < ...
-# (label names follow the Lichess vocabulary used on its puzzle themes page)
 WIN_PCT_THRESHOLDS = {
-    "best": 5.0,        # within 5 win% of the best line => still "best"
-    "good": 10.0,
-    "inaccuracy": 20.0,
-    "mistake": 30.0,
-    # 30 or more => "blunder"
+    "best": 3.0,        # within 3 win% of the best line => still "best"
+    "good": 5.0,        # below Lichess's inaccuracy line
+    "inaccuracy": 10.0,
+    "mistake": 15.0,
+    # 15 or more => "blunder" (Lichess's published line)
 }
 
 # Standard teaching piece values (centipawns).  Used only to describe facts

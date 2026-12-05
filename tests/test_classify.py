@@ -64,10 +64,13 @@ def test_engine_best_move_is_best() -> None:
 
 
 def test_threshold_bands() -> None:
-    assert classify(line(cp=0), line(cp=-100)) == "good"        # ~9 win%
-    assert classify(line(cp=0), line(cp=-200)) == "inaccuracy"  # ~18 win%
-    assert classify(line(cp=0), line(cp=-350)) == "mistake"     # ~28 win%
-    assert classify(line(cp=0), line(cp=-400)) == "blunder"     # ~31 win%
+    # Lichess-aligned bands (config.py quotes the source): inaccuracy >= 5,
+    # mistake >= 10, blunder >= 15 win%-points; "good" is our tier below
+    # the published inaccuracy line
+    assert classify(line(cp=0), line(cp=-50)) == "good"         # ~4.6 win%
+    assert classify(line(cp=0), line(cp=-100)) == "inaccuracy"  # ~9.1 win%
+    assert classify(line(cp=0), line(cp=-150)) == "mistake"     # ~13.5 win%
+    assert classify(line(cp=0), line(cp=-200)) == "blunder"     # ~17.6 win%
 
 
 def test_near_transposition_counts_as_best() -> None:

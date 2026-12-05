@@ -25,7 +25,10 @@ GUARD_LABELS = ("mistake", "blunder")
 # (read from config so a future threshold change follows automatically;
 # no value is changed here)
 BOUNDARIES = (WIN_PCT_THRESHOLDS["inaccuracy"], WIN_PCT_THRESHOLDS["mistake"])
-GUARD_RADIUS = 10.0  # win%-points around a boundary that trigger a re-check
+# Radius 10 was chosen when the boundaries sat 10 win%-points apart at
+# 20/30; at the Lichess-aligned boundaries (10/15, 5 points apart) a
+# radius of 10 would cover the whole ladder and re-check everything.
+GUARD_RADIUS = 2.0  # win%-points around a boundary that trigger a re-check
 
 
 def near_boundary(loss: float) -> bool:
