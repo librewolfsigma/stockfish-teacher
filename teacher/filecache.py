@@ -69,6 +69,11 @@ class FileAnalysisCache(AnalysisCache):
         except (ValueError, KeyError, TypeError, AttributeError):
             return  # anything malformed: start empty, keep nothing
         self._store.update(parsed)
+        # a loaded file can exceed the cap (the cap was lowered, or the
+        # file was edited by hand): trim oldest-first, exactly like put()
+        while len(self._store) > self._max_entries:
+            self._store.popitem(last=False)
+            self._dirty = True  # the next save() persists the trimmed file
 
     def put(self, key: CacheKey, analysis: Analysis) -> None:
         super().put(key, analysis)

@@ -97,10 +97,22 @@ def detect_hanging(board: chess.Board, side: chess.Color) -> list[Fact]:
 def detect_fork(board: chess.Board, attacker: chess.Color) -> list[Fact]:
     """Pieces of `attacker` that attack two or more valuable or undefended
     enemy pieces at once, with a legal capture of each (a pinned forker
-    whose captures are all illegal is not a fork)."""
+    whose captures are all illegal is not a fork).
+
+    A king target is attacked, not captured: it counts when the forker
+    could legally REACH the king's square -- probed on a copy with the
+    enemy king removed, so pin legality is preserved (reaching the king's
+    square is exactly giving check; no move can capture a king).
+    Undefended means no LEGAL recapture exists once the capture lands
+    (`_live_defenders`), so a pinned defender does not defend a target."""
     facts: list[Fact] = []
     enemy = not attacker
     probe = _capture_probe(board, attacker)
+    enemy_king = board.king(enemy)
+    reach_probe = None
+    if enemy_king is not None:
+        reach_probe = probe.copy(stack=False)
+        reach_probe.remove_piece_at(enemy_king)
     for square, piece in sorted(board.piece_map().items()):
         if piece.color != attacker or piece.piece_type == chess.KING:
             continue
@@ -109,10 +121,15 @@ def detect_fork(board: chess.Board, attacker: chess.Color) -> list[Fact]:
             target_piece = board.piece_at(target)
             if target_piece is None or target_piece.color != enemy:
                 continue
+            if target_piece.piece_type == chess.KING:
+                if reach_probe is not None and _capture_is_legal(reach_probe, square, target):
+                    targets.append(target)
+                continue
+            if not _capture_is_legal(probe, square, target):
+                continue
             valuable = PIECE_VALUES[target_piece.piece_type] >= PIECE_VALUES[chess.ROOK]
-            undefended = not board.attackers(target_piece.color, target)
-            if (valuable or undefended or target_piece.piece_type == chess.KING) \
-                    and _capture_is_legal(probe, square, target):
+            undefended = not _live_defenders(board, enemy, target, [square])
+            if valuable or undefended:
                 targets.append(target)
         if len(targets) >= 2:
             facts.append(
@@ -186,14 +203,16 @@ def detect_trapped(board: chess.Board, side: chess.Color) -> list[Fact]:
     generate_legal_moves() only yields moves for the side to move, so for a
     piece of the side that just moved we probe on a copy with the turn set
     to `side` (en passant cleared: it is only legal for the side that
-    created it).  If `side` is in check every non-king move is illegal and
-    the question is meaningless, so nothing is reported.
+    created it).  When `side` is in check only evasions are legal: pieces
+    with NO legal move are skipped (they merely cannot move while the
+    check persists -- not evidence of a trap), while pieces WITH evasions
+    are evaluated normally, so a piece whose only evasion lands on a
+    covered square is still reported trapped.
     """
     probe = board.copy(stack=False)
     probe.ep_square = None
     probe.turn = side
-    if probe.is_check():
-        return []
+    in_check = probe.is_check()
     facts: list[Fact] = []
     enemy = not side
     for square, piece in sorted(board.piece_map().items()):
@@ -219,6 +238,8 @@ def detect_trapped(board: chess.Board, side: chess.Color) -> list[Fact]:
             )
             if not landing_attacked or winning_capture:
                 safe += 1
+        if in_check and not moves:
+            continue  # cannot move while the check persists: not a trap
         if not moves or safe == 0:
             facts.append(
                 Fact(

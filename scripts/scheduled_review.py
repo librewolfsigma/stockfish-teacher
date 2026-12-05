@@ -11,6 +11,7 @@ instead of posted.
 """
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -42,9 +43,10 @@ def _upsert_issue(body: str) -> None:
                      "--search", f"in:title {ISSUE_TITLE}",
                      "--json", "number",
                      ]).strip()
-    if existing.startswith("[") and existing != "[]":
-        number = existing.split('"number":')[1].split("}")[0].strip()
-        _run(["gh", "issue", "edit", number, "--title", ISSUE_TITLE,
+    issues = json.loads(existing or "[]")
+    if issues:
+        number = issues[0]["number"]
+        _run(["gh", "issue", "edit", str(number), "--title", ISSUE_TITLE,
               "--body", body])
         print(f"updated issue #{number}")
     else:

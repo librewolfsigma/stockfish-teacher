@@ -138,11 +138,39 @@ def checker_hanging(board: chess.Board, side: chess.Color) -> set:
     return out
 
 
+def _live_defender(board: chess.Board, victim_color: chess.Color,
+                   sq: chess.Square, attacker_sq: chess.Square) -> bool:
+    """Can some defender of sq LEGALLY recapture after the attacker's
+    capture lands?  (fresh probe code, no tactics._live_defenders reuse)"""
+    for d in board.attackers(victim_color, sq):
+        after = _probe(board, not victim_color)  # attacker captures first
+        piece = after.piece_at(attacker_sq)
+        promo = chess.QUEEN if (
+            piece.piece_type == chess.PAWN
+            and chess.square_rank(sq) in (0, 7)
+        ) else None
+        cap = chess.Move(attacker_sq, sq, promotion=promo)
+        if cap not in after.legal_moves:
+            continue
+        after.push(cap)
+        after.turn = victim_color
+        if _move_ok(after, d, sq):
+            return True
+    return False
+
+
 def checker_fork(board: chess.Board, attacker: chess.Color) -> set:
     """Squares of `attacker` pieces that legally hit 2+ enemy pieces that
-    are valuable (rook or more), undefended, or the king."""
+    are valuable (rook or more) or have no LEGAL recapture.  A king counts
+    when the forker could legally REACH its square -- probed on a copy
+    with the enemy king removed (reaching it is exactly giving check)."""
     enemy = not attacker
     probe = _probe(board, attacker)
+    enemy_king = board.king(enemy)
+    reach = None
+    if enemy_king is not None:
+        reach = _probe(board, attacker)
+        reach.remove_piece_at(enemy_king)
     out: set = set()
     for sq, piece in board.piece_map().items():
         if piece.color != attacker or piece.piece_type == chess.KING:
@@ -152,12 +180,17 @@ def checker_fork(board: chess.Board, attacker: chess.Color) -> set:
             tp = board.piece_at(t)
             if tp is None or tp.color != enemy:
                 continue
+            if tp.piece_type == chess.KING:
+                if reach is not None and _move_ok(reach, sq, t):
+                    targets += 1
+                continue
+            if not _move_ok(probe, sq, t):
+                continue
             interesting = (
-                tp.piece_type == chess.KING
-                or PIECE_VALUES[tp.piece_type] >= PIECE_VALUES[chess.ROOK]
-                or not board.attackers(tp.color, t)
+                PIECE_VALUES[tp.piece_type] >= PIECE_VALUES[chess.ROOK]
+                or not _live_defender(board, enemy, t, sq)
             )
-            if interesting and _move_ok(probe, sq, t):
+            if interesting:
                 targets += 1
         if targets >= 2:
             out.add(sq)

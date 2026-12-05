@@ -22,7 +22,7 @@ from .config import ADAPTIVE_TIME_MULTIPLIER, PIECE_VALUES, REVIEW_TIME_S
 from .cache import AnalysisCache
 from .classify import MoveClassification, classify_move, line_win_percent
 from .engine import Engine
-from .features import DANGER_KINDS, collect_facts, sort_facts
+from .features import DANGER_KINDS, collect_facts, is_danger_for, sort_facts
 from .features.positional import positional_reasons
 from .guard import escalate_if_needed
 from .templates import (
@@ -46,6 +46,29 @@ FULL_BLOCK_LABELS = ("inaccuracy", "mistake", "blunder")
 # facts that quantify the mistake or name the ignored threat are causes by
 # definition; every other fact must touch the played move or the reply
 ALWAYS_CAUSAL_KINDS = {"material_change", "material_balance", "mate_threat"}
+
+
+def causal_squares(played: chess.Move | None, reply: chess.Move | None) -> set[int]:
+    """Squares a fact must touch to count as a cause of `played`: the
+    played move's from/to squares and the immediate refutation's from/to."""
+    relevant: set[int] = set()
+    if played is not None:
+        relevant.add(played.from_square)
+        relevant.add(played.to_square)
+    if reply is not None:
+        relevant.add(reply.from_square)
+        relevant.add(reply.to_square)
+    return relevant
+
+
+def fact_is_causal(fact: Fact, relevant: set[int]) -> bool:
+    """The shared relevance rule (used by the explanation pipeline AND the
+    cross-game pattern report, so both count the same causes): facts of an
+    always-causal kind, board-wide facts without squares, and facts whose
+    squares touch the played move or its refutation."""
+    return (fact.kind in ALWAYS_CAUSAL_KINDS
+            or not fact.squares
+            or relevant.intersection(fact.squares))
 
 
 def analyse_cached(
@@ -350,21 +373,14 @@ def _fill_block(
     if not (weak or flagged):
         return
     refutation = after.lines[0]
-    relevant: set[int] = set()
-    if played is not None:
-        relevant.add(played.from_square)
-        relevant.add(played.to_square)
-    if refutation.moves:
-        reply = refutation.moves[0]
-        relevant.add(reply.from_square)
-        relevant.add(reply.to_square)
-    causes = [f for f in entry.facts
-              if f.kind in ALWAYS_CAUSAL_KINDS
-              or not f.squares
-              or relevant.intersection(f.squares)]
+    relevant = causal_squares(
+        played,
+        refutation.moves[0] if refutation.moves else None,
+    )
+    causes = [f for f in entry.facts if fact_is_causal(f, relevant)]
     dangers = sort_facts(
         f for f in causes
-        if f.kind in DANGER_KINDS and f.side == color
+        if f.kind in DANGER_KINDS and is_danger_for(f, color)
     )
     sentences = [render_fact(f, color) for f in dangers[:2]]
     missed_mate_text = None

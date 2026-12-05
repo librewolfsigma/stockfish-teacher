@@ -2,6 +2,8 @@
 to end check on the two-game PGN."""
 from __future__ import annotations
 
+import chess
+
 from teacher.plan import build_plan, plan_text, top_patterns
 from conftest import make_engine
 
@@ -12,13 +14,19 @@ def fake_entry(label, fact_kinds=(), has_best=True):
     cls = type("C", (), {"label": label,
                          "win_pct_before": 60.0, "win_pct_after": 40.0,
                          "missed_mate": False, "walked_into_mate": False})
-    facts = [type("F", (), {"kind": k})() for k in fact_kinds]
-    best = type("L", (), {"moves": [__import__("chess").Move.from_uci("g1f3")]})() \
+    # faithful ReviewEntry fakes: facts carry side/squares, the san is
+    # legal from fen_before, and color/best_line_after exist (the pattern
+    # report reads all of these to apply the shared relevance rule)
+    facts = [type("F", (), {"kind": k, "side": chess.WHITE,
+                            "squares": []})() for k in fact_kinds]
+    best = type("L", (), {"moves": [chess.Move.from_uci("g1f3")]})() \
         if has_best else None
     return type("E", (), {"classification": cls, "fen_before": START,
                           "facts": facts, "what_happened": ["hanging"],
                           "best_line_before": best, "move_number": 2,
-                          "is_black": False, "san": "Nf6"})()
+                          "is_black": False, "san": "e4",
+                          "color": chess.WHITE,
+                          "best_line_after": None})()
 
 
 def test_plan_sums_to_15_minutes_and_is_sequenced() -> None:

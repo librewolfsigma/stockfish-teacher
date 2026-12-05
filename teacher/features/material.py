@@ -88,6 +88,9 @@ def detect(
 
     delta = (balance(walked, chess.WHITE) - balance(walked, chess.BLACK)) - (start_white - start_black)
     if delta != 0 or captured:
+        # delta == 0 (an equal trade) never renders win/lose: templates.py
+        # reroutes it to the material_change_equal sentence, where side is
+        # unused; WHITE is just a stable placeholder
         winner = chess.WHITE if delta > 0 else chess.BLACK
         facts.append(
             Fact(

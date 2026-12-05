@@ -34,7 +34,9 @@ FACT_ORDER = {
 }
 
 # Fact kinds that describe a DANGER for the side they are about (as opposed
-# to an OPPORTUNITY against the opponent).
+# to an OPPORTUNITY against the opponent).  mate_threat is the exception:
+# its side is the side DELIVERING the threatened mate, so whether it is a
+# danger depends on the viewer -- see is_danger_for().
 DANGER_KINDS = {
     "hanging",
     "trapped",
@@ -46,6 +48,21 @@ DANGER_KINDS = {
     "missing_pawn_shield",
     "open_file_near_king",
 }
+
+
+def is_danger_for(fact: Fact, color: chess.Color) -> bool:
+    """True when `fact` describes a danger for `color`.
+
+    Single source of truth for the per-kind side conventions (documented on
+    Fact): most danger kinds carry side = the threatened side, but
+    mate_threat is an OPPORTUNITY kind -- side = the side that would
+    deliver the mate -- so a mate_threat is a danger for the OTHER color,
+    never for the side that threatens.  Filtering dangers with plain
+    `f.side == color` would misread the mover's own mating opportunity as
+    a danger to the mover."""
+    if fact.kind == "mate_threat":
+        return fact.side != color
+    return fact.side == color
 
 
 def collect_facts(

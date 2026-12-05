@@ -119,7 +119,11 @@ class MaiaEngine:
     def __enter__(self) -> "MaiaEngine":
         lc0 = self._lc0_path or find_lc0()
         weights = self._weights_path or find_maia_weights(self.elo)
-        verify_maia_weights(weights, self.elo)
+        if self._weights_path is None:
+            # a checksummed download is verified; a user-supplied weights
+            # file is trusted as-is (a custom net for a known Elo must not
+            # be rejected just because it is not the official file)
+            verify_maia_weights(weights, self.elo)
         # lc0 requires the equals form: lc0 --weights=/path/to/file.pb.gz
         self._se = chess.engine.SimpleEngine.popen_uci([lc0, f"--weights={weights}"])
         try:

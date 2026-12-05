@@ -100,16 +100,25 @@ def save_pgn(pgn_text: str, out_path: str) -> int:
     stream = io.StringIO(pgn_text)
     count = 0
     plies = 0
+    games = []
     try:
         while True:
             game = chess.pgn.read_game(stream)
             if game is None:
                 break
-            count += 1
-            plies += len(list(game.mainline_moves()))
+            games.append(game)
     except Exception as exc:
         raise ValueError("the site returned 0 parsable games (unparsable "
                          f"response: {exc.__class__.__name__})") from exc
+    for index, game in enumerate(games):
+        if game.errors:
+            # a game whose moves stop parsing mid-line would otherwise be
+            # counted and silently truncated at save time
+            raise ValueError(
+                f"game {index + 1} does not parse completely "
+                f"({game.errors[0].__class__.__name__})")
+        count += 1
+        plies += len(list(game.mainline_moves()))
     if count == 0 or plies == 0:
         raise ValueError("the site returned 0 parsable games (user has no "
                          "public games, or the site blocked the request)")

@@ -43,7 +43,15 @@ class Fact:
     """A single verified claim about a position.
 
     kind      : machine-readable type, e.g. "hanging", "fork", "mate_threat"
-    side      : the color the fact is ABOUT (who owns the pieces at risk)
+    side      : the color the fact is ABOUT.  Two documented conventions:
+                DANGER kinds (hanging, trapped, skewers, pins, king-safety)
+                carry the owner of the pieces at risk; OPPORTUNITY kinds
+                (fork, mate_in_1, mate_threat, material_change) carry the
+                side holding the opportunity -- for mate_threat that is the
+                side that would DELIVER the mate.  Use
+                features.is_danger_for(fact, color) to ask "danger for
+                color?"; never filter dangers with `f.side == color`
+                directly (it misreads a mate_threat by `color` itself).
     squares   : board squares involved
     pieces    : piece symbols involved (FEN-style letters, e.g. "Q")
     evidence  : move sequence that proves the fact when replayed from the

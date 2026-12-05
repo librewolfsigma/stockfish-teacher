@@ -1182,3 +1182,70 @@ Files touched: `scripts/gate_file_modes.py`, `scripts/gate_runner_labels.py`,
   failed on exactly one path-casing assertion
   (`'/private/var…stockfish.EXE' == '/private/var…stockfish.exe'`), which
   is the remaining defect, not a runner problem.
+
+## Audit fix round (chess-correctness pass) — DONE
+
+Files touched: `teacher/features/king.py`, `teacher/features/tactics.py`,
+`teacher/types.py`, `teacher/features/__init__.py`, `teacher/explain.py`,
+`teacher/patterns.py`, `teacher/features/material.py`, `teacher/filecache.py`,
+`teacher/maia.py`, `teacher/import_games.py`, `teacher/bestmove.py`,
+`scripts/scheduled_review.py`, `tests/test_audit_group5.py` (new),
+`tests/test_tactics_crosscheck.py`, `tests/test_plan.py`,
+`scripts/demo_audit_findings.py` (new), `PROGRESS.md`.
+
+- Finding 1 (back-rank false positive for the side NOT to move):
+  `_has_safe_king_move` now generates the king's legal moves on a copy
+  with `turn` set to the evaluated side and en passant cleared.
+  `scripts/demo_audit_findings.py`, position `Q3k3/3p1p2/8/8/8/8/8/4K3 w`:
+  old code -> `back_rank_weakness` (false positive), fixed -> `[]`.
+- Finding 2 (forks): a king target counts when the forker could legally
+  REACH the king's square (probed on a copy with the enemy king removed --
+  reaching it is exactly giving check), and "undefended" now uses
+  `_live_defenders` (legal recapture), so a pinned defender no longer
+  shields a target.  Old -> `[]` for N e5 hitting Nc6 (whose only
+  defender is the pinned Rd6) + Qf7; fixed -> `[[e5, c6, f7]]`.  The
+  tactical cross-check checker was updated to the same semantics (fresh
+  checker code) and still agrees: `1 passed in 29.19s`, 119950 detector
+  runs, 0 disagreements; fork fires rose 1963 -> 2079 on the same 300
+  seeded games.
+- Finding 3 (mate_threat side semantics): the convention is now explicit
+  on Fact (danger kinds carry the threatened side; opportunity kinds --
+  fork, mate_in_1, mate_threat, material_change -- carry the side holding
+  the opportunity), and `features.is_danger_for()` is the single source of
+  truth.  explain.py and patterns.py no longer filter dangers with
+  `f.side == color`, which misread the mover's own mating opportunity as
+  a danger to the mover.
+- Finding 4 (trapped while in check): pieces with no legal move while the
+  check persists are skipped (they merely cannot move yet -- not a trap);
+  pieces WITH evasions are evaluated normally.  Old -> `[]` for Nc3 in
+  check whose only evasion Ne2 is met by the rook; fixed -> `[[c3]]`
+  (the attacked-but-immovable Nb1 is still not reported).
+- Finding 5 (pattern reports): `causal_squares`/`fact_is_causal` in
+  explain.py are now shared with `pattern_counts`, so a fact counts as a
+  cause of a weak move only under the SAME relevance rule plus
+  `is_danger_for`.  Old: every DANGER_KINDS fact counted, including an
+  unrelated hanging piece elsewhere on the board.
+- Finding 6 (equal trades): verified already correct in this tree --
+  templates.py reroutes `delta == 0` to the material_change_equal
+  sentence (`It is an equal trade (a queen for a queen) - no material
+  changes hands overall.`); a regression test now pins it.
+- tests/test_audit_group5.py covers findings 1-6 plus the medium fixes
+  below, each docstring stating the old failure mode: `15 passed in
+  0.07s`.
+- Medium fixes: FileAnalysisCache trims a loaded file to max_entries
+  (oldest dropped, dirty-flagged for the next save); a user-supplied Maia
+  weights file is trusted (no checksum against the selected Elo, so a
+  custom net for a known Elo is not rejected) while downloaded files
+  still are; save_pgn rejects a game with recorded parse errors even
+  when some moves parsed; bestmove_text answers "game over" / "no line"
+  instead of raising on terminal positions or empty PVs;
+  scheduled_review parses `gh --json` output with json.loads.
+- Full suite on the fixed tree: `256 passed, 73 skipped in 55.63s`
+  (0 failed; the 15 new audit regression tests included).
+- Note on the king-fork reachability claim: python-chess generates the
+  capture of an attacked king, so the OLD king-target branch could fire
+  in some positions (demo: old code found Nf6 hitting Ke8+Qd7); the new
+  reach-probe semantics are stricter, documented, and mirrored by the
+  independent checker.
+- Deferred (audit medium): engine version in CacheKey -- it changes the
+  persisted cache format and needs its own test round.

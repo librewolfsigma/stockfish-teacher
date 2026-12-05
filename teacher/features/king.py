@@ -21,15 +21,23 @@ def _enemy_heavy_on_rank(board: chess.Board, rank: int, enemy: chess.Color) -> l
 
 def _has_safe_king_move(board: chess.Board, side: chess.Color) -> bool:
     """Does the king have one legal step that lands on an unattacked
-    square?  Each candidate move is played on a copy first."""
+    square?  Each candidate move is played on a copy first.
+
+    The king's legal moves belong to `side`, NOT to board.turn: detect()
+    runs this detector for BOTH colors, so the moves are generated on a
+    copy with the turn set to `side` (en passant cleared: it belongs to
+    the side that created it)."""
     king = board.king(side)
     enemy = not side
-    for move in board.legal_moves:
+    probe = board.copy(stack=False)
+    probe.ep_square = None
+    probe.turn = side
+    for move in probe.legal_moves:
         if move.from_square != king:
             continue
-        probe = board.copy(stack=False)
-        probe.push(move)
-        if not probe.is_attacked_by(enemy, move.to_square):
+        after = probe.copy(stack=False)
+        after.push(move)
+        if not after.is_attacked_by(enemy, move.to_square):
             return True
     return False
 

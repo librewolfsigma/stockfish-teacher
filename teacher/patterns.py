@@ -9,10 +9,11 @@ example (FEN + move) per pattern -- no free-form chess claims anywhere.
 """
 from __future__ import annotations
 
+import chess
 from collections import Counter
 
-from .explain import ReviewEntry
-from .features import DANGER_KINDS
+from .explain import ReviewEntry, causal_squares, fact_is_causal
+from .features import DANGER_KINDS, is_danger_for
 
 WEAK_LABELS = ("inaccuracy", "mistake", "blunder")
 # classification flags are verifiable on the board, so they count as causes
@@ -32,11 +33,27 @@ def weak_moves(games: list[list[ReviewEntry]]) -> list[tuple[int, ReviewEntry]]:
 def pattern_counts(
     weak: list[tuple[int, ReviewEntry]],
 ) -> dict[str, tuple[int, tuple[int, ReviewEntry]]]:
-    """kind -> (count, first example (game_index, entry))."""
+    """kind -> (count, first example (game_index, entry)).
+
+    A kind counts only when a fact of that kind is a cause of THAT weak
+    move, judged by the same rules as the explanation pipeline
+    (causal_squares/fact_is_causal) and actually a danger for the mover
+    (is_danger_for: a mate_threat BY the mover is an opportunity, not a
+    danger the mover allowed)."""
     counts: Counter[str] = Counter()
     examples: dict[str, tuple[int, ReviewEntry]] = {}
     for game_index, entry in weak:
-        kinds = {fact.kind for fact in entry.facts if fact.kind in DANGER_KINDS}
+        played = chess.Board(entry.fen_before).parse_san(entry.san)
+        reply = None
+        if entry.best_line_after is not None and entry.best_line_after.moves:
+            reply = entry.best_line_after.moves[0]
+        relevant = causal_squares(played, reply)
+        kinds = {
+            fact.kind for fact in entry.facts
+            if fact.kind in DANGER_KINDS
+            and is_danger_for(fact, entry.color)
+            and fact_is_causal(fact, relevant)
+        }
         if entry.classification.missed_mate:
             kinds.add("missed_mate")
         if entry.classification.walked_into_mate:
