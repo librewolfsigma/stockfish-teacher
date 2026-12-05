@@ -128,7 +128,8 @@ teacher play                     # play a weakened engine (separate instance)
 teacher play --opponent maia     # play Maia-1500 (human-like, needs lc0)
 teacher import lichess <user>    # fetch recent games as PGN (the ONLY online step)
 teacher patterns games.pgn       # recurring verified causes behind weak moves
-teacher drill games.pgn          # replay your own blunders, find the fix
+teacher drill games.pgn --labels missed_mate  # drill the mates you missed
+teacher bestmove "<fen>"         # one-shot: engine best move + eval for one position
 teacher accuracy games.pgn       # Lichess-formula accuracy score
 teacher plan games.pgn           # 15-minute training plan from the review data
 teacher summary games.pgn        # one-page overview: labels, accuracy, weakest game

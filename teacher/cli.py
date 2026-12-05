@@ -26,6 +26,7 @@ import chess
 logging.getLogger("chess").setLevel(logging.ERROR)
 
 from .accuracy import accuracy_report
+from .bestmove import DEFAULT_DEPTH, bestmove_text
 from .config import find_stockfish
 from .cache import AnalysisCache
 from .doctor import package_version, run as doctor_run
@@ -223,6 +224,12 @@ def cmd_trends(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_bestmove(args: argparse.Namespace) -> int:
+    with Engine() as engine:
+        print(bestmove_text(engine, args.fen, depth=args.depth))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="teacher", description=__doc__.splitlines()[0])
     parser.add_argument("--version", action="version",
@@ -299,7 +306,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("pgn")
     p.add_argument("--labels", default="blunder",
                    help="comma-separated labels to drill "
-                        "(e.g. blunder,mistake)")
+                        "(e.g. blunder,mistake); the special values "
+                        "missed_mate and walked_into_mate select the "
+                        "review's verifiable mate flags")
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")
     p.add_argument("--stats", default=None, metavar="FILE",
@@ -363,6 +372,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")
     p.set_defaults(func=cmd_trends)
+
+    p = sub.add_parser("bestmove",
+                       help="one-shot: the engine's best move and eval "
+                            "for a single FEN")
+    p.add_argument("fen")
+    p.add_argument("--depth", type=int, default=DEFAULT_DEPTH,
+                   help=f"search depth (default {DEFAULT_DEPTH})")
+    p.set_defaults(func=cmd_bestmove)
     return parser
 
 

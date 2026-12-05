@@ -49,6 +49,15 @@ versions [SemVer](https://semver.org/).
 - `teacher summary games.pgn`: one-page overview across all games —
   label counts, overall accuracy, weakest/best game, top verified causes
   with a replayable example; deterministic, builds only on review data.
+- `teacher drill --labels missed_mate` (and `walked_into_mate`): the
+  review's verifiable mate flags are now first-class drill targets —
+  drill the mates you missed or the walks into mate, not just blunders;
+  flag+label combinations never duplicate a position.
+- `teacher bestmove "<fen>"`: one-shot answer for a single position —
+  best move, eval from White's view (cp or mate N), search depth; no
+  PGN, no files.
+- `teacher report`: every game section now names the opening + ECO code
+  (same built-in table as `teacher openings`).
 - `teacher openings games.pgn`: opening detection for every game from a
   built-in ECO table (~50 well-known sequences, longest-prefix match) —
   no engine, no network; each line names the opening, the ECO code and

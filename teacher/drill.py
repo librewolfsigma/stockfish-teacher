@@ -40,14 +40,31 @@ class Drill:
     is_black: bool
 
 
+# --labels accepts these two special values: they select by the review's
+# verifiable mate FLAGS instead of by move label (a missed mate is
+# usually also a blunder, but the flag is the point worth drilling)
+MATE_FLAG_LABELS = ("missed_mate", "walked_into_mate")
+
+
+def _selected(entry: ReviewEntry, labels: tuple[str, ...]) -> bool:
+    if entry.classification.label in labels:
+        return True
+    if "missed_mate" in labels and entry.classification.missed_mate:
+        return True
+    if "walked_into_mate" in labels and entry.classification.walked_into_mate:
+        return True
+    return False
+
+
 def build_drills(
     entries: list[ReviewEntry],
     labels: tuple[str, ...] = ("blunder",),
 ) -> list[Drill]:
-    """Drills for the weak moves with the requested labels, in game order."""
+    """Drills for the weak moves with the requested labels (or mate
+    flags), in game order."""
     drills: list[Drill] = []
     for entry in entries:
-        if entry.classification.label not in labels:
+        if not _selected(entry, labels):
             continue
         board = chess.Board(entry.fen_before)
         best = (entry.best_line_before.moves[0]
@@ -55,12 +72,18 @@ def build_drills(
                 else None)
         if best is None:
             continue  # nothing to drill towards: the review had no best line
+        best_san = board.san(best)
+        if best_san == entry.san:
+            # the played move was already the engine's choice (it can
+            # still carry a mate flag when a faster mate existed) - a
+            # "find the better move" drill would be a contradiction
+            continue
         drills.append(Drill(
             fen_before=entry.fen_before,
             san=entry.san,
             label=entry.classification.label,
-            best_san=board.san(best) if best is not None else None,
-            best_uci=best.uci() if best is not None else None,
+            best_san=best_san,
+            best_uci=best.uci(),
             explanation=entry.what_happened[0] if entry.what_happened else "",
             move_number=entry.move_number,
             is_black=entry.is_black,

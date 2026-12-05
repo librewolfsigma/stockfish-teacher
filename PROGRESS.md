@@ -1062,3 +1062,27 @@ CLI shares one FileAnalysisCache across both batches.
 
 ### Suite
 Result recorded in the commit message.
+
+## Round 8 (2026-12-04): mate-flag drills + bestmove + report openings
+
+### Scheduling (7th check)
+Direct tool attempt again: "No such tool available" (7th consecutive
+session). Final verified fact; documented in the commit message.
+
+### drill --labels missed_mate / walked_into_mate
+The two verifiable mate flags are selectable drill targets. The missed-
+mate drill set is proven on a real missed mate (4.d3?? against Qxf7#):
+flag set by the detectors, drill contains exactly that move, and
+flag+label combinations never duplicate an entry.
+
+### teacher bestmove "<fen>"
+One-shot best move + eval (White's view, cp or mate N) + depth; default
+depth 14, --depth to change. Proven on the Scholar position (Qxf7#,
+mate +1).
+
+### report openings
+Every game section in the HTML report names the opening + ECO code from
+the same built-in table; engine-independent table match.
+
+### Suite
+Result recorded in the commit message.

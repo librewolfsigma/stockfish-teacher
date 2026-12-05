@@ -111,11 +111,17 @@ def _game_section(index: int, entries: list[ReviewEntry]) -> str:
     accuracy = _mean_accuracy(entries)
     weak = sum(1 for e in entries
                if e.classification.label in ("inaccuracy", "mistake", "blunder"))
+    from .openings import opening_for
+    info = opening_for([e.san for e in entries])
+    opening_html = (f" &middot; <b>Opening:</b> "
+                    f"{html.escape(info.name)} ({info.eco})"
+                    if info else "")
     return (
         f"<h2>Game {index + 1}</h2>"
         f"<p><b>Accuracy (Lichess formula):</b> {accuracy:.1f}% &middot; "
         f"<b>Moves:</b> {len(entries)} &middot; "
-        f"<b>Weak moves:</b> {weak}</p>"
+        f"<b>Weak moves:</b> {weak}"
+        f"{opening_html}</p>"
         f"<div class='tablewrap'><table>"
         "<tr><th>Move</th><th>Played</th><th>Label</th><th>Win% before"
         "</th><th>Win% after</th><th>Drop</th><th>Engine best</th></tr>"
