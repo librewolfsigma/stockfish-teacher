@@ -37,9 +37,21 @@ def test_hanging_lower_value_attacker() -> None:
 
 
 def test_hanging_negative_defended_against_equal_attacker() -> None:
-    # 3qk3/8/8/8/3Q4/8/8/3RK3 w - - 0 1  -- Qd8 vs Qd4 defended by Rd1: no hang
+    # 3qk3/8/8/8/3Q4/8/8/3RK3 w - - 0 1 -- Qd8 vs Qd4.  The WHITE queen is
+    # defended: after Qxd4 the Rd1 recapture is legal, so White has no
+    # hanging fact.  The BLACK queen is "defended" only by Ke8, but the
+    # recapture is illegal (Qxd8+ is followed by Kxd8?? -- Rd1 guards d8),
+    # so the black queen is genuinely lost.  Engine-verified: bestmove
+    # d4d8, +15.46, pv d4d8 e8f7 d1d7 (the king never recaptures).
     board, facts = analyse({"e1": "K", "d4": "Q", "d1": "R", "e8": "k", "d8": "q"})
-    assert facts_of_kind(facts, "hanging") == []
+    hanging = [f for f in facts_of_kind(facts, "hanging")
+               if f.side == chess.WHITE]
+    assert hanging == []
+    black_hang = [f for f in facts_of_kind(facts, "hanging")
+                  if f.side == chess.BLACK]
+    assert len(black_hang) == 1 and black_hang[0].data["square"] == "d8"
+    assert black_hang[0].data["reason"] == "undefended"
+    assert black_hang[0].data["defender_count"] == 0
 
 
 def test_hanging_negative_quiet_position() -> None:
@@ -337,4 +349,110 @@ def test_knight_that_just_captured_is_not_trapped() -> None:
 def test_trapped_negative_not_attacked() -> None:
     # 6k1/8/8/8/8/8/8/6KN w - - 0 1  -- nothing attacks the knight
     board, facts = analyse({"g1": "K", "h1": "N", "g8": "k"})
+    assert facts_of_kind(facts, "trapped") == []
+
+
+# --- legality of every piece a claim leans on (Group 2) -------------------
+# A claim shown to the learner must not rest on a piece that cannot
+# legally move: pinned defenders, pinned attackers, pinned maskers.
+def test_hanging_pinned_defender_does_not_defend() -> None:
+    # 3rr1k1/8/8/8/3N4/4B3/8/4K3 w - - 0 1 -- Nd4 is attacked by Rd8; the
+    # only defender, Be3, is pinned by Re8 against Ke1 and cannot
+    # recapture: the knight must be reported hanging (undefended)
+    fen = "3rr1k1/8/8/8/3N4/4B3/8/4K3 w - - 0 1"
+    print("FEN", fen)
+    board, facts = analyse(fen=fen)
+    assert board.is_pinned(chess.WHITE, chess.E3)
+    hanging = [f for f in facts_of_kind(facts, "hanging")
+               if f.side == chess.WHITE and f.data["square"] == "d4"]
+    assert len(hanging) == 1
+    assert hanging[0].data["reason"] == "undefended"
+    assert hanging[0].data["defender_count"] == 0
+
+
+def test_hanging_still_counts_unpinned_defender() -> None:
+    # k3rr2/8/8/8/3N4/4B3/5P2/7K w - - 0 1 -- same shape, black king on a8
+    # and the white king off the e-file: Be3 is unpinned and CAN recapture
+    # after Rd8xd4, so Nd4 is defended (equal attacker: no fact)
+    fen = "k3rr2/8/8/8/3N4/4B3/5P2/7K w - - 0 1"
+    print("FEN", fen)
+    board, facts = analyse(fen=fen)
+    assert not board.is_pinned(chess.WHITE, chess.E3)
+    hanging = [f for f in facts_of_kind(facts, "hanging")
+               if f.side == chess.WHITE and f.data["square"] == "d4"]
+    assert hanging == []
+
+
+def test_absolute_pin_holds_even_if_pinner_is_pinned() -> None:
+    # 1r6/1k6/8/2p5/1b6/8/3N4/1R2K3 w - - 0 1 -- Bb4 pins Nd2 to Ke1; the
+    # bishop is ITSELF pinned by Rb1 against Kb7, but the geometric claim
+    # "the knight cannot legally move" stays true: the pin fact stands
+    fen = "1r6/1k6/8/2p5/1b6/8/3N4/1R2K3 w - - 0 1"
+    print("FEN", fen)
+    board, facts = analyse(fen=fen)
+    assert board.is_pinned(chess.WHITE, chess.D2)
+    assert board.is_pinned(chess.BLACK, chess.B4)
+    pins = [f for f in facts_of_kind(facts, "pin_absolute")
+            if f.side == chess.WHITE]
+    assert len(pins) == 1 and pins[0].data["pinner"] == "b4"
+
+
+def test_relative_pin_ignores_pinned_attacker() -> None:
+    # 4R3/8/4b3/8/2N5/8/Q7/K3k3 w - - 0 1 -- Be6 attacks Nc4 with Qa2
+    # behind (a relative pin by geometry), but the bishop is pinned by
+    # Re8 against the black king e1: Bxc4 would expose the king, so the
+    # "pin" threatens nothing and must not be reported
+    fen = "4R3/8/4b3/8/2N5/8/Q7/K3k3 w - - 0 1"
+    print("FEN", fen)
+    board, facts = analyse(fen=fen)
+    assert board.is_pinned(chess.BLACK, chess.E6)
+    assert facts_of_kind(facts, "pin_relative") == []
+
+
+def test_skewer_ignores_pinned_attacker() -> None:
+    # R2r2k1/8/8/8/3Q4/8/8/3R2K1 w - - 0 1 -- Rd8 attacks Qd4 with Rd1
+    # behind on the d-file (a skewer by geometry), but Rd8 is pinned by
+    # Ra8 against Kg8: it can never legally capture d4 (that would leave
+    # the 8th rank and expose the king), so the "skewer" threatens
+    # nothing and must not be reported
+    fen = "R2r2k1/8/8/8/3Q4/8/8/3R2K1 w - - 0 1"
+    print("FEN", fen)
+    board, facts = analyse(fen=fen)
+    assert board.is_pinned(chess.BLACK, chess.D8)
+    assert facts_of_kind(facts, "skewer") == []
+
+
+def test_skewer_still_fires_with_unpinned_attacker() -> None:
+    # R2r4/8/6k1/8/3Q4/8/8/3R2K1 w - - 0 1 -- same shape, black king on
+    # g6 (off the 8th rank): Rd8 is unpinned, the skewer of Qd4 (Rd1
+    # behind) is real
+    fen = "R2r4/8/6k1/8/3Q4/8/8/3R2K1 w - - 0 1"
+    print("FEN", fen)
+    board, facts = analyse(fen=fen)
+    assert not board.is_pinned(chess.BLACK, chess.D8)
+    skewers = facts_of_kind(facts, "skewer")
+    assert len(skewers) == 1 and skewers[0].data["attacker"] == "d8"
+
+
+def test_discovered_ignores_pinned_masker() -> None:
+    # 4r3/7k/8/5q2/4N3/3B4/8/4K3 w - - 0 1 -- Ne4 masks Bd3's aim at Qf5
+    # (d3-e4-f5), but the knight is pinned by Re8 against Ke1: it can
+    # never legally move away, so no discovery is waiting to happen
+    fen = "4r3/7k/8/5q2/4N3/3B4/8/4K3 w - - 0 1"
+    print("FEN", fen)
+    board, facts = analyse(fen=fen)
+    assert board.is_pinned(chess.WHITE, chess.E4)
+    assert facts_of_kind(facts, "discovered_attack") == []
+
+
+def test_trapped_ignores_pinned_attacker_on_landing_square() -> None:
+    # 2R5/3p4/p5p1/4p3/2qN2p1/3p4/8/K1k5 w - - 0 1 -- Nd4 is attacked by
+    # the e5 pawn; every landing square is met (b5/a6, c6+d7, e2+d3,
+    # f3/g4, f5/g6, e6+d7+Qc4) EXCEPT b3, "attacked" only by Qc4, which
+    # is pinned by Rc8 against the black king c1 and can never legally
+    # capture there: the knight has a safe escape, not a trap
+    fen = "2R5/3p4/p5p1/4p3/2qN2p1/3p4/8/K1k5 w - - 0 1"
+    print("FEN", fen)
+    board, facts = analyse(fen=fen)
+    assert board.is_pinned(chess.BLACK, chess.C4)
     assert facts_of_kind(facts, "trapped") == []

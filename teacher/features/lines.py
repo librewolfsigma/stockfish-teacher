@@ -12,6 +12,30 @@ from ..types import Fact
 SLIDERS = (chess.BISHOP, chess.ROOK, chess.QUEEN)
 
 
+def _capture_probe(board: chess.Board, mover: chess.Color) -> chess.Board:
+    """Copy of `board` with the turn set to `mover` and en passant cleared
+    (an ep square is only legal for the side that created it) — for probing
+    whether a specific capture would be legal.  Shared with tactics.py
+    (which imports it from here; tactics imports lines, never vice versa)."""
+    probe = board.copy(stack=False)
+    probe.ep_square = None
+    probe.turn = mover
+    return probe
+
+
+def _capture_is_legal(probe: chess.Board, from_sq: chess.Square,
+                      to_sq: chess.Square) -> bool:
+    """Would moving from `from_sq` to `to_sq` be legal for the side to move
+    on `probe`?  A pawn capture on the last rank needs a promotion move."""
+    piece = probe.piece_at(from_sq)
+    if (piece is not None and piece.piece_type == chess.PAWN
+            and chess.square_rank(to_sq) in (0, 7)):
+        move = chess.Move(from_sq, to_sq, promotion=chess.QUEEN)
+    else:
+        move = chess.Move(from_sq, to_sq)
+    return move in probe.legal_moves
+
+
 def _ray_step(frm: chess.Square, to: chess.Square) -> tuple[int, int] | None:
     """Unit step (df, dr) from `frm` toward `to` along a straight line."""
     df = chess.square_file(to) - chess.square_file(frm)
@@ -43,9 +67,16 @@ def _first_piece_beyond(board: chess.Board, start: chess.Square, step: tuple[int
 def detect_pins(board: chess.Board, pinned_side: chess.Color) -> list[Fact]:
     """Absolute pins (against the king, via python-chess) and relative pins
     (a friendlier piece stands behind on the same ray, worth more than the
-    pinned piece)."""
+    pinned piece).
+
+    Relative pins are reported only when the attacker's capture of the
+    pinned piece is LEGAL (a pinned attacker threatens nothing).  Absolute
+    pins are pure geometry and stand even when the pinner is itself
+    pinned: the pinned piece cannot legally move regardless.
+    """
     facts: list[Fact] = []
     enemy = not pinned_side
+    probe = _capture_probe(board, enemy)
     for square, piece in sorted(board.piece_map().items()):
         if piece.color != pinned_side or piece.piece_type == chess.KING:
             continue
@@ -81,6 +112,8 @@ def detect_pins(board: chess.Board, pinned_side: chess.Color) -> list[Fact]:
         for attacker_sq in board.attackers(enemy, square):
             if board.piece_at(attacker_sq).piece_type not in SLIDERS:
                 continue
+            if not _capture_is_legal(probe, attacker_sq, square):
+                continue  # a pinned attacker can never capture: no real pin
             step = _ray_step(attacker_sq, square)
             if step is None:
                 continue
@@ -110,9 +143,12 @@ def detect_pins(board: chess.Board, pinned_side: chess.Color) -> list[Fact]:
 def detect_skewers(board: chess.Board, victim_side: chess.Color) -> list[Fact]:
     """Enemy sliders attacking a piece of `victim_side` with a second piece of
     `victim_side` behind it on the same ray (front piece at least as valuable
-    as the back piece)."""
+    as the back piece).  A slider whose capture of the front piece would be
+    illegal (typically because it is pinned) threatens nothing and is not
+    reported."""
     facts: list[Fact] = []
     enemy = not victim_side
+    probe = _capture_probe(board, enemy)
     for attacker_sq, attacker_piece in sorted(board.piece_map().items()):
         if attacker_piece.color != enemy or attacker_piece.piece_type not in SLIDERS:
             continue
@@ -120,6 +156,8 @@ def detect_skewers(board: chess.Board, victim_side: chess.Color) -> list[Fact]:
             front = board.piece_at(target)
             if front is None or front.color != victim_side:
                 continue
+            if not _capture_is_legal(probe, attacker_sq, target):
+                continue  # pinned (or paralyzed) attacker: no real threat
             step = _ray_step(attacker_sq, target)
             if step is None:
                 continue
@@ -182,6 +220,8 @@ def detect_discovered(board: chess.Board, attacker: chess.Color) -> list[Fact]:
                 if board.piece_at(square) is not None:
                     blockers.append(square)
             if len(blockers) == 1 and board.piece_at(blockers[0]).color == attacker:
+                if board.is_pinned(attacker, blockers[0]):
+                    continue  # the masker can never legally move: no discovery
                 facts.append(
                     Fact(
                         kind="discovered_attack",

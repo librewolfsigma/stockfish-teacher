@@ -14,29 +14,36 @@ import chess
 from ..config import PIECE_VALUES
 from ..types import Fact
 from . import lines
+from .lines import _capture_is_legal, _capture_probe
 
 
-def _capture_probe(board: chess.Board, mover: chess.Color) -> chess.Board:
-    """Copy of `board` with the turn set to `mover` and en passant cleared
-    (an ep square is only legal for the side that created it) — for probing
-    whether a specific capture would be legal."""
-    probe = board.copy(stack=False)
-    probe.ep_square = None
-    probe.turn = mover
-    return probe
-
-
-def _capture_is_legal(probe: chess.Board, from_sq: chess.Square,
-                      to_sq: chess.Square) -> bool:
-    """Would moving from `from_sq` to `to_sq` be legal for the side to move
-    on `probe`?  A pawn capture on the last rank needs a promotion move."""
-    piece = probe.piece_at(from_sq)
-    if (piece is not None and piece.piece_type == chess.PAWN
-            and chess.square_rank(to_sq) in (0, 7)):
-        move = chess.Move(from_sq, to_sq, promotion=chess.QUEEN)
-    else:
-        move = chess.Move(from_sq, to_sq)
-    return move in probe.legal_moves
+def _live_defenders(board: chess.Board, side: chess.Color, square: chess.Square,
+                    attackers: list[chess.Square]) -> list[chess.Square]:
+    """Defenders of `square` that can LEGALLY recapture after one of the
+    (already legality-filtered) captures lands.  The recapture is probed
+    on a copy with that capture actually played, so a pinned defender
+    (whose recapture would expose its own king) generates as illegal and
+    does not count."""
+    live: list[chess.Square] = []
+    for d in board.attackers(side, square):
+        for a in attackers:
+            probe = board.copy(stack=False)
+            probe.ep_square = None
+            probe.turn = not side  # the attacker plays the capture first
+            piece = probe.piece_at(a)
+            promo = chess.QUEEN if (
+                piece.piece_type == chess.PAWN
+                and chess.square_rank(square) in (0, 7)
+            ) else None
+            cap = chess.Move(a, square, promotion=promo)
+            if cap not in probe.legal_moves:
+                continue  # defensive: attackers are pre-filtered already
+            probe.push(cap)
+            probe.turn = side
+            if _capture_is_legal(probe, d, square):
+                live.append(d)
+                break
+    return live
 
 
 def detect_hanging(board: chess.Board, side: chess.Color) -> list[Fact]:
@@ -46,6 +53,8 @@ def detect_hanging(board: chess.Board, side: chess.Color) -> list[Fact]:
     Attackers are counted only if the capture is legal: probing on a copy
     with the turn set to the attacker's side makes pinned attackers (and
     non-evasions while that side is in check) generate as illegal.
+    Defenders are counted only if their recapture is legal AFTER the
+    capture lands (`_live_defenders`): a pinned defender does not defend.
     """
     facts: list[Fact] = []
     enemy = not side
@@ -57,7 +66,7 @@ def detect_hanging(board: chess.Board, side: chess.Color) -> list[Fact]:
                      if _capture_is_legal(probe, a, square)]
         if not attackers:
             continue
-        defenders = board.attackers(side, square)
+        defenders = _live_defenders(board, side, square, attackers)
         min_attacker_value = min(PIECE_VALUES[board.piece_at(a).piece_type] for a in attackers)
         if not defenders:
             reason = "undefended"
@@ -167,8 +176,9 @@ def detect_mate_threat(board: chess.Board) -> list[Fact]:
 
 def detect_trapped(board: chess.Board, side: chess.Color) -> list[Fact]:
     """Attacked pieces of `side` (not pawns/kings, not pinned) with no safe
-    escape: every move leaves the piece attacked on its landing square,
-    unless it captures at least its own value.
+    escape: every move lands on a square some enemy piece can LEGALLY
+    capture on (a pinned attacker's "attack" is not a real meeting),
+    unless the move captures at least its own value.
 
     Escapes are evaluated on the board AFTER the move (each legal move is
     played on a copy and the landing square probed there); the pre-move
@@ -200,7 +210,14 @@ def detect_trapped(board: chess.Board, side: chess.Color) -> list[Fact]:
             winning_capture = victim is not None and PIECE_VALUES[victim.piece_type] >= PIECE_VALUES[piece.piece_type]
             after = probe.copy(stack=False)
             after.push(move)
-            if not after.is_attacked_by(enemy, move.to_square) or winning_capture:
+            # a landing square is "met" only if some enemy piece can
+            # LEGALLY capture there (a pinned attacker threatens nothing)
+            after_probe = _capture_probe(after, enemy)
+            landing_attacked = any(
+                _capture_is_legal(after_probe, a, move.to_square)
+                for a in after.attackers(enemy, move.to_square)
+            )
+            if not landing_attacked or winning_capture:
                 safe += 1
         if not moves or safe == 0:
             facts.append(
