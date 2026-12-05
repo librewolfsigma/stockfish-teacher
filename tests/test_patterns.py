@@ -9,6 +9,7 @@ from teacher.config import REVIEW_TIME_S
 from teacher.engine import Engine
 from teacher.explain import review_pgn_all
 from teacher.patterns import pattern_report
+from conftest import make_engine
 
 TWO_GAMES = """[Event "Scholar"]
 [Result "1-0"]
@@ -23,7 +24,7 @@ TWO_GAMES = """[Event "Scholar"]
 
 
 def test_pattern_report_on_two_real_games() -> None:
-    with Engine() as engine:
+    with make_engine() as engine:
         reviews = review_pgn_all(TWO_GAMES, engine, time_s=REVIEW_TIME_S)
     report = pattern_report(reviews)
     assert "2 game(s)" in report

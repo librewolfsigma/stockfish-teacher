@@ -143,13 +143,15 @@ def ask_once(drill: Drill, reply_text: str) -> tuple[bool, str]:
 
 
 def load_stats(path: str) -> dict:
-    """The persisted per-position stats; a missing or corrupt file is
-    an empty book (stats must never break a drill session)."""
+    """The persisted per-position stats; a missing, corrupt or
+    wrong-shaped file is an empty book (stats must never break a drill
+    session, so "[]"/"null" load as {} too, not as a list)."""
     try:
         with open(path, encoding="utf-8") as handle:
-            return json.load(handle)
+            data = json.load(handle)
     except (OSError, json.JSONDecodeError):
         return {}
+    return data if isinstance(data, dict) else {}
 
 
 def save_stats(stats: dict, path: str) -> int:

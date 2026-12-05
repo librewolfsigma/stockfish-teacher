@@ -19,3 +19,11 @@ weights/
 .env
 .env.*
 *.db
+
+# user-generated data files (imports, reports, exports, stats, state)
+/imported_games.pgn
+/report.html
+/annotated.pgn
+/play_stats.json
+/drill_stats.json
+/.teacher-state/

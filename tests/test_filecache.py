@@ -5,6 +5,7 @@ from __future__ import annotations
 import chess
 
 from teacher.filecache import FileAnalysisCache
+from conftest import make_engine
 
 GAME = ('[Event "Scholar"]\n[Result "1-0"]\n\n'
         "1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0\n")
@@ -38,7 +39,7 @@ def _labels(entries):
 def test_second_review_makes_zero_engine_calls(tmp_path) -> None:
     from teacher.engine import Engine
     cache_path = str(tmp_path / "cache.json")
-    with Engine() as real:
+    with make_engine() as real:
         first = CountingEngine(real)
         cache = FileAnalysisCache(cache_path)
         entries = _review(first, cache)
@@ -54,7 +55,7 @@ def test_corrupt_cache_file_behaves_as_empty(tmp_path) -> None:
     from teacher.engine import Engine
     cache_path = tmp_path / "broken.json"
     cache_path.write_text("{not json at all", encoding="utf-8")
-    with Engine() as real:
+    with make_engine() as real:
         counting = CountingEngine(real)
         entries = _review(counting, FileAnalysisCache(str(cache_path)))
     assert counting.analyse_calls > 0 and entries
@@ -63,7 +64,7 @@ def test_corrupt_cache_file_behaves_as_empty(tmp_path) -> None:
 def test_cache_survives_lru_limits_and_reloads_chess_moves(tmp_path) -> None:
     from teacher.engine import Engine
     cache_path = str(tmp_path / "c2.json")
-    with Engine() as real:
+    with make_engine() as real:
         cache = FileAnalysisCache(cache_path)
         _review(CountingEngine(real), cache)
         cache.save()
@@ -77,3 +78,33 @@ def test_cache_survives_lru_limits_and_reloads_chess_moves(tmp_path) -> None:
                 assert move in board.legal_moves or move == chess.Move.null(), \
                     f"illegal cached move {move.uci()}"
                 board.push(move)
+
+
+# --- Group 3: the whole file is validated before anything is committed ----
+GOOD_ENTRY = {"fen": "4k3/8/8/8/8/8/8/4K3 w - - 0 1",
+              "lines": [{"moves": [], "cp": 10, "mate": None, "depth": 5}]}
+
+
+def test_cache_file_type_garbage_starts_empty(tmp_path) -> None:
+    # "[]", "null" and friends must not raise (the old loader called
+    # .items() on whatever json.load returned and crashed with
+    # AttributeError on a list or None)
+    for text in ("[]", "null", "3", '"a string"', "true"):
+        path = tmp_path / "c.json"
+        path.write_text(text, encoding="utf-8")
+        cache = FileAnalysisCache(str(path))
+        assert len(cache._store) == 0, f"{text!r} should load as empty"
+
+
+def test_one_bad_entry_invalidates_whole_file(tmp_path) -> None:
+    # all-or-nothing: a file with one bad entry must start EMPTY (the old
+    # loader committed the entries parsed before the bad one)
+    import json as _json
+    path = tmp_path / "c.json"
+    path.write_text(
+        '{"4k3/8/8/8/8/8/8/4K3 w - - 0 1|depth|10|1": '
+        + _json.dumps(GOOD_ENTRY) + ','
+        '"garbage-without-enough-pipes": {"fen": "x", "lines": []}}',
+        encoding="utf-8")
+    cache = FileAnalysisCache(str(path))
+    assert len(cache._store) == 0

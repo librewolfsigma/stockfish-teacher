@@ -19,6 +19,7 @@ import chess.engine
 from .config import (
     DEFAULT_HASH_MB,
     DEFAULT_THREADS,
+    MAIA_WEIGHTS_SHA256,
     STOCKFISH_DOWNLOAD_URL,
     StockfishNotFoundError,
     find_stockfish,
@@ -58,12 +59,23 @@ def lc0_status() -> str:
 
 
 def maia_status() -> str:
-    """Path of the Maia weights file, or '' when absent."""
-    env = os.environ.get("MAIA_WEIGHTS")
-    if env and Path(env).exists():
-        return env
-    local = Path("weights") / "maia-1500.pb.gz"
-    return str(local) if local.exists() else ""
+    """Path of the Maia weights file, or '' when absent or corrupt.
+
+    Uses the same finder as the engine (MAIA_WEIGHTS env var first, then
+    weights/ next to the project root — never the current directory),
+    scans every known Elo, and verifies the checksum before reporting a
+    path: doctor must not bless a corrupted download.
+    """
+    from .maia import MaiaWeightsChecksumError, find_maia_weights, verify_maia_weights
+
+    for elo in sorted(MAIA_WEIGHTS_SHA256):
+        try:
+            path = find_maia_weights(elo)
+            verify_maia_weights(path, elo)
+        except (FileNotFoundError, MaiaWeightsChecksumError):
+            continue
+        return path
+    return ""
 
 
 def gather() -> dict:

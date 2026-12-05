@@ -101,3 +101,11 @@ def test_summary_names_weakest_positions(tmp_path) -> None:
                      "label": "blunder", "last": "missed"}}
     text = stats_summary(stats)
     assert "0/3 solved (0%)" in text and "weakest" in text
+
+
+# --- Group 3: a wrong-shaped stats file starts empty, never raises --------
+def test_drill_load_stats_non_dict_starts_empty(tmp_path) -> None:
+    for text in ("[]", "null", '"a string"', "{corrupt"):
+        path = tmp_path / "d.json"
+        path.write_text(text, encoding="utf-8")
+        assert load_stats(str(path)) == {}, f"{text!r} must load empty"

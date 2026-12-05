@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable
+from contextlib import ExitStack
 
 import chess
 import chess.pgn
@@ -95,7 +96,12 @@ def play_game(
     opponent_name = (
         f"Maia-{elo} (lc0)" if opponent == "maia" else f"Stockfish (Elo {elo})"
     )
-    with make_opponent(opponent, elo, path, maia_weights) as opp, Engine() as commenter:
+    with ExitStack() as stack:
+        opp = stack.enter_context(make_opponent(opponent, elo, path, maia_weights))
+        # the commentary engine is a second Stockfish process: only pay
+        # for it when comments were asked for (comment=False, e.g. bulk
+        # self-play, must not spawn it at all)
+        commenter = (stack.enter_context(Engine()) if comment else None)
         cache = AnalysisCache()
         board = chess.Board()
         game = chess.pgn.Game()

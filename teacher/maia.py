@@ -122,7 +122,14 @@ class MaiaEngine:
         verify_maia_weights(weights, self.elo)
         # lc0 requires the equals form: lc0 --weights=/path/to/file.pb.gz
         self._se = chess.engine.SimpleEngine.popen_uci([lc0, f"--weights={weights}"])
-        self._se.configure({"Threads": 1})
+        try:
+            self._se.configure({"Threads": 1})
+        except BaseException:
+            # configure failed with the lc0 process already running:
+            # terminate it here, a failed __enter__ never reaches __exit__
+            self._se.close()
+            self._se = None
+            raise
         return self
 
     def __exit__(self, *exc: object) -> bool:

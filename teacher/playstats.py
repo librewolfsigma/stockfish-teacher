@@ -15,18 +15,36 @@ DEFAULT_STATS_PATH = "play_stats.json"
 
 
 def load_stats(path: str) -> dict:
+    """The stats file, or an empty book when it is missing, corrupt or
+    wrong-shaped: stats must never break a play session (so "[]", "null"
+    and truncated JSON all load as {"games": []} instead of raising)."""
     if not os.path.exists(path):
         return {"games": []}
-    with open(path, encoding="utf-8") as handle:
-        data = json.load(handle)
-    if not isinstance(data, dict) or "games" not in data:
-        raise ValueError(f"{path} is not a play-stats file")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return {"games": []}
+    if not isinstance(data, dict) or not isinstance(data.get("games"), list):
+        return {"games": []}
     return data
 
 
 def save_stats(stats: dict, path: str) -> None:
-    with open(path, "w", encoding="utf-8") as handle:
-        json.dump(stats, handle, indent=1, sort_keys=True)
+    """Write the stats atomically: a temp file is fully written first and
+    then os.replace()d into place, so a crash mid-write never destroys
+    the previous stats."""
+    tmp_path = path + ".tmp"
+    try:
+        with open(tmp_path, "w", encoding="utf-8") as handle:
+            json.dump(stats, handle, indent=1, sort_keys=True)
+        os.replace(tmp_path, path)
+    except BaseException:
+        try:
+            os.remove(tmp_path)
+        except OSError:
+            pass
+        raise
 
 
 def record_result(stats: dict, result: str, player_color: chess.Color,

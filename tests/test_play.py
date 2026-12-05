@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import chess
 
+from conftest import require_stockfish
 from teacher.engine import Engine
 from teacher.play import play_game
 
 
 def test_play_game_opponent_moves(engine_unused: None = None) -> None:
+    require_stockfish()
     white_moves: list[chess.Move] = []
 
     def player(board: chess.Board) -> chess.Move:
@@ -26,6 +28,7 @@ def test_play_game_opponent_moves(engine_unused: None = None) -> None:
 
 
 def test_resignation_records_result(engine_unused: None = None) -> None:
+    require_stockfish()
     """White plays e4 then resigns: the PGN Result must be the opponent's
     win (0-1), not the in-progress "*"."""
     events: list[str] = []
@@ -46,6 +49,7 @@ def test_resignation_records_result(engine_unused: None = None) -> None:
 
 
 def test_resignation_as_black_records_1_0(engine_unused: None = None) -> None:
+    require_stockfish()
     def player(board: chess.Board) -> chess.Move | None:
         return None  # resign immediately as Black
 
@@ -66,3 +70,38 @@ def test_elo_is_clamped_to_engine_range(stockfish_path: str) -> None:
     with Engine(stockfish_path, limit_strength=True, elo=9999) as opponent:
         lo, hi = opponent.elo_range()
         assert hi >= 1320  # engine reported its range; config took min(elo, hi)
+
+
+# --- Group 3: the commentary engine starts only when comment=True ---------
+def _counting_engine_patch(monkeypatch) -> list:
+    entered: list[str] = []
+
+    class CountingEngine(Engine):
+        def __enter__(self):
+            entered.append("entered")
+            return super().__enter__()
+
+    monkeypatch.setattr("teacher.play.Engine", CountingEngine)
+    return entered
+
+
+def _resign_after_e4(board: chess.Board) -> chess.Move | None:
+    if board.ply() == 0:
+        return chess.Move.from_uci("e2e4")
+    return None  # resign
+
+
+def test_comment_false_starts_only_the_opponent_engine(monkeypatch) -> None:
+    require_stockfish()
+    entered = _counting_engine_patch(monkeypatch)
+    play_game(elo=1320, player_color=chess.WHITE,
+              player_move=_resign_after_e4, max_plies=4, comment=False)
+    assert len(entered) == 1  # the opponent only; no commentary process
+
+
+def test_comment_true_starts_both_engines(monkeypatch) -> None:
+    require_stockfish()
+    entered = _counting_engine_patch(monkeypatch)
+    play_game(elo=1320, player_color=chess.WHITE,
+              player_move=_resign_after_e4, max_plies=4, comment=True)
+    assert len(entered) == 2  # opponent + commentary

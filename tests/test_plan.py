@@ -3,6 +3,7 @@ to end check on the two-game PGN."""
 from __future__ import annotations
 
 from teacher.plan import build_plan, plan_text, top_patterns
+from conftest import make_engine
 
 START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
@@ -60,7 +61,7 @@ def test_plan_on_real_reviewed_games() -> None:
     from teacher.explain import review_pgn_all
     pgn = ('[Event "Scholar"]\n[Result "1-0"]\n\n'
            "1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0\n")
-    with Engine() as engine:
+    with make_engine() as engine:
         games = review_pgn_all(pgn, engine)
     text = plan_text(games)
     assert "15 minutes" in text and "teacher drill" in text

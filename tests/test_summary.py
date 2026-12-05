@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from teacher.summary import summary_report
+from conftest import make_engine
 
 TWO_GAMES = """[Event "Scholar"]
 [Result "1-0"]
@@ -18,7 +19,7 @@ TWO_GAMES = """[Event "Scholar"]
 def _review_two_games():
     from teacher.engine import Engine
     from teacher.explain import review_pgn_all
-    with Engine() as engine:
+    with make_engine() as engine:
         return review_pgn_all(TWO_GAMES, engine)
 
 

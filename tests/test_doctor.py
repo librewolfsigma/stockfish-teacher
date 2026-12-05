@@ -92,11 +92,39 @@ def test_lc0_and_maia_status_reported(monkeypatch, tmp_path) -> None:
     monkeypatch.delenv("MAIA_WEIGHTS", raising=False)
     monkeypatch.chdir(tmp_path)
     assert doctor.lc0_status() == ""
-    assert doctor.maia_status() == ""
-    (tmp_path / "weights").mkdir()
-    (tmp_path / "weights" / "maia-1500.pb.gz").write_bytes(b"x")
-    assert doctor.maia_status().endswith("maia-1500.pb.gz")
     lc0 = tmp_path / "lc0"
     lc0.write_bytes(b"x")
     monkeypatch.setenv("LC0_PATH", str(lc0))
     assert doctor.lc0_status() == str(lc0)
+    # maia: the engine finder looks next to the PROJECT root, so from a
+    # foreign cwd it finds the repo weights (checksum-verified) if they
+    # exist, and reports "" only when they truly do not
+    from pathlib import Path
+    repo_weights = (Path(__file__).resolve().parent.parent
+                    / "weights" / "maia-1500.pb.gz")
+    if repo_weights.exists():
+        assert doctor.maia_status() == str(repo_weights)
+    else:
+        assert doctor.maia_status() == ""
+
+
+# --- Group 3: the weights finder must match the engine's finder -----------
+def test_maia_status_finds_repo_weights_from_any_cwd(monkeypatch, tmp_path) -> None:
+    # the old lookup was Path("weights") relative to the CURRENT directory:
+    # run from anywhere else it reported "not found" even though the
+    # engine would happily load the weights next to the project root
+    from pathlib import Path
+    monkeypatch.delenv("MAIA_WEIGHTS", raising=False)
+    monkeypatch.chdir(tmp_path)  # NOT the project root
+    repo_weights = (Path(__file__).resolve().parent.parent
+                    / "weights" / "maia-1500.pb.gz")
+    if not repo_weights.exists():
+        pytest.skip("weights/ is gitignored and not present in this checkout")
+    found = doctor.maia_status()
+    assert found == str(repo_weights)
+
+
+def test_maia_status_rejects_bad_checksum(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("MAIA_WEIGHTS", str(tmp_path / "junk.pb.gz"))
+    (tmp_path / "junk.pb.gz").write_bytes(b"definitely not a weights file")
+    assert doctor.maia_status() == ""  # verify, do not just stat

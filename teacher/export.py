@@ -34,7 +34,10 @@ def export_annotated(reviews: list[list[ReviewEntry]], pgn_text: str) -> str:
             if (entry.classification.label in FULL_BLOCK_LABELS
                     or entry.classification.missed_mate
                     or entry.classification.walked_into_mate):
-                node.comment = entry.render()
+                # APPEND to any comment the PGN already carried: wiping a
+                # user's annotation would lose information
+                node.comment = (f"{node.comment} {entry.render()}"
+                                if node.comment else entry.render())
         print(game, file=out, end="\n\n")
     return out.getvalue()
 

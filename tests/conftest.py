@@ -28,3 +28,23 @@ def engine(stockfish_path: str) -> Engine:
     """One engine process shared by the whole test session (spec rule: reuse)."""
     with Engine(stockfish_path) as eng:
         yield eng
+
+
+def make_engine(**kwargs) -> Engine:
+    """An unstarted Engine resolved like the product does, for tests that
+    call ``with make_engine() as eng`` instead of ``with Engine() as eng``:
+    without Stockfish the test SKIPS (with a clear message) instead of
+    failing inside Engine.__enter__."""
+    try:
+        return Engine(find_stockfish(), **kwargs)
+    except FileNotFoundError as exc:
+        pytest.skip(f"Stockfish not available: {exc}")
+
+
+def require_stockfish() -> None:
+    """Skip the calling test when no Stockfish binary is available (for
+    tests that spawn engines through product functions, not fixtures)."""
+    try:
+        find_stockfish()
+    except FileNotFoundError as exc:
+        pytest.skip(f"Stockfish not available: {exc}")

@@ -48,3 +48,26 @@ def test_stats_text_empty_and_roundtrip(tmp_path) -> None:
     loaded = load_stats(path)
     assert loaded["games"][0]["outcome"] == "loss"
     assert "as b" in stats_text(loaded)
+
+
+# --- Group 3: corrupt stats must never raise, writes must be atomic -------
+def test_load_stats_never_raises_on_bad_files(tmp_path) -> None:
+    for text in ('{"corrupt', "[]", "null", '"a string"', "3"):
+        path = tmp_path / "s.json"
+        path.write_text(text, encoding="utf-8")
+        assert load_stats(str(path)) == {"games": []}, f"{text!r} must load empty"
+
+
+def test_save_stats_failure_leaves_previous_file_intact(tmp_path) -> None:
+    import pytest
+    path = str(tmp_path / "s.json")
+    save_stats({"games": [{"outcome": "win"}]}, path)
+    original = open(path, encoding="utf-8").read()
+
+    class Unserializable:
+        pass
+
+    with pytest.raises(TypeError):
+        save_stats({"games": [{"bad": Unserializable()}]}, path)
+    # the previous stats must survive a failed write untouched
+    assert open(path, encoding="utf-8").read() == original

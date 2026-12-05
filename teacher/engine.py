@@ -60,12 +60,20 @@ class Engine:
         self._se = chess.engine.SimpleEngine.popen_uci(self._path or find_stockfish())
         self._spawn_count += 1
         options: dict = {"Threads": self._threads, "Hash": self._hash_mb}
-        if self._limit_strength:
-            lo, hi = self.elo_range()
-            elo = min(max(self._elo if self._elo is not None else lo, lo), hi)
-            options["UCI_LimitStrength"] = True
-            options["UCI_Elo"] = elo
-        self._se.configure(options)
+        try:
+            if self._limit_strength:
+                lo, hi = self.elo_range()
+                elo = min(max(self._elo if self._elo is not None else lo, lo), hi)
+                options["UCI_LimitStrength"] = True
+                options["UCI_Elo"] = elo
+            self._se.configure(options)
+        except BaseException:
+            # configure/elo discovery failed with the process already
+            # running: __exit__ will never run for a failed __enter__, so
+            # terminate the child here or it leaks
+            self._se.close()
+            self._se = None
+            raise
         return self
 
     def __exit__(self, *exc: object) -> bool:

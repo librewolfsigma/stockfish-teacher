@@ -51,14 +51,24 @@ class FileAnalysisCache(AnalysisCache):
         try:
             with open(path, encoding="utf-8") as handle:
                 raw = json.load(handle)
-            for key_str, payload in raw.items():
-                fen, limit_kind, limit_value, multipv = key_str.rsplit("|", 3)
-                self._store[CacheKey(fen=fen, limit_kind=limit_kind,
-                                     limit_value=float(limit_value),
-                                     multipv=int(multipv))] = \
-                    _analysis_from_json(payload)
-        except (OSError, ValueError, KeyError, json.JSONDecodeError):
-            pass  # missing or corrupt cache = start empty
+        except (OSError, json.JSONDecodeError):
+            return  # missing or unreadable file = start empty
+        # The WHOLE file is validated into a fresh structure first and only
+        # committed if every entry is good: a wrong-shaped file ("[]",
+        # "null") or one bad entry must start the cache empty, never raise
+        # and never half-load.
+        parsed: dict[CacheKey, Analysis] = {}
+        try:
+            if isinstance(raw, dict):
+                for key_str, payload in raw.items():
+                    fen, limit_kind, limit_value, multipv = key_str.rsplit("|", 3)
+                    parsed[CacheKey(fen=fen, limit_kind=limit_kind,
+                                    limit_value=float(limit_value),
+                                    multipv=int(multipv))] = \
+                        _analysis_from_json(payload)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return  # anything malformed: start empty, keep nothing
+        self._store.update(parsed)
 
     def put(self, key: CacheKey, analysis: Analysis) -> None:
         super().put(key, analysis)

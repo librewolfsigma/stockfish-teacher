@@ -22,6 +22,7 @@ import pytest
 from teacher.config import REVIEW_TIME_S
 from teacher.engine import Engine
 from teacher.explain import review_pgn_all
+from conftest import make_engine
 
 ROOT = Path(__file__).resolve().parent.parent
 README = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -51,7 +52,7 @@ def test_readme_move_labels_match_the_tool() -> None:
     expected = readme_labels()
     assert set(expected) == {"e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6??", "Qxf7#"}
     pgn_text = SAMPLE.read_text(encoding="utf-8")
-    with Engine() as engine:
+    with make_engine() as engine:
         entries = review_pgn_all(pgn_text, engine, time_s=REVIEW_TIME_S)[0]
     actual = {_plain(entry.san): entry.classification.label for entry in entries}
     for san, label in expected.items():

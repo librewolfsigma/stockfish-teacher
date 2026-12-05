@@ -1,5 +1,6 @@
 """Trends tests (engine-backed over two small batches)."""
 from __future__ import annotations
+from conftest import make_engine
 
 OLD_BATCH = '[Event "Scholar"]\n[Result "1-0"]\n\n' \
             "1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0\n"
@@ -10,7 +11,7 @@ NEW_BATCH = '[Event "Solid"]\n[Result "1-0"]\n\n' \
 def _review(pgn_text):
     from teacher.engine import Engine
     from teacher.explain import review_pgn_all
-    with Engine() as engine:
+    with make_engine() as engine:
         return review_pgn_all(pgn_text, engine)
 
 

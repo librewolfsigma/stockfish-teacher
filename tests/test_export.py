@@ -6,6 +6,7 @@ import io
 import chess.pgn
 
 from teacher.export import export_annotated
+from conftest import make_engine
 
 TWO_GAMES = """[Event "Scholar"]
 [Result "1-0"]
@@ -22,7 +23,7 @@ TWO_GAMES = """[Event "Scholar"]
 def _review_and_export():
     from teacher.engine import Engine
     from teacher.explain import review_pgn_all
-    with Engine() as engine:
+    with make_engine() as engine:
         reviews = review_pgn_all(TWO_GAMES, engine)
     return reviews, export_annotated(reviews, TWO_GAMES)
 
@@ -65,3 +66,30 @@ def test_exported_moves_are_unchanged() -> None:
         board = game.board()
         for move in moves:
             board.push(move)  # raises if the sequence became illegal
+
+
+# --- Group 3: our comments are APPENDED to existing ones, never replacing --
+COMMENTED_GAME = ('[Event "Scholar"]\n[Result "1-0"]\n\n'
+                  '1. e4 {start note} e5 2. Bc4 Nc6 3. Qh5 '
+                  '3...Nf6 {original note} 4. Qxf7# 1-0\n')
+
+
+def test_export_keeps_existing_comments() -> None:
+    from teacher.explain import review_pgn_all
+    with make_engine() as engine:
+        reviews = review_pgn_all(COMMENTED_GAME, engine)
+    annotated = export_annotated(reviews, COMMENTED_GAME)
+    game = chess.pgn.read_game(io.StringIO(annotated))
+    nodes = list(game.mainline())
+    # a best move the product does not touch keeps its own comment
+    assert "start note" in nodes[0].comment
+    # the blunder is 3...Nf6 (Qxf7# is the BEST move: mate in 1); its
+    # comment must contain BOTH the original and our appended block
+    blunder_entries = [e for e in reviews[0]
+                       if e.classification.label == "blunder"]
+    assert blunder_entries, "the Scholar game must contain a blunder"
+    blunder_nodes = [n for n in nodes
+                     if any(e.san in (n.comment or "") for e in blunder_entries)]
+    assert blunder_nodes, "the blunder node must carry our block"
+    for node in blunder_nodes:
+        assert "original note" in node.comment

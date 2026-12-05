@@ -1,5 +1,6 @@
 """Drill-queue tests (engine-backed): the scheduled issue's daily queue."""
 from __future__ import annotations
+from conftest import make_engine
 
 MISSED_MATE_GAME = '[Event "Missed mate"]\n[Result "*"]\n\n' \
                    "1. e4 e5 2. Bc4 Bc5 3. Qh5 Nf6 4. d3 *\n"
@@ -11,7 +12,7 @@ CLEAN_GAME = '[Event "Solid"]\n[Result "*"]\n\n' \
 def _review(pgn_text):
     from teacher.engine import Engine
     from teacher.explain import review_pgn_all
-    with Engine() as engine:
+    with make_engine() as engine:
         return review_pgn_all(pgn_text, engine)
 
 
