@@ -48,6 +48,9 @@ CASES = {
            "c3d5", {}),
     "N2": ("4k3/pp3ppp/8/8/8/8/PP1P1PPP/R3K3 w - - 0 1",
            "a1d1", {}),
+    "P": ("7k/P7/8/8/8/8/8/K7 w - - 0 1",
+          "a7a8q",
+          {"promotion": {"square": "a8", "piece": "queen"}}),
 }
 
 # one owner case per detector, for the black mirror tests

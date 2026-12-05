@@ -44,6 +44,18 @@ def test_unknown_sequence_returns_none() -> None:
     assert opening_for([]) is None
 
 
+def test_white_deviation_gets_one_dot() -> None:
+    # 1.e4 c5 2.Nf3 leaves the 2-ply Sicilian book on WHITE's 2nd move:
+    # White moves print n., Black moves print n...  (bug used to invert)
+    text = openings_report([["e4", "c5", "Nf3"]])
+    assert "game 1: Sicilian Defense (B20), left book at 2.Nf3" in text
+
+
+def test_whole_game_still_in_book_reports_plies() -> None:
+    text = openings_report([["e4", "c5", "Nf3", "d6"]])
+    assert "still in book after 4 plies" in text  # plies, not "moves"
+
+
 def test_openings_report_over_a_pgn() -> None:
     pgn = ('[Event "Italian"]\n\n'
            "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 *\n\n"
@@ -62,5 +74,5 @@ def test_openings_report_over_a_pgn() -> None:
             board.push(move)
         sans_per_game.append(sans)
     text = openings_report(sans_per_game)
-    assert "game 1: Ruy Lopez (C60), left book at 3.a6" in text
+    assert "game 1: Ruy Lopez (C60), left book at 3...a6" in text
     assert "game 2: not in the built-in table" in text

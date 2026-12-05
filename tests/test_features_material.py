@@ -27,6 +27,27 @@ def test_balance_counts_standard_values() -> None:
     assert fact.data["white_minus_black"] == 280
 
 
+def test_equal_trade_is_never_win_or_lose_zero() -> None:
+    # k7/2n5/4n3/8/3N4/8/8/K7 w - - 0 1 -- Nxe6 Nxe6: one whole EQUAL trade
+    board, facts = analyse(
+        {"a1": "K", "a8": "k", "d4": "N", "e6": "n", "c7": "n"},
+        LineEval(moves=[chess.Move.from_uci("d4e6"),
+                        chess.Move.from_uci("c7e6")],
+                 cp=None, mate=None, depth=10),
+    )
+    changes = facts_of_kind(facts, "material_change")
+    assert len(changes) == 1
+    fact = changes[0]
+    assert fact.data["delta_white_minus_black"] == 0
+    assert fact.data["equal"] is True
+    from teacher.templates import render_fact
+    for reader in (chess.WHITE, chess.BLACK):
+        text = render_fact(fact, reader)
+        assert "equal trade" in text
+        assert "0 points" not in text
+        assert "win" not in text and "lose" not in text
+
+
 def test_material_change_wins_a_knight() -> None:
     # 4k3/8/8/3n4/8/8/8/3QK3 w - - 0 1  -- queen takes the undefended knight on d5
     # (knight deliberately on d5: on e5 the capture would be CHECK, not quiet)

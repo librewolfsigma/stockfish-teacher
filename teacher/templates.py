@@ -136,8 +136,9 @@ KIND_TEMPLATES: dict[str, str] = {
     "mate_threat": "{side_name} threatens mate in one with {san} (if you do nothing).",
     "trapped": "{side_poss} {piece} on {square} is trapped: {escape_count} legal move(s) and none of them is safe.",
     "material_change": "{side_name} {verb} {points} {unit} of material{detail}.",
+    "material_change_equal": "It is an equal trade{detail} - no material changes hands overall.",
     "material_balance": "{side_name} is {verb} {points} {unit} of material.",
-    "back_rank_weakness": "{side_poss} king has no escape squares ({escape_squares} are all occupied) while the enemy rook or queen on {enemy_heavy} eyes the back rank.",
+    "back_rank_weakness": "{side_poss} king has no safe square to escape to while the enemy rook or queen on {enemy_heavy} eyes the back rank.",
     "missing_pawn_shield": "{side_poss} king is missing its pawn shield on {missing}.",
     "open_file_near_king": "The {file}-file is {openness} near {side_poss} king, and the enemy rook or queen on {heavy} is on it.",
     "passed_pawn": "{side_name} has a passed pawn on {square}.",
@@ -148,6 +149,7 @@ KIND_TEMPLATES: dict[str, str] = {
 _DERIVED = {
     "hanging": _hanging_extra,
     "material_change": _material_change_extra,
+    "material_change_equal": _material_change_extra,
     "material_balance": _material_balance_extra,
     "open_file_near_king": _open_file_extra,
     "discovered_attack": _discovered_extra,
@@ -160,14 +162,17 @@ _DERIVED = {
 
 def render_fact(fact: Fact, perspective: chess.Color) -> str:
     """Render one Fact as a sentence from `perspective`'s point of view."""
+    kind = fact.kind
+    if kind == "material_change" and fact.data.get("equal"):
+        kind = "material_change_equal"  # never "win/lose 0 points"
     slots = dict(fact.data)
     poss, _subj = _side_words(fact, perspective)
     slots.setdefault("side_poss", poss)
     slots.setdefault("side_name", COLOR_NAMES[fact.side])
-    derive = _DERIVED.get(fact.kind)
+    derive = _DERIVED.get(kind)
     if derive is not None:
         slots.update(derive(fact, perspective))
-    template = KIND_TEMPLATES[fact.kind]
+    template = KIND_TEMPLATES[kind]
     return template.format(**slots)
 
 
@@ -194,6 +199,7 @@ MISSED_HANGING = "You missed that you could win the {piece} on {square}, which i
 # fixed priority order (castling .. king_activity).
 POSITIONAL_TEMPLATES: dict[str, str] = {
     "castling": "it castles {side}, tucking the king behind {shield_pawns} pawns",
+    "promotion": "it promotes your pawn to a {piece} on {square}",
     "outpost": ("it puts the knight on {square}, a square protected by a pawn "
                 "that no enemy pawn can attack (an outpost)"),
     "rook_open_file": "it puts the rook on the {openness} {file}-file",

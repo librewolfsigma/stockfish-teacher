@@ -14,13 +14,23 @@ def analyse(pieces: dict):
 
 # --- back-rank weakness --------------------------------------------------
 def test_back_rank_weakness_no_luft() -> None:
-    # 6k1/8/8/8/8/8/5PPP/r4RK1 w - - 0 1  -- f2/g2/h2 all blocked, Ra1 on rank 1
+    # 4k3/8/8/8/8/8/5PPP/....rRKN w - - 0 1 -- f2/g2/h2 are own pawns and
+    # Rf1 + Nh1 seal f1/h1: the king has NO legal move at all, while Re1
+    # eyes the back rank (Rf1 blocks the check on g1)
     board, facts = analyse({"g1": "K", "f2": "P", "g2": "P", "h2": "P", "f1": "R",
-                            "g8": "k", "a1": "r"})
+                            "h1": "N", "e1": "r", "e8": "k"})
     weak = facts_of_kind(facts, "back_rank_weakness")
     assert len(weak) == 1 and weak[0].side == chess.WHITE
-    assert weak[0].data["escape_squares"] == ["f2", "g2", "h2"]
-    assert weak[0].data["enemy_heavy"] == ["a1"]
+    assert weak[0].data["enemy_heavy"] == ["e1"]
+
+
+def test_back_rank_negative_king_has_safe_king_move() -> None:
+    # 6k1/8/8/8/8/8/5PPP/r4RK1 w - - 0 1 -- f2/g2/h2 are all blocked, but
+    # Kh1 is LEGAL and SAFE (Ra1's rank sight is blocked by Rf1): the
+    # detector must NOT claim "no escape squares"
+    board, facts = analyse({"g1": "K", "f2": "P", "g2": "P", "h2": "P", "f1": "R",
+                            "g8": "k", "a1": "r"})
+    assert facts_of_kind(facts, "back_rank_weakness") == []
 
 
 def test_back_rank_negative_escape_exists() -> None:

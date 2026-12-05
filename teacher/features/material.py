@@ -100,6 +100,7 @@ def detect(
                     "captured": captured,
                     "quiet": quiet,
                     "plies": plies,
+                    "equal": delta == 0,  # an equal trade: never "win/lose 0"
                 },
             )
         )

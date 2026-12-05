@@ -151,6 +151,8 @@ def _passed_pawn_push(before: chess.Board, after: chess.Board, move: chess.Move,
                       color: chess.Color) -> Fact | None:
     if before.piece_type_at(move.from_square) != chess.PAWN:
         return None
+    if move.promotion is not None:
+        return None  # a promotion is its own fact, never a "push"
     if not _is_passed(after, color, move.to_square):
         return None
     if _rel_rank(color, move.to_square) < PASSED_PAWN_MIN_RELATIVE_RANK:
@@ -239,10 +241,23 @@ def _king_activity(before: chess.Board, after: chess.Board, move: chess.Move,
     )
 
 
-# Fixed priority order, also the order reasons are quoted in: castling,
-# outpost, rook_open_file, passed_pawn_push, pawn_lever, development,
-# mobility_gain, king_activity.
+def _promotion(before: chess.Board, after: chess.Board, move: chess.Move,
+               color: chess.Color) -> Fact | None:
+    if move.promotion is None:
+        return None
+    return Fact(
+        kind="promotion", side=color, squares=[move.to_square],
+        pieces=[before.piece_at(move.from_square).symbol()],
+        data={"square": _name(move.to_square),
+              "piece": chess.piece_name(move.promotion).lower()},
+    )
+
+
+# Fixed priority order, also the order reasons are quoted in: promotion,
+# castling, outpost, rook_open_file, passed_pawn_push, pawn_lever,
+# development, mobility_gain, king_activity.
 _DETECTORS = (
+    _promotion,
     _castling,
     _outpost,
     _rook_open_file,

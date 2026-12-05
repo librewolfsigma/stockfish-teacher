@@ -19,9 +19,24 @@ def _enemy_heavy_on_rank(board: chess.Board, rank: int, enemy: chess.Color) -> l
     )
 
 
+def _has_safe_king_move(board: chess.Board, side: chess.Color) -> bool:
+    """Does the king have one legal step that lands on an unattacked
+    square?  Each candidate move is played on a copy first."""
+    king = board.king(side)
+    enemy = not side
+    for move in board.legal_moves:
+        if move.from_square != king:
+            continue
+        probe = board.copy(stack=False)
+        probe.push(move)
+        if not probe.is_attacked_by(enemy, move.to_square):
+            return True
+    return False
+
+
 def detect_back_rank(board: chess.Board, side: chess.Color) -> list[Fact]:
-    """King on its back rank with every escape square in front blocked by
-    own pieces, while an enemy rook or queen is already on the back rank."""
+    """King on its back rank with NO legal move to a safe square, while an
+    enemy rook or queen is already on the back rank."""
     king = board.king(side)
     if king is None:
         return []
@@ -32,29 +47,26 @@ def detect_back_rank(board: chess.Board, side: chess.Color) -> list[Fact]:
     heavy = _enemy_heavy_on_rank(board, back_rank, enemy)
     if not heavy:
         return []
-    toward_enemy = 1 if side == chess.WHITE else -1
+    if _has_safe_king_move(board, side):
+        return []  # a legal king step exists: there IS an escape
     king_file = chess.square_file(king)
+    toward_enemy = 1 if side == chess.WHITE else -1
     front: list[chess.Square] = []
     for df in (-1, 0, 1):
         file = king_file + df
         if 0 <= file <= 7:
             front.append(chess.square(file, back_rank + toward_enemy))
-    blocked_by_own = all(
-        (p := board.piece_at(sq)) is not None and p.color == side for sq in front
-    )
-    if front and blocked_by_own:
-        return [
-            Fact(
-                kind="back_rank_weakness",
-                side=side,
-                squares=front,
-                data={
-                    "escape_squares": [chess.square_name(sq) for sq in front],
-                    "enemy_heavy": [chess.square_name(sq) for sq in heavy],
-                },
-            )
-        ]
-    return []
+    return [
+        Fact(
+            kind="back_rank_weakness",
+            side=side,
+            squares=front,
+            data={
+                "escape_squares": [chess.square_name(sq) for sq in front],
+                "enemy_heavy": [chess.square_name(sq) for sq in heavy],
+            },
+        )
+    ]
 
 
 def detect_pawn_shield(board: chess.Board, side: chess.Color) -> list[Fact]:

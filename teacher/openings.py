@@ -78,7 +78,7 @@ class OpeningInfo:
 
     eco: str
     name: str
-    book_plies: int  # moves matched from the table
+    book_plies: int  # plies (half-moves) matched from the table
     deviation_san: str | None  # first move after the matched prefix
 
 
@@ -105,11 +105,12 @@ def opening_for(sans: list[str]) -> OpeningInfo | None:
 
 
 def _plural_name(info: OpeningInfo, sans: list[str]) -> str:
-    dots = "..." if (info.book_plies % 2 == 0) else "."
+    # even book_plies -> the deviation is WHITE's move (n.); odd -> Black's (n...)
+    dots = "." if (info.book_plies % 2 == 0) else "..."
     number = info.book_plies // 2 + 1
     if info.deviation_san is None:
         return f"{info.name} ({info.eco}), still in book after " \
-               f"{info.book_plies} moves"
+               f"{info.book_plies} plies"
     return (f"{info.name} ({info.eco}), left book at "
             f"{number}{dots}{info.deviation_san}")
 

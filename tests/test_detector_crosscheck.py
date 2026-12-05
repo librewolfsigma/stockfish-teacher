@@ -32,8 +32,9 @@ SEED = 20261204
 GAMES = 300
 MAX_PLIES = 40
 
-KINDS = ("castling", "outpost", "rook_open_file", "passed_pawn_push",
-         "pawn_lever", "development", "mobility_gain", "king_activity")
+KINDS = ("promotion", "castling", "outpost", "rook_open_file",
+         "passed_pawn_push", "pawn_lever", "development", "mobility_gain",
+         "king_activity")
 
 
 def _after(board: chess.Board, move: chess.Move) -> chess.Board:
@@ -45,6 +46,12 @@ def _after(board: chess.Board, move: chess.Move) -> chess.Board:
 def _rel(color: chess.Color, square: chess.Square) -> int:
     rank = chess.square_rank(square)
     return rank + 1 if color == chess.WHITE else 8 - rank
+
+
+def checker_promotion(board: chess.Board, move: chess.Move) -> bool:
+    # the promotion fact fires iff the move IS a promotion; the pawn-push
+    # fact must stay quiet for promotions (a8=Q is not a "push")
+    return move.promotion is not None
 
 
 def checker_castling(board: chess.Board, move: chess.Move) -> bool:
@@ -103,6 +110,8 @@ def checker_rook_open_file(board: chess.Board, move: chess.Move) -> bool:
 def checker_passed_push(board: chess.Board, move: chess.Move) -> bool:
     if board.piece_type_at(move.from_square) != chess.PAWN:
         return False
+    if move.promotion is not None:
+        return False  # promotions are the promotion fact's job
     color = board.turn
     after = _after(board, move)
     target = move.to_square
@@ -178,6 +187,7 @@ def checker_king_activity(board: chess.Board, move: chess.Move) -> bool:
 
 
 CHECKERS = {
+    "promotion": checker_promotion,
     "castling": checker_castling,
     "outpost": checker_outpost,
     "rook_open_file": checker_rook_open_file,
