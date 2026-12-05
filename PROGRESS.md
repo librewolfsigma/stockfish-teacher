@@ -1086,3 +1086,34 @@ the same built-in table; engine-independent table match.
 
 ### Suite
 Result recorded in the commit message.
+
+## Round 9 (2026-12-04): the scheduled task, for real
+
+### Scheduling (8th check)
+Sandbox tool still "No such tool available" (8th consecutive session).
+Instead of another retest note, this round ships the substitute: GitHub
+Actions cron - a scheduler that actually exists.
+
+### .github/workflows/schedule.yml + scripts/scheduled_review.py
+Daily cron + manual workflow_dispatch.  Steps: apt stockfish, pip
+install ., cache-restore .teacher-state, run scripts/scheduled_review.py
+(imports TEACHER_USER's latest games, summary + patterns, trends vs the
+previous snapshot, rotates the snapshot, creates/updates ONE issue
+"Scheduled teacher review").  Config via repo variables; GH token only
+for the issue post.  teacher/automation.py holds the pure helpers
+(config, rotation, markdown) - tested without network or engine.
+
+### Bug the dry-run caught
+First run crashed: the state directory did not exist yet (no cache
+restore) and save_pgn refuses to write into a missing directory - the
+runner now makedirs first; the same crash would have hit GitHub's first
+scheduled run.
+
+### Live evidence (dry-run)
+Two consecutive local runs with TEACHER_NO_POST=1: run 1 honestly said
+"no previous snapshot"; run 2 found the rotated prev_games.pgn and
+produced the full trends section.  After pushing, the workflow is
+dispatched via the API for an end-to-end GitHub run (see commit msg).
+
+### Suite
+Result recorded in the commit message.

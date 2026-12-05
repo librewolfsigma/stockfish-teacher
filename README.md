@@ -161,6 +161,18 @@ teacher report imported_games.pgn -o report.html   # open in any browser
 teacher accuracy imported_games.pgn   # score comparable to lichess.org
 ```
 
+Scheduled reviews (the real cron): this repo ships
+`.github/workflows/schedule.yml` — GitHub runs it daily, reviews the
+configured account's recent games, and creates/updates ONE issue
+("Scheduled teacher review") with summary, patterns, and trends vs the
+previous run.  Configure with repo variables `TEACHER_SITE`,
+`TEACHER_USER`, `TEACHER_GAMES` (defaults: lichess / thibault / 10);
+start manually from the Actions tab ("Run workflow").  Local dry-run:
+
+```bash
+TEACHER_NO_POST=1 TEACHER_USER=you python scripts/scheduled_review.py
+```
+
 Three conveniences for repeated use:
 
 - `--cache analysis.json` (review, patterns, drill, accuracy, report,

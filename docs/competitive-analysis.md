@@ -76,7 +76,8 @@ and open-ended chat (deliberately excluded — see the strategy note).
 | Follow-up questions | open chat (paid, 200-400 msgs/mo) | fixed commands: `why-not`, `threats`, `hint` (free, offline) |
 | Play/sparring | bot sparring | play vs strength-limited Stockfish or Maia-1500/1900 (human-like neural net) |
 | Cross-game pattern analysis | Supercoach reads 12 months of Chess.com games | YES since 2026-12-04: `teacher patterns` aggregates verified causes across games, each with replayable FEN evidence; `import --since 365` covers a year of games |
-| Personalized training plan | 15-minute daily plan | YES since 2026-12-04: `teacher plan` sequences baseline + top patterns + drill queue + focused game (no reminder scheduling yet) |
+| Personalized training plan | 15-minute daily plan | YES since 2026-12-04: `teacher plan` sequences baseline + top patterns + drill queue + focused game; scheduled delivery since 2026-12-04 via the repo's GitHub Actions cron (daily issue with summary/patterns/trends) |
+| Scheduled reminders | "we remind you" | YES since 2026-12-04: `.github/workflows/schedule.yml` runs the review daily on GitHub's cron and posts ONE issue; no third-party service, config = repo variables |
 | Drills from own mistakes | blunder training | YES since 2026-12-04: `teacher drill` replays your own weak positions; `--stats` persists per-position solve rates across sessions with an all-time summary |
 | Game import from chess sites | Chess.com native | YES since 2026-12-04: `teacher import` (lichess + chesscom, `--since` filter; the only online step) |
 | Board/GUI | web UI with arrows | CLI + static HTML report + annotated PGN export since 2026-12-04 (`teacher report` self-contained with per-move lichess deep-links; `teacher export` writes ?!/?? glyphs + verified comments, opens in any GUI); hosted interactive GUI still absent |

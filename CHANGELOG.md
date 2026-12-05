@@ -49,6 +49,12 @@ versions [SemVer](https://semver.org/).
 - `teacher summary games.pgn`: one-page overview across all games —
   label counts, overall accuracy, weakest/best game, top verified causes
   with a replayable example; deterministic, builds only on review data.
+- `.github/workflows/schedule.yml` + `scripts/scheduled_review.py` +
+  `teacher/automation.py`: a REAL scheduled review — GitHub's cron runs
+  the offline review daily and posts one issue with summary, patterns
+  and run-over-run trends (previous snapshot rotated through the
+  Actions cache); `TEACHER_NO_POST=1` gives a local dry-run; structural
+  tests pin cron/dispatch/issue-permission/cache.
 - `teacher drill --labels missed_mate` (and `walked_into_mate`): the
   review's verifiable mate flags are now first-class drill targets —
   drill the mates you missed or the walks into mate, not just blunders;
