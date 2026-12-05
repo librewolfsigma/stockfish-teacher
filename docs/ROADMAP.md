@@ -1,8 +1,10 @@
 # Roadmap — open, implementable items
 
-Status: **planning only — nothing built.** Per the maintainer's instruction,
-no item below is implemented until explicitly told to "build". Each item is
-independently shippable, test-first, and covered by the existing claims gate.
+Status: **planning document.** Round 1 (B2, B3, CI gates, C1) was built
+2026-12-05 per the maintainer's directive (see PROGRESS.md "Round 1");
+the maintainer's re-order stands: Round 2 = pipeline fixes, Round 3 =
+A1+A2 then A4, A5, A6, A3; B1 last.  The table below keeps the original
+analysis; statuses updated where an item landed.
 
 Repo state when compiled: `fba3c40` (2026-12-05). Absence of the
 engagement items verified by grep over `teacher/*.py` on that commit.
@@ -29,8 +31,8 @@ Proposed order if built: A1 → A2 → A3 → A4 → A5 → A6 (each lands green
 | # | Item | Source | Notes | Size |
 |---|------|--------|-------|------|
 | B1 | **Static HTML report** — single-file, no-server rendering of review / patterns / plan with board diagrams and verified-fact footnotes | `docs/competitive-analysis.md` line 67: "Remaining gaps … the web/HTML report surface (planned)"; gap plan item 5 | the one remaining planned gap; "a rendering layer, not a new brain"; synergy: A1–A6 feed it directly | large |
-| B2 | **Engine version in `CacheKey`** | `PROGRESS.md` line 1250, "Deferred (audit medium)" | changes the persisted cache format; needs invalidation/migration decision + its own test round | small-medium, touching |
-| B3 | **Label-threshold tuning study** — win% cutoffs (5/10/20/30) are documented placeholders, stricter than Lichess 5/10/15 | `README.md` "Known limitations" | distribution study over seeded games, then a documented decision: keep-stricter (current stance) or align with Lichess | medium |
+| B2 | ✅ **DONE 2026-12-05** — engine identity + schema version in `CacheKey`; pre-schema caches ignored | `PROGRESS.md` line 1250, "Deferred (audit medium)" | committed 2a96476 (round 1); `AnalysisCache.key_for()` requires `engine=`; file format `{schema, entries}` | done |
+| B3 | ✅ **DONE 2026-12-05** — thresholds aligned to Lichess 5/10/15 win%-points, source quoted verbatim; distribution before/after pasted in PROGRESS.md | `README.md` "Known limitations" | committed in round 1; guard re-check radius 10→2; best/good stay as teaching tiers below the published line | done |
 
 Previous gap list status (for the record): site import, cross-game verified
 pattern report, blunder drills, Lichess-compatible accuracy — **built and
@@ -43,7 +45,7 @@ unprovable text).
 
 | # | Item | Source | Options |
 |---|------|--------|---------|
-| C1 | **macOS job vs GitHub arm64 runner capacity** | `PROGRESS.md` line 592 + CI #12: macos fails on runner acquisition / arm64 capacity — **infrastructure, not our code** (this corrects an earlier note that called it a "casing defect"; the casing bug was the long-fixed Windows `shutil.which()` issue) | pin a more available label (e.g. `macos-13`), add a rerun/continue-on-error policy, or accept and document — maintainer's call |
+| C1 | ✅ **DONE 2026-12-05** — keep `macos-latest` (macos-13 retired by GitHub December 2025; the "arm64 capacity" theory was never proven and the pin option was wrong), add `timeout-minutes: 30` | maintainer's Round 1 directive | done — ci.yml updated, yaml-parsed and locally verified | done |
 
 ## Round rules (unchanged)
 

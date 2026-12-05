@@ -1249,3 +1249,94 @@ Files touched: `teacher/features/king.py`, `teacher/features/tactics.py`,
   independent checker.
 - Deferred (audit medium): engine version in CacheKey -- it changes the
   persisted cache format and needs its own test round.
+
+## Round 1 (2026-12-05): trust gates — cache identity, Lichess-aligned thresholds, CI gate 4, C1 — test-first, NO features
+
+Directive: maintainer's Round 1 = B2 (cache identity), B3 (thresholds,
+quote the source), CI gates, C1 (macos timeout); stop after the round;
+the A-series (engagement/presentation) stays untouched until Round 2
+clears.  Repo state at start: 3d41392.
+
+Baseline (hidden-Stockfish suite on 3d41392): `256 passed, 73 skipped in
+57.11s`, 0 failed.
+
+- B2 (cache identity): `CacheKey` = (fen, limit_kind, limit_value,
+  multipv, engine, schema); `AnalysisCache.key_for()` REQUIRES `engine=`
+  (an engine-blind call is a TypeError, so it cannot come back silently);
+  `Engine.identity()` returns the UCI "id name" captured at the handshake
+  ("Stockfish 17.1" for the recovered binary); `FileAnalysisCache` writes
+  `{"schema": 2, "entries": {...}}` and a file from ANY other schema —
+  including the pre-schema flat format, whose keys carried no engine
+  identity — loads as empty.  Old failure mode pinned in tests: a cache
+  written by one Stockfish build was served to another, silently mixing
+  evals across builds (labels already flip between builds; README
+  "Known limitations" documents the flip).
+  - tests/test_round1_trust.py (10 tests): engine/schema isolation of
+    entries, engine-blind TypeError, pre-schema file ignored,
+    wrong-schema file ignored, roundtrip keeps engine in the key, save
+    writes the schema header, analyse_cached isolates two stub engines on
+    a shared cache, UCI identity is engine-backed.
+  - Suites after B2: hidden `265 passed, 74 skipped in 55.40s` (0
+    failed); engine-backed `335 passed, 4 skipped in 394.15s`
+    (Stockfish 17.1) with the UCI-identity test passing.
+- B3 (thresholds aligned to the published standard): source verified
+  verbatim — lichess-org/lila modules/tree/src/main/Advice.scala:
+  `winningChanceJudgements = List(.3 -> Advice.Judgement.Blunder, .2 ->
+  Advice.Judgement.Mistake, .1 -> Advice.Judgement.Inaccuracy)` on the
+  [-1,1] winning-chances scale (sister project scalachess
+  core/src/main/scala/eval.scala); win% = (1 + chances)/2, so 0.1/0.2/0.3
+  chance drops are 5/10/15 points on the 0-100 win% scale.  config.py is
+  now inaccuracy >= 5, mistake >= 10, blunder >= 15 win%-points; the
+  "best" (<3) and "good" (<5) tiers are this project's teaching
+  vocabulary BELOW the published inaccuracy line, with the 3-point split
+  documented in config.py as the one remaining arbitrary boundary.
+  guard.py GUARD_RADIUS 10 -> 2 (boundaries now sit 5 points apart at
+  10/15; a radius of 10 covered the whole ladder and would re-check
+  everything).
+  - Distribution evidence — the SAME evals labelled twice (old ladder
+    frozen, new ladder from config), so the delta is thresholds alone:
+    scripts/threshold_distribution.py, engine identity "Stockfish 17.1",
+    depth 12, seed 20261205, 12 random-play games, 960 played moves, 955
+    unique FENs:
+      median loss  : 11.5 win%-points
+      BEFORE (5/10/20/30): best:293 (30.5%)  good:158 (16.5%)  inaccuracy:166 (17.3%)  mistake:62 (6.5%)  blunder:281 (29.3%)
+      AFTER  (3/5/10/15) : best:188 (19.6%)  good:105 (10.9%)  inaccuracy:158 (16.5%)  mistake:95 (9.9%)  blunder:414 (43.1%)
+      relabels: good->inaccuracy 158, best->good 105, inaccuracy->mistake 95,
+                inaccuracy->blunder 71, mistake->blunder 62
+      weak moves total: before 509 -> after 667 (53.0% -> 69.5%)
+    (random-play games are blunder-heavy by nature; the matrix is monotone
+    — every old label moves to the same-or-worse new label, which is the
+    expected shape of a strictly tighter ladder.)
+  - README: "Known limitations" bullet rewritten (aligned, no longer
+    "placeholders"); the sample-output block was re-captured from a real
+    run via scripts/capture_readme_sample.py — under the published line
+    Qh5?! is a legitimate inaccuracy (a 5-9 point loss), which the old
+    placeholder ladder called "best".  test_readme_labels now allows
+    quiet moves anywhere in best/good/inaccuracy and still forbids
+    mistake/blunder slander — facts, not exact wording.  test_export's
+    round-trip now counts plain moves by label instead of a hardcoded
+    number.
+- CI gate 4: the tactical-detector randomized cross-check
+  (tests/test_tactics_crosscheck.py, 300 seeded games, ~48 s) runs as a
+  named step in the `gates` job.  FAIL-first re-demonstrated on a
+  deliberately broken tree (detect_fork forced to `return []`):
+    `FAILED tests/test_tactics_crosscheck.py::test_tactical_detectors_match_independent_checkers`
+    `1 failed in 48.18s`
+  tree restored, then:
+    `1 passed in 47.90s`
+  Gates 1/2/3/5 (file modes, runner labels, claims) were already wired in
+  the "CI gates round" with FAIL→PASS demos; all three scripts re-run
+  locally this round: `mode gate: OK (13 executable files)`, `runner-label
+  gate: OK (2 workflow files checked)`, `claims gate: OK`.
+- C1: the macos job keeps `macos-latest` (macos-13 was retired by GitHub
+  in December 2025 — the job sat queued forever, which is why it could
+  never acquire a runner; the earlier "runner capacity" phrasing was
+  wrong about the mechanism) and gains `timeout-minutes: 30`.  ci.yml
+  parsed and checked: jobs [test, gates, nosf, macos, windows,
+  packaging], gates steps include the new cross-check gate, macos
+  timeout 30.
+- Final suites on the Round 1 tree (both modes, after every fix above):
+  hidden-Stockfish `265 passed, 74 skipped in 55.38s` (0 failed);
+  engine-backed `335 passed, 4 skipped in 351.72s` (Stockfish 17.1,
+  0 failed).  Round 1 stops here per the directive; Round 2 (pipeline
+  fixes) awaits the maintainer's go.

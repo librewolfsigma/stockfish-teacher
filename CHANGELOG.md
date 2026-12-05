@@ -8,6 +8,16 @@ versions [SemVer](https://semver.org/).
 
 ### Added
 
+- Round 1 (trust round, 2026-12-05): cache keys carry the engine's UCI
+  identity plus a schema version, and on-disk caches from any other
+  schema are ignored (`teacher/cache.py`, `teacher/filecache.py`);
+  label thresholds aligned with Lichess's published judgement cutoffs —
+  inaccuracy >= 5, mistake >= 10, blunder >= 15 win%-points (`Advice.scala`,
+  quoted verbatim in `teacher/config.py`); guard re-check radius 10 -> 2
+  win%-points to fit the tighter boundary spacing; the tactical-detector
+  randomized cross-check runs as a named CI gate step; the macOS job
+  keeps `macos-latest` (macos-13 is retired) and gains `timeout-minutes:
+  30`.
 - Eval-instability guard (`teacher/guard.py`): borderline mistake/blunder
   labels are re-checked at DEEP_TIME_S (3 s); deeper search wins, no
   threshold values changed, escalation counts logged.
