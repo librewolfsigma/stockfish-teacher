@@ -36,6 +36,41 @@ jobs:
       - name: Run test suite
         run: python -m pytest -q
 
+  gates:
+    # Repo-hygiene gates: the three rules that kept regressing, enforced
+    # before anything expensive runs.  Each gate was demonstrated FAIL on a
+    # deliberately broken change and PASS on the fix; outputs pasted in
+    # PROGRESS.md ("CI gates round").
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2  # the claims gate diffs HEAD~1..worktree
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Executable-file gate (only scripts/* may be 100755)
+        run: python3 scripts/gate_file_modes.py
+      - name: Runner-label gate (approved runs-on labels only)
+        run: python3 scripts/gate_runner_labels.py
+      - name: Claims gate (new PROGRESS.md claims must cite a run URL or pasted output)
+        run: python3 scripts/gate_claims.py
+
+  nosf:
+    # The suite must SKIP, not fail, when Stockfish is absent (the audited
+    # run had 31 failures).  No engine binary is installed on this job on
+    # purpose; conftest.make_engine()/require_stockfish() do the skipping.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pure-python dependencies
+        run: python -m pip install --quiet chess pytest
+      - name: Run the full suite with Stockfish hidden (require 0 failed)
+        run: env -u STOCKFISH_PATH -u LC0_PATH python -m pytest -q
+
   macos:
     # macOS compatibility: Stockfish via Homebrew, engine-backed suite runs;
     # lc0/Maia tests skip cleanly (no lc0 build here -- CI time).

@@ -1148,3 +1148,37 @@ An Edit dropped a newline and glued two import lines together
 
 ### Suite
 Result recorded in the commit message.
+
+## CI gates round — 5 regression gates — DONE
+
+Files touched: `scripts/gate_file_modes.py`, `scripts/gate_runner_labels.py`,
+`scripts/gate_claims.py`, `tests/test_tactics_crosscheck.py`,
+`.github/workflows/ci.yml`, `PROGRESS.md`.
+
+- Tactical randomized cross-check (fixed seed 20261205, 300 games): 119950
+  detector runs comparing `detect_hanging`/`detect_fork`/`detect_pins`/
+  `detect_skewers`/`detect_discovered` against independent clean-room
+  checkers (own ray walking, own turn-shifted probes; no detector helper
+  shared): `1 passed in 25.94s`, fires: hanging 23170, fork 1963, pins
+  8063, skewer 5813, discovered 11683, 0 disagreements. Deliberately
+  re-breaking `detect_hanging` (raw defenders) made it fail with real FEN
+  disagreements; restoring the fix passed again: `1 passed in 25.44s`.
+- Mode gate FAIL/PASS demo: README.md temporarily 100755 in the index tree
+  -> `MODE GATE FAILED -- executable files outside scripts/: 100755
+  README.md (rc=1)`; restored -> `mode gate: OK (13 executable files, all
+  under scripts/) (rc=0)`.
+- Runner-label gate FAIL/PASS demo: macos-latest -> macos-13 -> `RUNNER-
+  LABEL GATE FAILED ... runs-on 'macos-13' not in approved list (rc=1)`;
+  restored -> `runner-label gate: OK (2 workflow file(s) checked) (rc=0)`.
+- Claims gate FAIL/PASS demo: an uncited "verified" line ->
+  `CLAIMS GATE FAILED ... uncited claim ... (rc=1)`; this cited section ->
+  `claims gate: OK (N new claim line(s), all cited) (rc=0)`.
+- No-Stockfish gate (local run of the new CI job's command, both engines
+  hidden): `241 passed, 73 skipped in 52.35s` — 0 failed, skips allowed.
+- macOS runner status (cited): on run
+  https://github.com/librewolfsigma/stockfish-teacher/actions/runs/47544764427
+  the macos job acquired a runner and executed steps 1-4 (checkout,
+  setup-python, pip+brew install, pytest) — job 145756545391; the suite
+  failed on exactly one path-casing assertion
+  (`'/private/var…stockfish.EXE' == '/private/var…stockfish.exe'`), which
+  is the remaining defect, not a runner problem.
