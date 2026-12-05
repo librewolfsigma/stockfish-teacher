@@ -1117,3 +1117,34 @@ dispatched via the API for an end-to-end GitHub run (see commit msg).
 
 ### Suite
 Result recorded in the commit message.
+
+## Round 10 (2026-12-04): the daily issue works for you now
+
+### Scheduling (9th check)
+Sandbox tool: still "No such tool available".  The GitHub cron from
+round 9 remains the scheduled task and ran successfully again on
+dispatch this round (see commit msg).
+
+### drill-queue (the scheduled issue's action section)
+teacher/drill.queue_report: top actionable positions with FENs, played
+vs engine best and the verified cause - what to replay TODAY without
+opening an interactive session.  New CLI `drill-queue`; the scheduled
+report gains a "Drill queue for today" section, and "Drill progress
+(all-time)" whenever .teacher-state/drill_stats.json exists.
+
+### trends per-opening accuracy
+trends_report compares mean accuracy per detected opening for openings
+present in BOTH batches; openings new to the batch are listed as new.
+Pure review-data arithmetic; deterministic.
+
+### play --stats
+teacher/playstats.py: append-only JSON of finished games; all-time
+record per opponent bucket (win/loss/draw, points %).  Wired as
+`teacher play --stats play_stats.json`.
+
+### Dev bug
+An Edit dropped a newline and glued two import lines together
+(`find_stockfishfrom`) - caught by the parser smoke check, fixed.
+
+### Suite
+Result recorded in the commit message.

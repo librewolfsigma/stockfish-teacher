@@ -48,8 +48,16 @@ def test_report_markdown_sections() -> None:
     assert "## Summary" in md and "summary over 1 game(s)" in md
     assert "## Patterns" in md and "pattern report" in md
     assert "first run" in md  # no trends yet -> honest placeholder
+    assert "## Drill queue" not in md  # optional sections stay absent
+    assert "## Drill progress" not in md
     md2 = build_report_markdown("lichess", "thibault", 10, "s", "p",
                                 "trends: old vs new")
     assert "## Trends vs the previous scheduled run" in md2
     assert "trends: old vs new" in md2
+    md3 = build_report_markdown("lichess", "thibault", 10, "s", "p", None,
+                                drill_queue_text="drill queue: 3",
+                                drill_stats_text="all-time play record")
+    assert "## Drill queue for today" in md3 and "drill queue: 3" in md3
+    assert "## Drill progress (all-time)" in md3
+    assert "all-time play record" in md3
     assert ISSUE_TITLE == "Scheduled teacher review"

@@ -169,6 +169,7 @@ def play_interactive(
     path: str | None = None,
     maia_weights: str | None = None,
     comment: bool = True,
+    stats_path: str | None = None,
 ) -> None:
     """Human vs the chosen opponent in the terminal, PGN printed at the end."""
     opponent_label = f"Maia-{elo} (lc0, nodes 1)" if opponent == "maia" else f"Stockfish at Elo {elo}"
@@ -189,3 +190,11 @@ def play_interactive(
     )
     print(game)
     sys.stdout.flush()
+    if stats_path is not None:
+        from .playstats import load_stats, record_result, save_stats, stats_text
+        stats = record_result(
+            load_stats(stats_path), game.headers["Result"], player_color,
+            {"maia": "Maia"}.get(opponent, "Stockfish"), elo)
+        save_stats(stats, stats_path)
+        print(f"recorded {game.headers['Result']} in {stats_path}")
+        print(stats_text(stats))

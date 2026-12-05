@@ -66,6 +66,11 @@ def build_drills(
     for entry in entries:
         if not _selected(entry, labels):
             continue
+        if entry.classification.label in ("best", "good"):
+            # the engine deemed the played move (eval-)equivalent to best:
+            # a "find the better move" drill would contradict itself even
+            # when a faster mate existed (it still carries the flag)
+            continue
         board = chess.Board(entry.fen_before)
         best = (entry.best_line_before.moves[0]
                 if entry.best_line_before and entry.best_line_before.moves
@@ -89,6 +94,27 @@ def build_drills(
             is_black=entry.is_black,
         ))
     return drills
+
+
+def queue_report(games: list[list[ReviewEntry]],
+                 labels: tuple[str, ...] = ("missed_mate", "blunder"),
+                 limit: int = 5) -> str:
+    """The actionable drill queue for a batch: what to replay today."""
+    entries = [entry for game in games for entry in game]
+    drills = build_drills(entries, labels=labels)
+    lines = [f"drill queue: {len(drills)} actionable position(s) "
+             f"(labels: {','.join(labels)}), showing top {min(limit, len(drills))}"]
+    for index, drill in enumerate(drills[:limit], start=1):
+        side = "Black" if drill.is_black else "White"
+        lines.append(f"- #{index} [{drill.label}] move {drill.move_number} "
+                     f"({side}): played {drill.san}, best {drill.best_san}")
+        lines.append(f"  FEN: {drill.fen_before}")
+        if drill.explanation:
+            lines.append(f"  why: {drill.explanation}")
+    if not drills:
+        lines.append("- nothing to drill: no weak move with a better engine "
+                     "move in this batch")
+    return "\n".join(lines)
 
 
 def ask_once(drill: Drill, reply_text: str) -> tuple[bool, str]:

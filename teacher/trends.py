@@ -9,7 +9,21 @@ from __future__ import annotations
 
 from .accuracy import game_accuracy
 from .explain import ReviewEntry
+from .openings import opening_for
 from .patterns import pattern_counts, weak_moves
+
+
+def _accuracy_by_opening(games: list[list[ReviewEntry]]) -> dict[str, float]:
+    """Mean Lichess-formula accuracy per detected opening."""
+    buckets: dict[str, list[float]] = {}
+    for entries in games:
+        info = opening_for([e.san for e in entries])
+        if info is None:
+            continue
+        buckets.setdefault(f"{info.name} ({info.eco})", []).append(
+            game_accuracy(entries))
+    return {name: sum(accs) / len(accs)
+            for name, accs in buckets.items()}
 
 
 def _batch_stats(games: list[list[ReviewEntry]]) -> dict:
@@ -63,6 +77,19 @@ def trends_report(old: list[list[ReviewEntry]],
         for kind in kinds[:6]:
             was, now = old_counts.get(kind, 0), new_counts.get(kind, 0)
             lines.append(f"- {kind}: {was} -> {now}")
+    openings_old = _accuracy_by_opening(old)
+    openings_new = _accuracy_by_opening(new)
+    shared = sorted(set(openings_old) & set(openings_new))
+    if shared:
+        lines.append("per-opening accuracy (old -> new, shared openings):")
+        for name in shared:
+            was, now = openings_old[name], openings_new[name]
+            lines.append(f"- {name}: {was:.1f}% -> {now:.1f}% "
+                         f"{_arrow(now - was, lower_is_better=False)}")
+    only_new = sorted(set(openings_new) - set(openings_old))
+    if only_new:
+        lines.append("new in this batch: " + ", ".join(
+            f"{name} {openings_new[name]:.1f}%" for name in only_new))
     lines.append("every number comes from the offline review of both "
                  "batches; nothing left the machine.")
     return "\n".join(lines)

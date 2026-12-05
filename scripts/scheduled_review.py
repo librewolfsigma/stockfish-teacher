@@ -60,13 +60,23 @@ def main() -> int:
           "--games", str(games), "--out", new_pgn])
     summary = _run([sys.executable, "-m", "teacher.cli", "summary", new_pgn])
     patterns = _run([sys.executable, "-m", "teacher.cli", "patterns", new_pgn])
+    drill_queue = _run([sys.executable, "-m", "teacher.cli", "drill-queue",
+                        new_pgn, "--labels", "missed_mate,blunder",
+                        "--limit", "5"])
     old = old_snapshot_path(STATE_DIR)
     trends = None
     if old is not None and os.path.abspath(old) != os.path.abspath(new_pgn):
         trends = _run([sys.executable, "-m", "teacher.cli", "trends",
                        old, new_pgn])
+    stats_path = os.path.join(STATE_DIR, "drill_stats.json")
+    drill_stats = None
+    if os.path.exists(stats_path):
+        from teacher.drill import load_stats, stats_summary
+        drill_stats = stats_summary(load_stats(stats_path))
     rotate_snapshot(STATE_DIR, new_pgn)
-    body = build_report_markdown(site, user, games, summary, patterns, trends)
+    body = build_report_markdown(site, user, games, summary, patterns,
+                                 trends, drill_queue_text=drill_queue,
+                                 drill_stats_text=drill_stats)
     if os.environ.get("TEACHER_NO_POST") == "1":
         print(body)
         return 0

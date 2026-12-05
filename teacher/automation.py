@@ -45,7 +45,9 @@ def rotate_snapshot(state_dir: str, new_pgn: str) -> None:
 
 def build_report_markdown(site: str, user: str, games: int,
                           summary_text: str, patterns_text: str,
-                          trends_text: str | None) -> str:
+                          trends_text: str | None,
+                          drill_queue_text: str | None = None,
+                          drill_stats_text: str | None = None) -> str:
     """The issue body: fenced sections, every claim from the offline CLI."""
     parts = [
         f"# Scheduled teacher review",
@@ -66,6 +68,12 @@ def build_report_markdown(site: str, user: str, games: int,
         patterns_text,
         "```",
     ]
+    if drill_queue_text is not None:
+        parts += ["", "## Drill queue for today", "", "```text",
+                  drill_queue_text, "```"]
+    if drill_stats_text is not None:
+        parts += ["", "## Drill progress (all-time)", "", "```text",
+                  drill_stats_text, "```"]
     if trends_text is not None:
         parts += [
             "",

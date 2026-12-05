@@ -55,6 +55,16 @@ versions [SemVer](https://semver.org/).
   and run-over-run trends (previous snapshot rotated through the
   Actions cache); `TEACHER_NO_POST=1` gives a local dry-run; structural
   tests pin cron/dispatch/issue-permission/cache.
+- `teacher drill-queue games.pgn`: the actionable queue without the
+  interactive session — top positions with FENs, played vs engine best
+  and the verified cause (default labels missed_mate,blunder).  The
+  scheduled issue now embeds this queue, plus the all-time drill
+  progress when a drill_stats.json lives in the state directory.
+- `teacher trends`: per-opening accuracy comparison (shared openings
+  old -> new; new openings listed honestly as new).
+- `teacher play --stats play_stats.json`: every finished game is
+  appended to a small JSON file and the all-time record per opponent is
+  printed (win/loss/draw, points %).
 - `teacher drill --labels missed_mate` (and `walked_into_mate`): the
   review's verifiable mate flags are now first-class drill targets —
   drill the mates you missed or the walks into mate, not just blunders;

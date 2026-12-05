@@ -30,7 +30,7 @@ from .bestmove import DEFAULT_DEPTH, bestmove_text
 from .config import find_stockfish
 from .cache import AnalysisCache
 from .doctor import package_version, run as doctor_run
-from .drill import build_drills, run_session
+from .drill import build_drills, queue_report, run_session
 from .engine import Engine
 from .explain import format_report, review_pgn_all
 from .export import export_to_file
@@ -105,6 +105,7 @@ def cmd_play(args: argparse.Namespace) -> int:
         path=args.engine_path,
         maia_weights=args.weights,
         comment=not args.no_comment,
+        stats_path=args.stats,
     )
     return 0
 
@@ -230,6 +231,17 @@ def cmd_bestmove(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_drill_queue(args: argparse.Namespace) -> int:
+    labels = tuple(label.strip() for label in args.labels.split(",")
+                   if label.strip())
+    with Engine() as engine:
+        reviews, cache = _review_with_cache(args, engine)
+        if cache is not None:
+            cache.save()
+    print(queue_report(reviews, labels=labels, limit=args.limit))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="teacher", description=__doc__.splitlines()[0])
     parser.add_argument("--version", action="version",
@@ -271,6 +283,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--weights", default=None, help="explicit maia-<elo>.pb.gz path")
     p.add_argument("--no-comment", action="store_true",
                    help="skip per-move comments during play")
+    p.add_argument("--stats", default=None, metavar="FILE",
+                   help="append the result to a play-stats JSON file and "
+                        "print the all-time record (e.g. play_stats.json)")
     p.set_defaults(func=cmd_play)
 
     p = sub.add_parser("doctor",
@@ -380,6 +395,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--depth", type=int, default=DEFAULT_DEPTH,
                    help=f"search depth (default {DEFAULT_DEPTH})")
     p.set_defaults(func=cmd_bestmove)
+
+    p = sub.add_parser("drill-queue",
+                       help="the actionable drill queue for a batch "
+                            "(top positions with FENs, no interactivity)")
+    p.add_argument("pgn")
+    p.add_argument("--labels", default="missed_mate,blunder",
+                   help="comma-separated labels or mate flags "
+                        "(default missed_mate,blunder)")
+    p.add_argument("--limit", type=int, default=5,
+                   help="how many positions to show (default 5)")
+    p.add_argument("--cache", default=None, metavar="FILE",
+                   help="persistent JSON analysis cache")
+    p.set_defaults(func=cmd_drill_queue)
     return parser
 
 
