@@ -258,6 +258,12 @@ def verify(fact, board: chess.Board, pre_board: chess.Board | None = None) -> st
         if pre_board is None or len(fact.squares) < 2:
             return "partial"
         played = chess.Move(fact.squares[0], fact.squares[1])
+        if played not in pre_board.legal_moves \
+                and chess.square_rank(fact.squares[1]) in (0, 7):
+            # promotion capture (e.g. cxb8=B): every promotion piece is
+            # equally legal here; any one of them reaches the same board
+            played = chess.Move(fact.squares[0], fact.squares[1],
+                                promotion=chess.QUEEN)
         if played not in pre_board.legal_moves:
             return "bad"
         after = pre_board.copy(stack=False)
