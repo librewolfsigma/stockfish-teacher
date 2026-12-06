@@ -138,6 +138,10 @@ KIND_TEMPLATES: dict[str, str] = {
     "doubled_rooks": "your rooks are doubled on the {line} {line_kind}",
     "long_diagonal_bishop": ("your bishop controls the {diagonal} diagonal "
                              "({attacked} squares along it)"),
+    "blocked_own_bishop": ("it blocks your own bishop on {bishop} with the "
+                           "pawn on {pawn}"),
+    "edge_retreat": ("it retreats the {piece} from {from} to the rim ({to}) "
+                     "although it was not attacked"),
     "fork": "{side_name} has a fork: the {piece} on {square} attacks {targets}.",
     "pin_absolute": "{side_poss} {pinned} is pinned against the king by the piece on {pinner}.",
     "pin_relative": "{side_poss} {pinned} is pinned to the {shield} by the piece on {pinner}.",

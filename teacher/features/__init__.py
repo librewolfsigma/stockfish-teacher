@@ -40,6 +40,8 @@ FACT_ORDER = {
     "rook_on_seventh": 23,
     "doubled_rooks": 24,
     "long_diagonal_bishop": 25,
+    "blocked_own_bishop": 26,
+    "edge_retreat": 27,
 }
 
 # Fact kinds that describe a DANGER for the side they are about (as opposed
@@ -65,6 +67,8 @@ DANGER_KINDS = {
     "rook_on_seventh",
     "doubled_rooks",
     "long_diagonal_bishop",
+    "blocked_own_bishop",
+    "edge_retreat",
 }
 
 

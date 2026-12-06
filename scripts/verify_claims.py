@@ -331,6 +331,46 @@ def verify(fact, board: chess.Board, pre_board: chess.Board | None = None) -> st
         return ("ok" if piece is not None and piece.piece_type
                 == chess.BISHOP and piece.color == fact.side and on_diag
                 and along == d["attacked"] and along >= 5 else "bad")
+    if fact.kind == "blocked_own_bishop":
+        if pre_board is None or len(fact.squares) < 2:
+            return "partial"
+        pawn_sq, bishop_sq = fact.squares[0], fact.squares[1]
+        after_pawn = board.piece_at(pawn_sq)
+        bishop = board.piece_at(bishop_sq)
+        if (after_pawn is None or after_pawn.piece_type != chess.PAWN
+                or after_pawn.color != fact.side or bishop is None
+                or bishop.piece_type != chess.BISHOP
+                or bishop.color != fact.side):
+            return "bad"
+        if pawn_sq not in board.attacks(bishop_sq):
+            return "bad"
+        between = chess.SquareSet(chess.between(bishop_sq, pawn_sq))
+        if any(board.piece_at(t) for t in between):
+            return "bad"  # not the first blocker
+        if pre_board.piece_type_at(pawn_sq) is not None:
+            return "bad"  # not a pawn advance to an empty square
+        if any(pre_board.piece_at(t) for t in between):
+            return "bad"  # the diagonal was already blocked
+        return "ok"
+    if fact.kind == "edge_retreat":
+        if pre_board is None or len(fact.squares) < 2:
+            return "partial"
+        from_sq, to_sq = fact.squares[0], fact.squares[1]
+        mover = pre_board.turn
+        piece = pre_board.piece_type_at(from_sq)
+        if piece is None or piece in (chess.KING, chess.PAWN):
+            return "bad"
+        if pre_board.is_capture(chess.Move(from_sq, to_sq)):
+            return "bad"
+        f_from, f_to = chess.square_file(from_sq), chess.square_file(to_sq)
+        if not (2 <= f_from <= 5) or f_to not in (0, 7):
+            return "bad"
+        if pre_board.is_attacked_by(not mover, from_sq):
+            return "bad"
+        landed = board.piece_at(to_sq)
+        return ("ok" if landed is not None
+                and landed.piece_type == piece
+                and landed.color == fact.side else "bad")
     return "partial"
 
 

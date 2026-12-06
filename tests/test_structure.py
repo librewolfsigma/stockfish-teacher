@@ -8,8 +8,10 @@ from __future__ import annotations
 import chess
 
 from teacher.features.structure import (
+    blocked_own_bishop,
     detect,
     doubled_rooks,
+    edge_retreat,
     long_diagonal_bishop,
     pawn_structure_change,
     pin_change,
@@ -19,7 +21,8 @@ from teacher.features.structure import (
 from teacher.templates import KIND_TEMPLATES
 
 S3_KINDS = ("trade_quality", "pawn_structure_change", "pin_change",
-            "rook_on_seventh", "doubled_rooks", "long_diagonal_bishop")
+            "rook_on_seventh", "doubled_rooks", "long_diagonal_bishop",
+            "blocked_own_bishop", "edge_retreat")
 
 
 def test_templates_exist_for_all_structure_kinds() -> None:
@@ -320,3 +323,86 @@ def test_trade_quality_negative_quiet_move_with_engine_reply() -> None:
     reply = chess.Move.from_uci("g8f6")  # any reply: the trap fired anyway
     assert trade_quality(after, mv, reply) is None
     assert detect(after, mv, reply) == []
+
+
+# --- S2.3 cluster-driven: blocked_own_bishop ---------------------------------
+
+def test_blocked_own_bishop_positive() -> None:
+    # g2 bishop, open diagonal; f2-f3 lands a pawn directly on it
+    pre = chess.Board("4k3/8/8/8/8/8/3PPPB1/4K3 w - - 0 1")
+    after = pre.copy()
+    mv = after.parse_san("f3")
+    after.push(mv)
+    fact = blocked_own_bishop(after, mv)
+    assert fact is not None and fact.kind == "blocked_own_bishop"
+    assert fact.data["pawn"] == "f3"
+    assert fact.data["bishop"] == "g2"
+
+
+def test_blocked_own_bishop_negative_blocked_further_out() -> None:
+    # c1 bishop's diagonal is ALREADY blocked by the d2 pawn; e2-e3 lands
+    # BEYOND the first blocker -> the bishop gains no new blocker
+    pre = chess.Board("4k3/8/8/8/8/8/2PPP3/2B1K3 w - - 0 1")
+    after = pre.copy()
+    mv = after.parse_san("e3")
+    after.push(mv)
+    assert blocked_own_bishop(after, mv) is None
+
+
+def test_blocked_own_bishop_negative_knight_move() -> None:
+    pre = chess.Board("4k3/8/8/8/8/5N2/3PPPB1/4K3 w - - 0 1")
+    after = pre.copy()
+    mv = after.parse_san("Ng5")
+    after.push(mv)
+    assert blocked_own_bishop(after, mv) is None
+
+
+def test_blocked_own_bishop_black_mirror() -> None:
+    # black e4 bishop, open f5 square; f7-f5 lands a pawn on it
+    pre = chess.Board("4k3/5p2/8/8/4b3/8/8/4K3 b - - 0 1")
+    after = pre.copy()
+    mv = after.parse_san("f5")
+    after.push(mv)
+    fact = blocked_own_bishop(after, mv)
+    assert fact is not None and fact.side == chess.BLACK
+    assert fact.data["pawn"] == "f5" and fact.data["bishop"] == "e4"
+
+
+# --- S2.3 cluster-driven: edge_retreat ---------------------------------------
+
+def test_edge_retreat_positive_unforced() -> None:
+    # rook d4 -> h4: central file to the rim, nothing attacking d4
+    pre = chess.Board("4k3/8/8/8/3R4/8/8/4K3 w - - 0 1")
+    after = pre.copy()
+    mv = after.parse_san("Rh4")
+    after.push(mv)
+    fact = edge_retreat(after, mv)
+    assert fact is not None and fact.data["to"] == "h4"
+    assert fact.side == chess.WHITE
+
+
+def test_edge_retreat_negative_forced() -> None:
+    # the rook on d4 is attacked by the e5 pawn: the rim move is forced
+    pre = chess.Board("4k3/8/8/4p3/3R4/8/8/4K3 w - - 0 1")
+    after = pre.copy()
+    mv = after.parse_san("Rh4")
+    after.push(mv)
+    assert edge_retreat(after, mv) is None
+
+
+def test_edge_retreat_negative_central_to_central() -> None:
+    pre = chess.Board("4k3/8/8/8/3R4/8/8/4K3 w - - 0 1")
+    after = pre.copy()
+    mv = after.parse_san("Rd2")
+    after.push(mv)
+    assert edge_retreat(after, mv) is None
+
+
+def test_edge_retreat_black_mirror() -> None:
+    pre = chess.Board("4k3/8/8/3r4/8/8/8/4K3 b - - 0 1")
+    after = pre.copy()
+    mv = after.parse_san("Ra5")
+    after.push(mv)
+    fact = edge_retreat(after, mv)
+    assert fact is not None and fact.side == chess.BLACK
+    assert fact.data["to"] == "a5"

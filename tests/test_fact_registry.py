@@ -43,6 +43,8 @@ REGISTRY: dict[str, str] = {
     "rook_on_seventh": "test_structure.py",
     "doubled_rooks": "test_structure.py",
     "long_diagonal_bishop": "test_structure.py",
+    "blocked_own_bishop": "test_structure.py",
+    "edge_retreat": "test_structure.py",
     "back_rank_weakness": "test_features_king.py",
     "missing_pawn_shield": "test_features_king.py",
     "open_file_near_king": "test_features_king.py",

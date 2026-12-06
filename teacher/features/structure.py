@@ -271,12 +271,83 @@ def long_diagonal_bishop(board: chess.Board, move: chess.Move) -> Fact | None:
     )
 
 
+
+
+def blocked_own_bishop(board: chess.Board, move: chess.Move) -> Fact | None:
+    """blocked_own_bishop (exact definition): a NON-capturing pawn move
+    that places a pawn on a square that lies on an own bishop's diagonal
+    with no piece between bishop and pawn (the pawn becomes the bishop's
+    first blocker) AND the bishop had an open diagonal there before the
+    move.  side is the mover: blocking your own bishop is a harm."""
+    piece = board.piece_at(move.to_square)
+    if piece is None or piece.piece_type != chess.PAWN:
+        return None
+    color = _reconstruct(board, move).turn
+    before = _reconstruct(board, move)
+    if before.piece_type_at(move.to_square) is not None:
+        return None  # not a pawn advance to an empty square
+    for s, p in board.piece_map().items():
+        if p.piece_type != chess.BISHOP or p.color != color:
+            continue
+        if move.to_square not in board.attacks(s):
+            continue  # the bishop does not attack the pawn's square
+        # first blocker from the bishop toward the pawn?
+        blocked_now = False
+        for t in chess.SquareSet(chess.between(s, move.to_square)):
+            if board.piece_at(t) is not None:
+                blocked_now = False
+                break
+            blocked_now = True
+        if not blocked_now and chess.SquareSet(chess.between(s, move.to_square)):
+            continue
+        was_open = all(before.piece_at(t) is None
+                       for t in chess.SquareSet(chess.between(s, move.to_square)))
+        if was_open:
+            return Fact(
+                kind="blocked_own_bishop", side=color,
+                squares=[move.to_square, s],
+                data={"pawn": chess.square_name(move.to_square),
+                      "bishop": chess.square_name(s)},
+            )
+    return None
+
+
+def edge_retreat(board: chess.Board, move: chess.Move) -> Fact | None:
+    """edge_retreat (exact definition): a non-capture move of a piece
+    (not king, not pawn) from a central file (c..f) to an edge file (a or
+    h) where the piece was NOT attacked before the move — a voluntary
+    tempo loss to the rim.  side is the mover (a harm for the mover)."""
+    color = _reconstruct(board, move).turn
+    before = _reconstruct(board, move)
+    if before.is_capture(move):  # judged on the PRE-move board (see
+        return None              # trade_quality's after-board trap)
+    piece = before.piece_type_at(move.from_square)
+    if piece is None or piece in (chess.KING, chess.PAWN):
+        return None
+    f_from = chess.square_file(move.from_square)
+    f_to = chess.square_file(move.to_square)
+    if not (2 <= f_from <= 5):
+        return None
+    if f_to not in (0, 7):
+        return None
+    if before.is_attacked_by(not color, move.from_square):
+        return None  # a forced retreat, not a voluntary rim trip
+    return Fact(
+        kind="edge_retreat", side=color,
+        squares=[move.from_square, move.to_square],
+        data={"piece": chess.piece_name(piece),
+              "from": chess.square_name(move.from_square),
+              "to": chess.square_name(move.to_square)},
+    )
+
+
 def detect(board: chess.Board, move: chess.Move,
            reply: chess.Move | None = None) -> list[Fact]:
     """All structure facts for the played move (deterministic order)."""
     out: list[Fact] = []
     for fn in (trade_quality, pawn_structure_change, pin_change,
-               rook_on_seventh, doubled_rooks, long_diagonal_bishop):
+               rook_on_seventh, doubled_rooks, long_diagonal_bishop,
+               blocked_own_bishop, edge_retreat):
         fact = fn(board, move) if fn is not trade_quality \
             else fn(board, move, reply)
         if fact is not None:
