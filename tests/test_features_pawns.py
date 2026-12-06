@@ -1,6 +1,8 @@
 """Pawn-structure detector tests (positive + negative hand-built positions)."""
 from __future__ import annotations
 
+import chess
+
 from positions import build
 from teacher.features import collect_facts, facts_of_kind
 
@@ -59,3 +61,28 @@ def test_doubled_negative_single_pawn() -> None:
     # 6k1/8/8/8/4P3/8/8/4K3 w - - 0 1  -- one pawn per file
     board, facts = analyse({"e1": "K", "e4": "P", "g8": "k"})
     assert facts_of_kind(facts, "doubled_pawns") == []
+
+
+# --- Black mirrors (S1.3: every pawn fact kind must be checked for Black) ---
+
+def test_passed_pawn_black_mirror() -> None:
+    board, facts = analyse({"e8": "k", "e5": "p", "a2": "P", "b2": "P",
+                            "e1": "K"})
+    black = [f for f in facts_of_kind(facts, "passed_pawn")
+             if f.side == chess.BLACK]
+    assert any(f.data["square"] == "e5" for f in black)
+
+
+def test_isolated_pawn_black_mirror() -> None:
+    board, facts = analyse({"e8": "k", "d5": "p", "a2": "P", "e1": "K"})
+    black = [f for f in facts_of_kind(facts, "isolated_pawn")
+             if f.side == chess.BLACK]
+    assert any(f.data["square"] == "d5" for f in black)
+
+
+def test_doubled_pawns_black_mirror() -> None:
+    board, facts = analyse({"e8": "k", "d6": "p", "d5": "p", "a2": "P",
+                            "e1": "K"})
+    black = [f for f in facts_of_kind(facts, "doubled_pawns")
+             if f.side == chess.BLACK]
+    assert any(f.data.get("file") == "d" or f.squares for f in black)

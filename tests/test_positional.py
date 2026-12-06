@@ -40,7 +40,7 @@ CASES = {
           {"passed_pawn_push": {"square": "d6", "was_passed": True}}),
     "H": ("8/5pk1/6p1/8/8/6P1/5PK1/8 w - - 0 1",
           "g2f3",
-          {"king_activity": {"before": 2, "after": 1}}),
+          {"king_activity": {"before": 2, "after": 1, "from_square": "g2"}}),
     "I": ("4k3/pp3ppp/8/8/8/N7/PPP2PPP/4K3 w - - 0 1",
           "a3c4",
           {"mobility_gain": {"piece": "knight", "before": 3, "after": 7}}),
@@ -116,3 +116,51 @@ def test_board_not_mutated() -> None:
         snapshot = board.fen()
         positional_reasons(board, chess.Move.from_uci(uci))
         assert board.fen() == snapshot, f"board mutated for move {uci}"
+
+
+# --- explicit kind-name coverage (S1.3 registry: pawn_lever_one/many) -------
+
+def test_pawn_lever_one_kind_white() -> None:
+    board = chess.Board("r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2P2N2/"
+                        "PP1P1PPP/RNBQK2R w KQkq - 1 5")
+    move = board.parse_san("d4")
+    facts = positional_reasons(board, move)
+    levers = [f for f in facts if f.kind == "pawn_lever"]
+    assert levers, [f.kind for f in facts]
+    lever = levers[0]
+    assert lever.side == chess.WHITE and lever.data["target_squares"] == ["e5"]
+    # one target -> the pawn_lever_one wording tier (template split)
+    from teacher.templates import POSITIONAL_TEMPLATES
+    assert "pawn_lever_one" in POSITIONAL_TEMPLATES
+    assert "pawn_lever_many" in POSITIONAL_TEMPLATES
+
+
+def test_pawn_lever_black_mirror() -> None:
+    # black pawn c7-c5 attacks BOTH white pawns b4 and d4: pawn_lever_many
+    # must be attributed to Black (the mover), not to White
+    pre = chess.Board("k7/2p5/8/8/1P1P4/8/8/K7 b - - 0 1")
+    move = pre.parse_san("c5")
+    facts = positional_reasons(pre, move)
+    levers = [f for f in facts if f.kind == "pawn_lever"
+              and f.side == chess.BLACK]
+    assert levers, [f.kind for f in facts]
+    lever = levers[0]
+    # two targets -> the pawn_lever_many wording tier
+    assert sorted(lever.data["target_squares"]) == ["b4", "d4"]
+    assert len(lever.data["target_squares"]) >= 2
+
+
+def test_passed_pawn_push_created_kind() -> None:
+    # before d5xe6: the enemy e6 pawn made d5 not-passed; after the capture
+    # the pawn on e6 is passed -> passed_pawn_push_created (not _push)
+    pre = chess.Board("4k3/8/4p3/3P4/8/8/8/4K3 w - - 0 1")
+    move = pre.parse_san("dxe6")
+    facts = positional_reasons(pre, move)
+    pushed = [f for f in facts if f.kind == "passed_pawn_push"]
+    assert pushed, [f.kind for f in facts]
+    assert pushed[0].side == chess.WHITE
+    assert pushed[0].data["square"] == "e6"
+    # the pass was CREATED by this move (it was blocked before)
+    assert pushed[0].data["was_passed"] is False
+    from teacher.templates import POSITIONAL_TEMPLATES
+    assert "passed_pawn_push_created" in POSITIONAL_TEMPLATES

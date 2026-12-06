@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""S1.2 engine-as-oracle audit: check sampled facts against Stockfish.
+
+A DIFFERENT method from the detectors: for each sampled tactical fact the
+claimed move/exchange is actually PLAYED on the board and the resulting
+position is evaluated by Stockfish at depth 12.  The oracle never reads
+teacher.features.
+
+Oracle semantics and tolerances (stated on purpose):
+  mate_in_1    the mating move is played; the engine must report a mate
+               score of 0 (checkmate on the board).
+  mate_threat  after the null-move pass the engine must report that the
+               side to move is being mated ("score mate -", N >= 1).
+  hanging      the cheapest attacker captures the victim; the engine's
+               depth-12 eval of that position (which already includes the
+               recapture) must not be worse for the attacker than
+               (victim_value - attacker_value) - TOL, with TOL = 150 cp
+               (quiet-move noise and deep-continuation effects).
+  fork         the strongest forked capture is played; the engine's
+               depth-12 eval must not drop more than TOL_FORK = 250 cp
+               below the pre-move eval (forks can sacrifice: the claim is
+               "two valuable targets", not "immediate net win").
+  trapped      like hanging, with the same 150 cp tolerance.
+  positional   report-only: no engine verdict exists for these claims.
+"""
+from __future__ import annotations
+
+import argparse
+import random
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import chess  # noqa: E402
+
+from teacher.config import PIECE_VALUES, REVIEW_TIME_S  # noqa: E402
+from teacher.engine import Engine  # noqa: E402
+from teacher.explain import review_pgn_all  # noqa: E402
+
+SEED = 20261206
+ORACLE_DEPTH = 12
+TOL = 150          # cp: engine noise / continuation effects (hanging, trapped)
+TOL_FORK = 250     # cp: forks may sacrifice, the claim is the two targets
+SAMPLE = 200
+
+
+def _cp(analysis, color: chess.Color) -> int:
+    """Engine eval in cp from `color`'s point of view (mate scores clamp)."""
+    line = analysis.lines[0]
+    if line.mate is not None:
+        sign = 1 if line.mate > 0 else -1
+        return sign * 10000
+    cp = line.cp or 0
+    return cp if color == chess.WHITE else -cp
+
+
+def _eval(engine, board: chess.Board, color: chess.Color) -> int:
+    return _cp(engine.analyse(board, depth=ORACLE_DEPTH), color)
+
+
+def oracle_check(fact, board: chess.Board, engine) -> tuple[str, str]:
+    """('agreed'|'disagreed'|'reported'|'error', detail) for one fact."""
+    enemy = not fact.side
+    d = fact.data
+    sq0 = fact.squares[0] if fact.squares else None
+    if fact.kind == "mate_in_1":
+        after = board.copy(stack=False)
+        after.push(fact.evidence[0])
+        if not after.is_checkmate():
+            return "disagreed", "played move is not checkmate"
+        info = engine.analyse(after, depth=ORACLE_DEPTH)
+        return ("agreed", "") if info.lines[0].mate == 0 else \
+            ("disagreed", f"engine score on mate: mate={info.lines[0].mate}")
+    if fact.kind == "mate_threat":
+        passed = board.copy(stack=False)
+        passed.push(chess.Move.null())
+        info = engine.analyse(passed, depth=ORACLE_DEPTH)
+        line = info.lines[0]
+        mated = line.mate is not None and (
+            (line.mate < 0) == (passed.turn == chess.WHITE))
+        return ("agreed", "") if mated else \
+            (f"disagreed", f"engine sees no forced mate: mate={line.mate}")
+    if fact.kind == "hanging":
+        victim = board.piece_at(sq0)
+        attackers = sorted(board.attackers(enemy, sq0),
+                           key=lambda s: PIECE_VALUES[board.piece_type_at(s)])
+        if victim is None or not attackers:
+            return "error", "no victim or no attacker on board"
+        attacker_sq = attackers[0]
+        att_val = PIECE_VALUES[board.piece_type_at(attacker_sq)]
+        expected = PIECE_VALUES[victim.piece_type] - att_val
+        before = _eval(engine, board, fact.side)
+        cap = chess.Move(attacker_sq, sq0)
+        after = board.copy(stack=False)
+        after.push(cap)
+        swing = _eval(engine, after, fact.side) - before
+        ok = swing >= expected - TOL
+        return (("agreed", "") if ok else
+                (f"disagreed",
+                 f"swing {swing} < expected {expected} - {TOL} "
+                 f"(attacker={board.piece_at(attacker_sq).symbol()})"))
+    if fact.kind == "fork":
+        piece = board.piece_at(sq0)
+        if piece is None or piece.color != fact.side:
+            return "error", "fork piece missing"
+        reach = board.copy(stack=False)
+        king = reach.king(enemy)
+        if king is not None:
+            reach.remove_piece_at(king)
+        targets = []
+        for t_sq, t_piece in board.piece_map().items():
+            if t_piece.color != enemy:
+                continue
+            if t_sq in reach.attacks(sq0) or (
+                    t_piece.piece_type == chess.KING
+                    and board.is_attacked_by(fact.side, t_sq)):
+                targets.append(t_sq)
+        if len(targets) < 2:
+            return "error", "re-derived fork has <2 targets"
+        targets.sort(key=lambda s: -PIECE_VALUES[board.piece_type_at(s)])
+        cap_sq = next((t for t in targets
+                       if chess.Move(sq0, t) in board.legal_moves), None)
+        if cap_sq is None:
+            return "reported", "fork targets not legally capturable now"
+        before = _eval(engine, board, fact.side)
+        after = board.copy(stack=False)
+        after.push(chess.Move(sq0, cap_sq))
+        swing = _eval(engine, after, fact.side) - before
+        return (("agreed", "") if swing >= -TOL_FORK else
+                ("disagreed",
+                 f"best fork capture {board.san(chess.Move(sq0, cap_sq))} "
+                 f"loses {swing} cp"))
+    if fact.kind == "trapped":
+        victim = board.piece_at(sq0)
+        attackers = sorted(board.attackers(enemy, sq0),
+                           key=lambda s: PIECE_VALUES[board.piece_type_at(s)])
+        if victim is None or not attackers:
+            return "error", "no victim or no attacker on board"
+        attacker_sq = attackers[0]
+        att_val = PIECE_VALUES[board.piece_type_at(attacker_sq)]
+        expected = PIECE_VALUES[victim.piece_type] - att_val
+        before = _eval(engine, board, fact.side)
+        after = board.copy(stack=False)
+        after.push(chess.Move(attacker_sq, sq0))
+        swing = _eval(engine, after, fact.side) - before
+        return (("agreed", "") if swing >= expected - TOL else
+                ("disagreed",
+                 f"swing {swing} < expected {expected} - {TOL}"))
+    return "reported", "positional claim: no engine verdict defined"
+
+
+def _collect_facts(sample_size: int):
+    random.seed(SEED)
+    import benchmark_review
+
+    specs = list(benchmark_review.GAMES) + [
+        {"name": f"seeded-{i}", "moves": _seeded_pgn(i)}
+        for i in range(24)]
+    pool = []
+    with Engine() as engine:
+        for spec in specs:
+            entries = review_pgn_all(spec["moves"], engine,
+                                     time_s=REVIEW_TIME_S)[0]
+            for entry in entries:
+                board = chess.Board(entry.fen_after)
+                for fact in entry.facts:
+                    if fact.kind in ("hanging", "fork", "trapped",
+                                     "mate_in_1", "mate_threat"):
+                        pool.append((spec["name"], entry, fact,
+                                     board.copy(stack=False)))
+    random.shuffle(pool)
+    return pool[:sample_size]
+
+
+def _seeded_pgn(index: int) -> str:
+    board = chess.Board()
+    sans: list[str] = []
+    rng = random.Random(SEED + index)
+    while not board.is_game_over() and len(sans) < 90:
+        san = board.san(rng.choice(list(board.legal_moves)))
+        sans.append(san)
+        board.push_san(san)
+    if len(sans) < 10:
+        return '[Event "x"]\n[Result "*"]\n\n1. f3 e5 *\n'
+    parts: list[str] = []
+    for i, san in enumerate(sans):
+        if i % 2 == 0:
+            parts.append(f"{i // 2 + 1}.")
+        parts.append(san)
+    return (f'[Event "seeded-{index}"]\n[Result "*"]\n\n'
+            f"{' '.join(parts)} *\n")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sample", type=int, default=SAMPLE)
+    args = parser.parse_args()
+
+    pool = _collect_facts(args.sample)
+    stats: dict[str, dict[str, int]] = {}
+    disagreements: list[tuple[str, str, str]] = []
+    with Engine() as engine:
+        print(f"oracle: {engine.identity()} at depth {ORACLE_DEPTH}, "
+              f"TOL={TOL} cp, TOL_FORK={TOL_FORK} cp, "
+              f"sample={len(pool)} facts")
+        for name, entry, fact, board in pool:
+            verdict, detail = oracle_check(fact, board, engine)
+            stats.setdefault(fact.kind, {"agreed": 0, "disagreed": 0,
+                                         "reported": 0, "error": 0})
+            stats[fact.kind][verdict] += 1
+            if verdict == "disagreed":
+                disagreements.append(
+                    (f"{name}: {entry.san} {fact.kind} @ {entry.fen_after}",
+                     detail, entry.fen_before))
+
+    print(f"\n{'kind':<16} {'agreed':>7} {'disagree':>9} {'reported':>9} "
+          f"{'error':>7} {'rate':>7}")
+    for kind in sorted(stats):
+        s = stats[kind]
+        total = s["agreed"] + s["disagreed"]
+        rate = f"{100.0 * s['agreed'] / total:.0f}%" if total else "-"
+        print(f"{kind:<16} {s['agreed']:>7} {s['disagreed']:>9} "
+              f"{s['reported']:>9} {s['error']:>7} {rate:>7}")
+    print(f"\ndisagreements: {len(disagreements)}")
+    for line, detail, _fen in disagreements[:10]:
+        print(f"  - {line}\n      {detail}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

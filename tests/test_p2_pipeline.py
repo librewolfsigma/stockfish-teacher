@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from teacher.config import ADAPTIVE_TIME_MULTIPLIER, DEEP_TIME_S  # noqa: E402
+from teacher.config import (ADAPTIVE_TIME_MULTIPLIER, DEEP_TIME_S,  # noqa: E402
+                            PIECE_VALUES)
 from teacher.explain import review_pgn_all  # noqa: E402
 from teacher.types import Analysis, LineEval  # noqa: E402
 
@@ -281,3 +282,27 @@ def test_play_game_spawns_commentary_engine_only_when_asked(monkeypatch) -> None
     # counts are cumulative across the two runs: exactly one extra engine
     # (the commenter) was spawned for comment=True
     assert spawned["opponent"] == 2 and spawned["commenter"] == 1
+
+
+def test_material_evidence_black_mirror() -> None:
+    from teacher.features.material import detect, balance
+    from teacher.types import replay
+    # Black rook a5 captures the White knight on d5: mover = BLACK
+    before = chess.Board("7k/8/8/r2N4/8/8/8/7K b - - 0 1")
+    played = chess.Move.from_uci("a5d5")
+    assert before.is_capture(played)
+    after = before.copy()
+    after.push(played)
+    line = _line(["h1g1"], 0)
+    facts = detect(after, line=line, before=before, played=played)
+    change = [f for f in facts if f.kind == "material_change"]
+    assert change and change[0].side == chess.BLACK
+    knight = PIECE_VALUES[chess.KNIGHT]
+    assert change[0].data["delta_white_minus_black"] == -knight
+    fact = change[0]
+    assert fact.evidence[0] == played
+    board = replay(fact.data["replay_fen"], list(fact.evidence))
+    delta = (balance(board, chess.WHITE) - balance(board, chess.BLACK)) - \
+            (balance(chess.Board(fact.data["replay_fen"]), chess.WHITE)
+             - balance(chess.Board(fact.data["replay_fen"]), chess.BLACK))
+    assert delta == fact.data["delta_white_minus_black"] == -knight

@@ -173,6 +173,12 @@ def verify(fact, board: chess.Board, pre_board: chess.Board | None = None) -> st
                else 7 - chess.square_rank(square))
         return ("ok" if _passed(board, fact.side, square) and rel >= 5
                 else "bad")
+    if fact.kind == "promotion":
+        square = chess.parse_square(d["square"])
+        piece = board.piece_at(square)
+        return ("ok" if piece is not None and piece.color == fact.side
+                and piece.piece_type == chess.QUEEN
+                and chess.square_rank(square) in (0, 7) else "bad")
     if fact.kind in ("pawn_lever_one", "pawn_lever_many"):
         targets = [chess.parse_square(t) for t in d["target_squares"]]
         return ("ok" if targets and all(
