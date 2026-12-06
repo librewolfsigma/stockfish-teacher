@@ -34,10 +34,11 @@ def _entry(label="blunder", loss=25.0, before=80.0, ply=1, missed=False,
     win_after = max(0.0, before - loss)
     board = chess.Board(fen_before)
     san = "f3" if board.turn == chess.WHITE else "f6"
+    mover = board.turn
     board.push_san(san)
     return ReviewEntry(
-        ply=ply, move_number=ply, is_black=board.turn == chess.BLACK,
-        san=san, color=board.turn,
+        ply=ply, move_number=ply, is_black=mover == chess.BLACK,
+        san=san, color=mover,
         fen_before=fen_before,
         fen_after=board.fen(),
         best_line_before=LineEval(moves=[], cp=10, mate=None, depth=12),
@@ -119,11 +120,12 @@ def test_stake_level_shown_after_escalation() -> None:
 
 def _hanging_fact() -> Fact:
     # e5 is the reply's landing square (best_line_after.moves[0] = e7e5),
-    # so fact_is_causal counts it as a cause of the weak move
-    return Fact(kind="hanging", side=chess.BLACK, squares=[chess.E5],
-                pieces=["q"], evidence=[chess.Move.from_uci("e7e5")],
-                data={"square": "e5", "piece": "queen", "win": 900,
-                      "defender_count": 0, "attacker_squares": ["d6"]})
+    # so fact_is_causal counts it; side=WHITE = a White piece at risk (a
+    # danger the mover allowed -> is_danger_for(fact, entry.color))
+    return Fact(kind="hanging", side=chess.WHITE, squares=[chess.E5],
+                pieces=["p"], evidence=[chess.Move.from_uci("e7e5")],
+                data={"square": "e5", "piece": "pawn", "win": 100,
+                      "defender_count": 0, "attacker_squares": ["e5"]})
 
 
 def _arc_games(n_games: int, per_game: int = 3):
@@ -145,7 +147,7 @@ def test_no_arc_below_the_gate() -> None:
     two_games = _arc_games(2)
     assert "share this cause" not in pattern_report(two_games)
     # 3 games but the top cause occurs only 2x: below the occurrence gate
-    fork_fact = Fact(kind="fork", side=chess.BLACK, squares=[chess.E5],
+    fork_fact = Fact(kind="fork", side=chess.WHITE, squares=[chess.E5],
                      pieces=["q"], evidence=[chess.Move.from_uci("e7e5")],
                      data={"square": "e5", "win": 900})
     spread = [[_entry(facts=[_hanging_fact()])],

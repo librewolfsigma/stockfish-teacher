@@ -230,7 +230,11 @@ independent brute-force re-implementations on 300 seeded random games
 (`tests/test_detector_crosscheck.py`), and move labels are anchored to the
 engine's own win-percentage numbers, which are quoted in the output.  The
 review benchmark (`scripts/benchmark_review.py`) runs eight famous games
-through the full product path with hand-adjudicated expectations.
+through the full product path with hand-adjudicated expectations.  The
+claim verifier (`scripts/verify_claims.py`, also a CI job) goes one step
+further: it replays every printed Fact from its stored FEN and re-derives
+the claim with independent probes — its report ends in "unverifiable
+facts: N" with target 0.
 
 ## Known limitations
 

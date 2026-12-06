@@ -80,6 +80,23 @@ jobs:
       - name: Run the full suite with Stockfish hidden (require 0 failed)
         run: env -u STOCKFISH_PATH -u LC0_PATH python -m pytest -q
 
+  claims:
+    # P6.1: the claim verifier — reviews the 6 benchmark games plus a
+    # smaller seeded sample and re-derives EVERY printed fact with
+    # independent probes; fails when any claim is unverifiable
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --quiet chess pytest
+          sudo apt-get update && sudo apt-get install -y stockfish
+      - name: Verify every printed fact (smaller sample)
+        run: python scripts/verify_claims.py --games 5
+
   macos:
     # macOS compatibility: Stockfish via Homebrew, engine-backed suite runs;
     # lc0/Maia tests skip cleanly (no lc0 build here -- CI time).

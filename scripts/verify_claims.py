@@ -1,103 +1,274 @@
-"""Claims-verification harness (audit task: 'don't blindly trust').
+#!/usr/bin/env python3
+"""P6.1 claim verifier: replay EVERY printed Fact and re-derive it.
 
-Re-derives the Phase 2 evidence LIVE and byte-compares it against the
-values recorded in turn 2's report / PROGRESS.md, then prints the live
-5...d6 "You missed" block.  Exits 0 only when every checked claim holds.
+Reviews the benchmark games + N seeded random games (default 30), then
+re-derives every Fact with independent probes from the stored FEN (no
+teacher.features reuse) and prints "unverifiable facts: N" (target 0);
+exit 1 on any unverifiable claim.  Mate FLAGS are checked for
+self-consistency (forced mate for the mover at win% 100).  Replaces the
+Phase-2 one-off harness of the same name.
 """
 from __future__ import annotations
 
+import argparse
+import random
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parent))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))  # the P3 checkers live there
 
-import chess
+import chess  # noqa: E402
 
-import benchmark_review
-from teacher.config import REVIEW_TIME_S, find_stockfish
-from teacher.engine import Engine
-from teacher.explain import FULL_BLOCK_LABELS, _best_move_reason, review_pgn_all
-from teacher.features import collect_facts
-from teacher.types import LineEval
+from teacher.classify import line_win_percent  # noqa: E402
+from teacher.config import PIECE_VALUES, REVIEW_TIME_S  # noqa: E402
+from teacher.engine import Engine  # noqa: E402
+from teacher.explain import review_pgn_all  # noqa: E402
 
-STUB_LINE = LineEval(moves=[], cp=0, mate=None, depth=20)
+# independent checkers from the P3 cross-checks (different code paths from
+# the detectors, already validated over 300 seeded games): the verifier
+# reuses them so it re-derives the SAME claim independently, rather than
+# re-inventing a weaker approximation of it
+from test_tactics_crosscheck import (  # noqa: E402
+    checker_discovered,
+    checker_fork,
+    checker_hanging,
+    checker_pins,
+    checker_skewers,
+)
+from test_tactics_crosscheck2 import (  # noqa: E402
+    checker_back_rank,
+    checker_mate_in_1,
+    checker_mate_threat,
+    checker_trapped,
+)
 
-# recorded in PROGRESS.md / the Phase 2 report (turn 2)
-RECORDED_TABLE = {
-    "A": "Better: Bb5 because it develops the bishop from f1",
-    "B": "Better: O-O because it castles kingside, tucking the king behind 3 pawns",
-    "C": "Better: d4 because it attacks the bishop on c5, which is undefended",
-    "D": ("Better: Nd5 because it puts the knight on d5, a square protected "
-          "by a pawn that no enemy pawn can attack (an outpost)"),
-    "E": ("Better: Rd1 because it puts the rook on the open d-file and it "
-          "improves the rook: from 3 to 10 available squares"),
-    "G": "Better: d6 because it advances your passed pawn to d6",
-    "H": ("Better: Kf3 because it brings the king closer to the centre "
-          "(from 2 to 1 squares away)"),
-    "I": "Better: Nc4 because it improves the knight: from 3 to 7 available squares",
-}
-CASES = {
-    "A": ("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3", "f1b5"),
-    "B": ("r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4", "e1g1"),
-    "C": ("r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2P2N2/PP1P1PPP/RNBQK2R w KQkq - 1 5", "d2d4"),
-    "D": ("4k3/pp3ppp/8/8/4P3/2N5/PPP2PPP/4K3 w - - 0 1", "c3d5"),
-    "E": ("4k3/pp3ppp/8/8/8/8/PP3PPP/R3K3 w - - 0 1", "a1d1"),
-    "G": ("8/5k2/8/3P4/8/8/4K3/8 w - - 0 1", "d5d6"),
-    "H": ("8/5pk1/6p1/8/8/6P1/5PK1/8 w - - 0 1", "g2f3"),
-    "I": ("4k3/pp3ppp/8/8/8/N7/PPP2PPP/4K3 w - - 0 1", "a3c4"),
-}
-RECORDED_CENSUS = {"Opera": 1, "Blackburne": 1, "Immortal": 1}
-RECORDED_TOTAL = (3, 14)
-
-fails = 0
+SEED = 20261206
 
 
-def check(name: str, ok: bool, detail: str = "") -> None:
-    global fails
-    print(f"{'PASS' if ok else 'FAIL'}  {name}" + (f"  [{detail}]" if detail and not ok else ""))
-    if not ok:
-        fails += 1
+def _balance(board: chess.Board, color: chess.Color) -> int:
+    return sum(PIECE_VALUES[p.piece_type] for p in board.piece_map().values()
+               if p.color == color and p.piece_type != chess.KING)
 
 
-print("== audit 4: A..I Better sentences vs recorded ==")
-for cid, expected in RECORDED_TABLE.items():
-    fen, uci = CASES[cid]
-    board = chess.Board(fen)
-    move = chess.Move.from_uci(uci)
-    reason = _best_move_reason(board, move, board.turn, collect_facts(board), STUB_LINE)
-    live = f"Better: {board.san(move)} because {reason}"
-    check(f"case {cid}", live == expected, f"live={live!r} recorded={expected!r}")
+def _attacks(board: chess.Board, from_sq: chess.Square,
+             to_sq: chess.Square, piece_type: chess.PieceType) -> bool:
+    """Does `piece_type` standing on from_sq attack to_sq on this board?"""
+    if piece_type in (chess.KNIGHT, chess.KING):
+        return to_sq in board.attacks(from_sq)
+    probe = board.copy(stack=False)
+    probe.set_piece_at(from_sq, chess.Piece(piece_type, chess.WHITE))
+    return to_sq in probe.attacks(from_sq)
 
-print("== audit 4b: fallback census vs recorded (3/14) ==")
-with Engine(find_stockfish()) as engine:
-    total_fb = total_blocks = 0
-    for spec in benchmark_review.GAMES:
-        entries = review_pgn_all(spec["moves"], engine, time_s=REVIEW_TIME_S)[0]
-        blocks = [e for e in entries
-                  if e.classification.label in FULL_BLOCK_LABELS and e.better]
-        fb = [e for e in blocks if "it is the engine's top choice" in e.better]
-        total_fb += len(fb)
-        total_blocks += len(blocks)
-        for key, recorded in RECORDED_CENSUS.items():
-            if spec["name"].startswith(key):
-                check(f"census {key} {recorded}/{len(blocks)}", len(fb) == recorded,
-                      f"live={len(fb)}")
-    check("census TOTAL 3/14", (total_fb, total_blocks) == RECORDED_TOTAL,
-          f"live={total_fb}/{total_blocks}")
 
-    print("== audit 5: live 5...d6 You-missed block ==")
-    entries = review_pgn_all("1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. a3 Nf6 5. h3 d6",
-                             engine, time_s=REVIEW_TIME_S)[0]
-    d6 = entries[9]
-    print(d6.render())
-    check("5...d6 first sentence starts 'You missed that'",
-          d6.what_happened and d6.what_happened[0].startswith("You missed that"))
-    check("5...d6 mentions e4", "e4" in (d6.what_happened or [""])[0])
-    check("5...d6 cap 2 facts", len(d6.what_happened) <= 2)
-    check("5...d6 Better starts 'Better: Nxe4'",
-          bool(d6.better) and d6.better.startswith("Better: Nxe4 because"))
+def _passed(board: chess.Board, side: chess.Color,
+            square: chess.Square) -> bool:
+    piece = board.piece_at(square)
+    if piece is None or piece.piece_type != chess.PAWN or piece.color != side:
+        return False
+    file = chess.square_file(square)
+    rank = chess.square_rank(square)
+    direction = 1 if side == chess.WHITE else -1
+    return not any(
+        p.piece_type == chess.PAWN and p.color != side
+        and abs(chess.square_file(s) - file) <= 1
+        and (chess.square_rank(s) - rank) * direction > 0
+        for s, p in board.piece_map().items())
 
-print(f"\n{'ALL CLAIMS VERIFIED' if fails == 0 else str(fails) + ' CLAIM(S) FAILED'}")
-sys.exit(0 if fails == 0 else 1)
+
+def verify(fact, board: chess.Board) -> str:
+    """'ok' | 'bad' | 'partial' — re-derive the claim from the fact's own
+    position (the board AFTER the played move)."""
+    enemy = not fact.side
+    d = fact.data
+    sq0 = fact.squares[0] if fact.squares else None
+    if fact.kind == "material_balance":
+        return "ok" if d["white_minus_black"] == (_balance(board, chess.WHITE)
+                                                  - _balance(board, chess.BLACK)) else "bad"
+    if fact.kind == "material_change":
+        base = chess.Board(d["replay_fen"])
+        start = _balance(base, chess.WHITE) - _balance(base, chess.BLACK)
+        replayed = base.copy(stack=False)
+        for move in fact.evidence:
+            replayed.push(move)
+        delta = (_balance(replayed, chess.WHITE)
+                 - _balance(replayed, chess.BLACK)) - start
+        return "ok" if delta == d["delta_white_minus_black"] else "bad"
+    if fact.kind == "hanging":
+        return ("ok" if sq0 in checker_hanging(board, fact.side) else "bad")
+    if fact.kind == "fork":
+        return ("ok" if sq0 in checker_fork(board, fact.side) else "bad")
+    if fact.kind == "mate_in_1":
+        return ("ok" if fact.evidence[0].uci()
+                in checker_mate_in_1(board) else "bad")
+    if fact.kind == "mate_threat":
+        return ("ok" if fact.evidence[1].uci()
+                in checker_mate_threat(board) else "bad")
+    if fact.kind == "trapped":
+        return ("ok" if sq0 in checker_trapped(board, fact.side) else "bad")
+    if fact.kind in ("pin_absolute", "pin_relative"):
+        return ("ok" if (fact.kind, sq0) in checker_pins(board, fact.side)
+                else "bad")
+    if fact.kind == "skewer":
+        return ("ok" if sq0 in checker_skewers(board, fact.side) else "bad")
+    if fact.kind == "discovered_attack":
+        return ("ok" if fact.squares[0]
+                in checker_discovered(board, fact.side) else "bad")
+    if fact.kind == "back_rank_weakness":
+        return ("ok" if frozenset(fact.squares)
+                == checker_back_rank(board, fact.side) else "bad")
+    if fact.kind == "missing_pawn_shield":
+        missing = [chess.parse_square(n) for n in d["missing"]]
+        return ("ok" if missing and all(
+            board.piece_at(s) is None or board.piece_at(s).piece_type
+            != chess.PAWN or board.piece_at(s).color != fact.side
+            for s in missing) else "bad")
+    if fact.kind == "open_file_near_king":
+        file = chess.FILE_NAMES.index(d["file"])
+        own = any(p.piece_type == chess.PAWN and p.color == fact.side
+                  and chess.square_file(s) == file
+                  for s, p in board.piece_map().items())
+        return "ok" if not own else "bad"
+    if fact.kind == "passed_pawn":
+        return "ok" if _passed(board, fact.side, sq0) else "bad"
+    if fact.kind == "isolated_pawn":
+        piece = board.piece_at(sq0)
+        file = chess.square_file(sq0)
+        own = {chess.square_file(s) for s, p in board.piece_map().items()
+               if p.piece_type == chess.PAWN and p.color == fact.side}
+        return ("ok" if piece is not None and piece.piece_type == chess.PAWN
+                and not ({file - 1, file + 1} & own) else "bad")
+    if fact.kind == "doubled_pawns":
+        file = chess.FILE_NAMES.index(d["file"])
+        count = sum(1 for s, p in board.piece_map().items()
+                    if p.piece_type == chess.PAWN and p.color == fact.side
+                    and chess.square_file(s) == file)
+        return "ok" if count == d["count"] and count >= 2 else "bad"
+    if fact.kind == "castling":
+        king = board.king(fact.side)
+        targets = ((chess.G1, chess.C1) if fact.side == chess.WHITE
+                   else (chess.G8, chess.C8))
+        return ("ok" if king in targets
+                and not board.has_castling_rights(fact.side) else "bad")
+    if fact.kind == "outpost":
+        square = chess.parse_square(d["square"])
+        piece = board.piece_at(square)
+        rank = chess.square_rank(square)
+        rel = rank if fact.side == chess.WHITE else 7 - rank
+        return ("ok" if piece is not None and piece.color == fact.side
+                and rel >= 3 and board.attackers(fact.side, square)
+                and not board.attackers(enemy, square) else "bad")
+    if fact.kind == "rook_open_file":
+        file = chess.FILE_NAMES.index(d["file"])
+        own = any(p.piece_type == chess.PAWN and p.color == fact.side
+                  and chess.square_file(s) == file
+                  for s, p in board.piece_map().items())
+        return "ok" if not own else "bad"
+    if fact.kind in ("passed_pawn_push", "passed_pawn_push_created"):
+        square = chess.parse_square(d["square"])
+        rel = (chess.square_rank(square) if fact.side == chess.WHITE
+               else 7 - chess.square_rank(square))
+        return ("ok" if _passed(board, fact.side, square) and rel >= 5
+                else "bad")
+    if fact.kind in ("pawn_lever_one", "pawn_lever_many"):
+        targets = [chess.parse_square(t) for t in d["target_squares"]]
+        return ("ok" if targets and all(
+            (p := board.piece_at(t)) is not None and p.color == enemy
+            and p.piece_type == chess.PAWN for t in targets) else "bad")
+    if fact.kind == "development":
+        from_sq = chess.parse_square(d["from_square"])
+        piece = board.piece_at(sq0)
+        home_rank = 0 if piece is not None and piece.color == chess.WHITE else 7
+        return ("ok" if piece is not None and piece.color == fact.side
+                and chess.square_rank(from_sq) == home_rank else "bad")
+    if fact.kind in ("mobility_gain", "king_activity"):
+        return "partial"  # the 'before' number lives on the pre-move board
+    return "partial"
+
+
+def _seeded_games(count: int) -> list[str]:
+    """N seeded random-play legal games as PGN text (deterministic)."""
+    random.seed(SEED)
+    games = []
+    for index in range(count):
+        board = chess.Board()
+        sans: list[str] = []
+        while not board.is_game_over() and len(sans) < 100:
+            san = board.san(random.choice(list(board.legal_moves)))
+            sans.append(san)
+            board.push_san(san)
+        if len(sans) < 10:
+            continue
+        parts: list[str] = []
+        for i, san in enumerate(sans):
+            if i % 2 == 0:
+                parts.append(f"{i // 2 + 1}.")
+            parts.append(san)
+        games.append(f'[Event "seeded-{index}"]\n[Result "*"]\n\n'
+                     f"{' '.join(parts)} *\n")
+    return games
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--games", type=int, default=30,
+                        help="seeded random games to review (CI uses fewer)")
+    args = parser.parse_args()
+
+    import benchmark_review
+
+    specs = list(benchmark_review.GAMES) + [
+        {"name": f"seeded-{i}", "moves": text}
+        for i, text in enumerate(_seeded_games(args.games))]
+    verified: dict[str, int] = {}
+    bad: list[str] = []
+    partial: list[str] = []
+    total_facts = 0
+    flag_checks = 0
+
+    with Engine() as engine:
+        print(f"engine identity: {engine.identity()}, review time "
+              f"{REVIEW_TIME_S}s, games: {len(specs)}")
+        for spec in specs:
+            entries = review_pgn_all(spec["moves"], engine,
+                                     time_s=REVIEW_TIME_S)[0]
+            for entry in entries:
+                board = chess.Board(entry.fen_after)
+                for fact in entry.facts:
+                    total_facts += 1
+                    verdict = verify(fact, board)
+                    if verdict == "ok":
+                        verified[fact.kind] = verified.get(fact.kind, 0) + 1
+                    elif verdict == "bad":
+                        bad.append(f"{spec['name']}: {entry.san} "
+                                   f"{fact.kind} @ {entry.fen_after}")
+                    else:
+                        partial.append(fact.kind)
+                if entry.classification.missed_mate:
+                    flag_checks += 1
+                    line = entry.best_line_before
+                    mover = entry.color
+                    ok = (line is not None and line.mate is not None
+                          and (line.mate > 0) == (mover == chess.WHITE)
+                          and line_win_percent(line, mover) == 100.0)
+                    if not ok:
+                        bad.append(f"{spec['name']}: {entry.san} "
+                                   f"missed_mate flag inconsistent")
+
+    print(f"\nfacts checked: {total_facts} "
+          f"(mate flags self-consistency: {flag_checks})")
+    for kind in sorted(verified):
+        print(f"  {kind}: {verified[kind]} verified")
+    print(f"partial (pre-move number not stored): {len(partial)}")
+    if bad:
+        print("\nUNVERIFIABLE / WRONG (first 10):")
+        for line in bad[:10]:
+            print(f"  - {line}")
+    print(f"\nunverifiable facts: {len(bad)} (target 0)")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

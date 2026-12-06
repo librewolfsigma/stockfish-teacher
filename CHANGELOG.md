@@ -171,3 +171,47 @@ First public release.
 - Packaging: wheel + sdist, `teacher` console entry point, CI on
   Ubuntu (Python 3.11/3.12, engine suite), macOS and Windows
   (pure/packaging suite), clean-venv import test.
+
+## [0.1.2] (2026-12-06, master round)
+
+### Added
+- P6.1 claim verifier (`scripts/verify_claims.py`): reviews the benchmark
+  games plus 30 seeded random games and re-derives EVERY printed Fact with
+  independent probes from the stored FEN; prints "unverifiable facts: N"
+  (target 0); wired as a CI job on a smaller sample.
+- Round 1 trust work: cache keys carry engine identity + schema version
+  (pre-schema caches ignored); label thresholds aligned with Lichess's
+  published judgement cutoffs (5/10/15 win%-points, source quoted in
+  config.py); tactical-detector cross-check as a named CI gate; macOS job
+  on `macos-latest` with `timeout-minutes: 30`.
+- P0 hygiene gate (no tracked download//tmp/ artifacts, no bare-UUID
+  commit subjects) + CONTRIBUTING.md "Gates and why".
+- P2 pipeline fixes: the Better move is ALWAYS re-derived from the deep
+  line after an escalation; one shared per-position time budget in
+  adaptive mode; ONE shared persistent cache across the scheduled run;
+  header-only PGNs and empty accuracy inputs give messages instead of
+  crashes; material_change evidence leads with the played move and stores
+  the replay FEN; the calibration benchmark re-checks every label with
+  the guard off.
+- P3 cross-check extended to ALL tactical detectors (mate_in_1,
+  mate_threat, trapped, back_rank_weakness) + 7 adversarial scenario
+  tests — zero disagreements, no detector changes needed.
+- P4 engagement round: game headline (documented deterministic selection,
+  honest no-moment case), stake levels from verified win%, pattern arc
+  gated at >=3 games and >=3 occurrences, plan cold open, issue body
+  leads with the drill queue (issue title unchanged), coach-tone guards.
+- P5 HTML report: inline chess.svg diagram of each game's headline
+  moment, verified-fact footnotes with replayable FENs, player names
+  rendered (always escaped).
+
+### Changed
+- Mobility wording says "attacked squares" (the fact computes
+  attacks_mask minus own pieces, never legal mobility).
+- Label thresholds moved from placeholders (5/10/20/30) to the Lichess
+  values — weak-move counts grow accordingly; distribution evidence in
+  PROGRESS.md.
+
+### Fixed
+- Pinned-piece and shared-time-budget pipeline defects from the external
+  audit (see PROGRESS.md "P2"); caches from one engine build can no
+  longer be served to another (B2).

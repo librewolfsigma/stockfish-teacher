@@ -4,8 +4,12 @@ This is the middle ground between the CLI and a hosted web app (the #1
 remaining Froggy gap): ONE .html file, no server, no external assets,
 opens in any browser.  It shows what the CLI already proved -- labels,
 win% drops, the Lichess-formula accuracy, the verified pattern report --
-plus a per-move table.  Everything is html-escaped; every number comes
-from the review itself; no timestamps so output is deterministic.
+plus a per-move table, an inline chess.svg diagram of each game's
+headline moment (B1; python-chess ships chess.svg, no new dependency)
+and per-game verified-fact footnotes carrying the replayable FEN.
+Everything dynamic is html-escaped (player names, SAN, fact strings,
+title); every number comes from the review itself; no timestamps so
+output is deterministic.
 """
 from __future__ import annotations
 
@@ -13,9 +17,10 @@ import html
 import os
 
 import chess
+import chess.svg
 
 from .accuracy import accuracy_report
-from .explain import ReviewEntry
+from .explain import ReviewEntry, _headline_entry
 from .patterns import pattern_report
 
 _CSS = """
@@ -45,6 +50,8 @@ tr:nth-child(even) { background: var(--card); }
 .l-mistake { color: #b05e00; }
 .l-blunder { color: #b02020; font-weight: 600; }
 .note { color: var(--muted); font-size: .85rem; }
+.diagram { margin: .75rem 0; }
+.diagram svg { max-width: 100%; height: auto; }
 @media (max-width: 640px) { .card { min-width: 45%; } }
 """
 
@@ -105,7 +112,8 @@ def _move_rows(entries: list[ReviewEntry]) -> str:
     return "\n".join(rows)
 
 
-def _game_section(index: int, entries: list[ReviewEntry]) -> str:
+def _game_section(index: int, entries: list[ReviewEntry],
+                  headers: dict | None = None) -> str:
     if not entries:
         return ""
     accuracy = _mean_accuracy(entries)
@@ -116,18 +124,67 @@ def _game_section(index: int, entries: list[ReviewEntry]) -> str:
     opening_html = (f" &middot; <b>Opening:</b> "
                     f"{html.escape(info.name)} ({info.eco})"
                     if info else "")
+    players = ""
+    if headers:
+        # player names come from the PGN headers: user-controlled text,
+        # always escaped (the <script> test guards this)
+        players = (f"<p class='note'><b>White:</b> "
+                   f"{html.escape(str(headers.get('White', '?')))} &middot; "
+                   f"<b>Black:</b> {html.escape(str(headers.get('Black', '?')))}"
+                   f"</p>")
+    top = _headline_entry(entries)
+    diagram = ""
+    caption = ""
+    if top is not None:
+        # B1 board diagram of the headline moment: python-chess's chess.svg
+        # renders from the FEN -- the SVG is machine-generated (no user
+        # text inside) and inlined, so the file stays self-contained
+        svg = chess.svg.board(chess.Board(top.fen_before), size=300)
+        dots = "…" if top.is_black else "."
+        caption = (f"<p class='note'>Headline moment: move "
+                   f"{html.escape(str(top.move_number))}{dots} "
+                   f"{html.escape(top.san)} "
+                   f"({html.escape(top.classification.label)})</p>")
+        diagram = f"<div class='diagram'>{svg}</div>"
+    footnotes = _fact_footnotes(entries)
     return (
         f"<h2>Game {index + 1}</h2>"
+        f"{players}"
         f"<p><b>Accuracy (Lichess formula):</b> {accuracy:.1f}% &middot; "
         f"<b>Moves:</b> {len(entries)} &middot; "
         f"<b>Weak moves:</b> {weak}"
         f"{opening_html}</p>"
+        f"{diagram}{caption}"
         f"<div class='tablewrap'><table>"
         "<tr><th>Move</th><th>Played</th><th>Label</th><th>Win% before"
         "</th><th>Win% after</th><th>Drop</th><th>Engine best</th></tr>"
         f"{_move_rows(entries)}"
         "</table></div>"
+        f"{footnotes}"
     )
+
+
+def _fact_footnotes(entries: list[ReviewEntry]) -> str:
+    """Per-game verified-fact footnotes (B1): one line per Fact with its
+    replayable FEN.  FENs and kind names are machine-shaped but still
+    escaped; the list is omitted when a game has no weak moves."""
+    items = []
+    for e in entries:
+        if e.classification.label not in ("inaccuracy", "mistake", "blunder"):
+            continue
+        dots = "…" if e.is_black else "."
+        for fact in e.facts:
+            squares = ", ".join(chess.square_name(sq)
+                                for sq in fact.squares) or "-"
+            items.append(
+                f"<li>move {e.move_number}{dots} {html.escape(e.san)} "
+                f"({html.escape(e.classification.label)}): "
+                f"{html.escape(fact.kind)} on {html.escape(squares)} "
+                f"&mdash; FEN <code>{html.escape(e.fen_before)}</code></li>")
+    if not items:
+        return ""
+    return ("<h3>Verified facts (replayable)</h3><ul>"
+            + "\n".join(items) + "</ul>")
 
 
 def _mean_accuracy(entries: list[ReviewEntry]) -> float:
@@ -137,8 +194,12 @@ def _mean_accuracy(entries: list[ReviewEntry]) -> float:
     return game_accuracy(entries)
 
 
-def build_report(games: list[list[ReviewEntry]], title: str) -> str:
-    """The full HTML document (deterministic, no wall-clock data)."""
+def build_report(games: list[list[ReviewEntry]], title: str,
+                 game_headers: list[dict] | None = None) -> str:
+    """The full HTML document (deterministic, no wall-clock data).
+
+    `game_headers`, when given, carries the PGN headers per game (player
+    names): user-controlled text, rendered only through html.escape."""
     total_moves = sum(len(entries) for entries in games)
     total_weak = sum(
         1 for entries in games for e in entries
@@ -160,18 +221,39 @@ def build_report(games: list[list[ReviewEntry]], title: str) -> str:
     body_parts.append("<h2>Accuracy per game</h2>"
                       f"<pre>{html.escape(accuracy_report(games))}</pre>")
     for index, entries in enumerate(games):
-        body_parts.append(_game_section(index, entries))
+        headers = game_headers[index] if game_headers and index < len(game_headers) else None
+        body_parts.append(_game_section(index, entries, headers))
     from . import __version__
     return _PAGE.format(title=html.escape(title), css=_CSS,
                         version=html.escape(__version__),
                         body="\n".join(body_parts))
 
 
+def read_game_headers_from_text(pgn_text: str) -> list[dict]:
+    """White/Black headers per game of PGN text (user-controlled text;
+    the report renders them only escaped)."""
+    import io
+
+    import chess.pgn
+
+    headers: list[dict] = []
+    stream = io.StringIO(pgn_text)
+    while True:
+        game = chess.pgn.read_game(stream)
+        if game is None:
+            break
+        headers.append({"White": game.headers.get("White", "?"),
+                        "Black": game.headers.get("Black", "?"),
+                        "Event": game.headers.get("Event", "?")})
+    return headers
+
+
 def report_to_file(games: list[list[ReviewEntry]], out_path: str,
-                   title: str = "Game review report") -> int:
+                   title: str = "Game review report",
+                   game_headers: list[dict] | None = None) -> int:
     """Write the report; returns its byte size (so callers can prove the
     file is real and non-empty)."""
-    document = build_report(games, title)
+    document = build_report(games, title, game_headers=game_headers)
     with open(out_path, "w", encoding="utf-8") as handle:
         handle.write(document)
     return os.path.getsize(out_path)

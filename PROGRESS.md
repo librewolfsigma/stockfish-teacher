@@ -1548,3 +1548,76 @@ before the item list).
 
 Suite: hidden-Stockfish `303 passed, 75 skipped in 165.36s`, 0 failed.
 Next: P5 (HTML report), then P6 (claims verifier + release prep).
+
+## P5 (master round, 2026-12-06): HTML report — diagrams, fact footnotes, escaping (B1)
+
+- What `teacher report` ALREADY did (verified by reading teacher/report.py
+  and tests/test_report.py before touching anything): single self-contained
+  HTML file (no server, no external assets), responsive (viewport meta,
+  clamp() sizes, overflow-x table wrapper); summary cards (games, moves,
+  weak moves, overall accuracy); the escaped pattern report with
+  replayable FEN evidence; accuracy per game; per-game sections with the
+  opening name/ECO; a per-move table (move, played SAN deep-linked to
+  lichess analysis, label class, win% before/after, drop, engine best);
+  deterministic output (no timestamps); html.escape on SAN/labels/opening/
+  title/version.
+- ADDED (the missing parts, per the directive):
+  - Board diagrams via chess.svg (python-chess ships it — NO new
+    dependency): each game section inlines a diagram of that game's
+    headline moment (A1 selection) with a caption naming the move;
+    machine-generated SVG from the FEN, inlined so the file stays
+    self-contained and offline.  A game with no major moment gets no
+    diagram (honest).
+  - Verified-fact footnotes: per game, one line per Fact on weak moves —
+    kind, squares, replayable FEN (all escaped).
+  - Player names: the game sections now carry White/Black from the PGN
+    headers (cmd_report reads them via read_game_headers_from_text);
+    user-controlled text, rendered only through html.escape.
+- ESCAPING tests (tests/test_report_b1.py): a player name with
+  <script>alert(1)</script>, a title with the same payload, and a PGN
+  whose Event/White headers and a move comment carry three injection
+  payloads — the report contains the escaped text (&lt;script&gt;) and
+  NO raw tag; PGN move comments never flow into any report surface
+  (asserted: the comment payload does not appear raw).  Diagram/no-
+  diagram, footnote FEN, and no-external-assets assertions included.
+  `5 passed` (plus the pre-existing test_report.py guards: 3 skipped in
+  nosf mode, engine-backed in CI).
+Next: P6 (claims verifier + release prep + final proofs).
+
+## P5 checkpoint (committed with P6): report.py B1 additions verified —
+inline chess.svg diagram per game's headline moment, verified-fact
+footnotes with FEN, player names from PGN headers (always escaped), the
+injection test suite tests/test_report_b1.py green; suites after P4+P5:
+nosf `308 passed, 75 skipped in 165.09s` (0 failed); engine-backed
+`379 passed, 4 skipped in 584.45s` (0 failed, Stockfish 17.1).
+
+## P6 (master round, 2026-12-06): claim verifier + release prep
+
+- P6.1: scripts/verify_claims.py REBUILT as the full claim verifier
+  (replaces the Phase-2 one-off): reviews the 6 benchmark games + 30
+  seeded random legal games and re-derives EVERY printed Fact with
+  independent probes from the stored FEN — material by balance replay,
+  tactical families via the P3-validated independent checkers (hanging/
+  fork/pins/skewer/discovered/trapped/mate_in_1/mate_threat/back_rank),
+  pawn/king/positional families by fresh geometry, mate FLAGS by
+  self-consistency (forced mate for the mover at win% 100).  Smoke run
+  (--games 3): `6624 facts checked ... unverifiable facts: 0 (target 0)`,
+  all 17 fact kinds verified.  Full 30-game run pasted below.  First
+  draft flagged 901 "unverifiable" — every one was the verifier's own
+  naive semantics (relative pins are not absolute pins, hanging uses
+  legal-recapture semantics); delegation to the validated independent
+  checkers fixed the VERIFIER, no detector changed.  CI: new `claims`
+  job runs `verify_claims.py --games 5` (smaller sample) on
+  ubuntu-latest with apt stockfish.
+- P6.2: version -> 0.1.2 (single source teacher/__init__.py; packaging
+  pin updated), CHANGELOG.md [0.1.2] entry, RELEASE_NOTES_v0.1.2.md with
+  Known limitations (engine-dependent labels, best/good teaching tiers,
+  mobility is attack-based, Maia on Windows untested), README refresh
+  verified (Linux/macOS + PowerShell install blocks, `teacher doctor`,
+  sample game with real output re-captured in Round 1, "How explanations
+  are verified" + the new claim-verifier paragraph).
+- P6.3: final proofs pasted in the final report; NOTE: the GitHub
+  Actions run URL cannot be produced from this sandbox — the push is
+  blocked (no credentials after the sandbox recycle; every phase's
+  `git push` failed with "could not read Username"), listed under
+  Needs-human.

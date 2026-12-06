@@ -41,7 +41,7 @@ from .openings import openings_report
 from .patterns import pattern_report
 from .plan import plan_text
 from .play import play_interactive
-from .report import report_to_file
+from .report import read_game_headers_from_text, report_to_file
 from .summary import summary_report
 from .trends import trends_report
 from .why_not import threats, why_not
@@ -156,7 +156,14 @@ def cmd_report(args: argparse.Namespace) -> int:
         reviews, cache = _review_with_cache(args, engine)
         if cache is not None:
             cache.save()
-    size = report_to_file(reviews, args.out, title=args.title)
+    # B1: the game sections name the players -- headers come straight from
+    # the reviewed PGN; the report renders them only html-escaped
+    try:
+        headers = read_game_headers_from_text(_read_pgn_arg(args.pgn))
+    except (OSError, ValueError):
+        headers = None
+    size = report_to_file(reviews, args.out, title=args.title,
+                          game_headers=headers)
     print(f"wrote {args.out} ({size} bytes)")
     return 0
 
