@@ -1721,3 +1721,14 @@ nosf `308 passed, 75 skipped in 165.09s` (0 failed); engine-backed
   S1.2 oracle audit: three runs wedged on the SF illegal-PV quirk
   (script hardened + nightly job + KNOWN_LIMITS) — no table yet; the
   nightly workflow will produce it. Full report: download/final_report.md.
+
+- S1.2 COMPLETED (post-report): three wedges root-caused — (a) python-chess
+  UCI session silently desyncs after an illegal-PV protocol break (impossible
+  PV lines attributed to later analyses) -> fresh engine process per fact;
+  (b) SIGALRM per-fact watchdog interrupts wedged reads; (c) two ORACLE bugs
+  fixed from real disagreement triage: mate_threat sign convention used the
+  null-pushed turn (flipped), and hanging/trapped capture selection played
+  ILLEGAL captures (pinned attackers). Corrected run n=14: 5 agreed / 1
+  disagreed / 8 reported / 0 errors; the one remaining disagreement is
+  documented eval noise at depth 10 in a razor-sharp position
+  (docs/ORACLE_AUDIT.md). No detector bug found in the sample.
