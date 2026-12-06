@@ -78,6 +78,18 @@ def _passed(board: chess.Board, side: chess.Color,
         for s, p in board.piece_map().items())
 
 
+def _v_counts(board: chess.Board, color: chess.Color) -> tuple[int, int]:
+    """(doubled extras, isolated pawns) — independent re-derivation."""
+    files: dict[int, int] = {}
+    for s, p in board.piece_map().items():
+        if p.piece_type == chess.PAWN and p.color == color:
+            files[chess.square_file(s)] = files.get(chess.square_file(s), 0) + 1
+    doubled = sum(n - 1 for n in files.values() if n > 1)
+    isolated = sum(n for f, n in files.items()
+                   if not (files.get(f - 1) or files.get(f + 1)))
+    return doubled, isolated
+
+
 def verify(fact, board: chess.Board, pre_board: chess.Board | None = None) -> str:
     """'ok' | 'bad' | 'partial' — re-derive the claim from the fact's own
     position (the board AFTER the played move); pre_board (the entry's
@@ -220,15 +232,18 @@ def verify(fact, board: chess.Board, pre_board: chess.Board | None = None) -> st
         return ("ok" if dist_before == d["before"] and dist_after == d["after"]
                 and dist_after < dist_before else "bad")
     if fact.kind == "trade_quality":
-        if pre_board is None:
+        # squares = [attacker_from, capture_square, recapturer_from]; the
+        # moves are re-derived from them (the fact carries no SAN text)
+        if pre_board is None or len(fact.squares) < 3:
             return "partial"
-        reply = chess.Move.from_uci(d["reply_san"].replace("+", "")
-                                    .replace("#", ""))
+        played = chess.Move(fact.squares[0], fact.squares[1])
+        reply = chess.Move(fact.squares[2], fact.squares[1])
         mover = pre_board.turn
-        if not pre_board.is_capture(fact.evidence[0]):
+        if played not in pre_board.legal_moves \
+                or not pre_board.is_capture(played):
             return "bad"
         after_cap = pre_board.copy(stack=False)
-        after_cap.push(fact.evidence[0])
+        after_cap.push(played)
         if reply not in after_cap.legal_moves:
             return "bad"
         after_reply = after_cap.copy(stack=False)
@@ -240,16 +255,22 @@ def verify(fact, board: chess.Board, pre_board: chess.Board | None = None) -> st
         return ("ok" if d["mover_pair_lost"]
                 == (pair_m == 2 and pair_after <= 1) else "bad")
     if fact.kind == "pawn_structure_change":
-        if pre_board is None:
+        if pre_board is None or len(fact.squares) < 2:
             return "partial"
-        if not fact.evidence or not d["new_doubled"] and not d["new_isolated"]:
+        played = chess.Move(fact.squares[0], fact.squares[1])
+        if played not in pre_board.legal_moves:
             return "bad"
-        return "ok"
+        after = pre_board.copy(stack=False)
+        after.push(played)
+        d_b, i_b = _v_counts(pre_board, pre_board.turn)
+        d_a, i_a = _v_counts(after, after.turn)
+        return ("ok" if (d_a > d_b or i_a > i_b)
+                and (d["new_doubled"] or d["new_isolated"]) else "bad")
     if fact.kind == "pin_change":
-        if pre_board is None:
+        if pre_board is None or len(fact.squares) < 2:
             return "partial"
-        played = fact.evidence[0] if fact.evidence else None
-        if played is None:
+        played = chess.Move(fact.squares[0], fact.squares[1])
+        if played not in pre_board.legal_moves:
             return "bad"
         after = pre_board.copy(stack=False)
         after.push(played)
