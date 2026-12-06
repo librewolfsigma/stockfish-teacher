@@ -1652,3 +1652,55 @@ nosf `308 passed, 75 skipped in 165.09s` (0 failed); engine-backed
   blocked (no credentials after the sandbox recycle; every phase's
   `git push` failed with "could not read Username"), listed under
   Needs-human.
+
+## Super round checkpoint (S0-S4 done, S5 done, S1.2/S2.3/S6 in flight)
+
+- S0: master round PUSHED to GitHub (ca007de..af2df4d) using the owner's
+  token (stored only in the git-ignored .env, 600 perms, never echoed);
+  every phase refreshes download/delivery/ (master.bundle + patches/ +
+  APPLY.md); `git bundle list-heads` verified after each refresh.
+- CI remediation: loop 1 pinned chess>=1.10,<2.0 (python-chess 2.0
+  removed GameNode.comment; export.py appends to it); loop 2 pinned the
+  SAME constraint in every workflow install (jobs installing bare
+  "chess pytest" bypassed the package pin and pulled 2.0.0; the new
+  packaging guard test also failed nosf until the installs were fixed);
+  loop 3 fixed the claims job (structure verifier branches parsed
+  data["reply_san"] — SAN — with Move.from_uci; branches now derive
+  played/reply from Fact.squares, and pawn_structure_change re-derives
+  doubled/isolated counts via _v_counts).
+- S1.1: verify_claims fully re-derives mobility_gain + king_activity from
+  the entry's fen_before (king_activity Fact.data gained the pre-move
+  from_square) — 0 partial kinds; synthetic ok/bad unit tests.
+- S1.3: registry meta-test (tests/test_fact_registry.py) — every
+  registered Fact kind needs a template, a checker/verifier branch, an
+  adversarial exercise and a Black mirror; it failed with 12 gaps
+  (stale mapping, pawn kinds never tested for Black, promotion
+  unverified, lever/created kinds unmentioned) — all fixed with new
+  tests; S1.4: docs/POSITIONAL_REVIEW.md lists all 15 unreviewed cases
+  as PENDING HUMAN REVIEW (none added to the suite).
+- S2.1: 120-game Lichess corpus (CC0, Elo 780-3254, bands documented in
+  tests/data/README.md; accounts that resolved: DrNykterstein,
+  penguingm1, GenghisKhan44, thibault, Lance5500, anselem); the first
+  fetcher's regex splitter truncated games mid-movetext — replaced with
+  a [Event-lookahead split and regenerated.
+- S3: six structure detectors in teacher/features/structure.py
+  (trade_quality, pawn_structure_change, pin_change, rook_on_seventh,
+  doubled_rooks, long_diagonal_bishop) — exact docstring definitions,
+  KIND_TEMPLATES + derived slots, collect_facts wiring (TEACHER_NO_
+  STRUCTURE=1 kill-switch doubles as the A/B benchmark switch), 26 tests
+  (>=2 pos/neg per detector, Black mirrors, independent checker from the
+  definitions), verifier branches, registry entries.
+- S5: release.yml (tag v* -> gates-equivalent build, twine check,
+  clean-venv sanity, DRAFT release via built-in gh), dependabot (actions
+  + pip weekly), pyproject metadata (MIT, classifiers, URLs) + twine CI
+  step, docs/USER_GUIDE.md + ARCHITECTURE.md + KNOWN_LIMITS.md,
+  v0.2.0 + CHANGELOG + RELEASE_NOTES_v0.2.0.md.
+- S4 (not cut after all): teacher explore (stdin loop over the verified
+  one-shot features; 9 scripted-stdin tests with a fake engine),
+  --format json (SCHEMA_VERSION=1, docs/JSON_SCHEMA.md, golden-file
+  test), --jobs N (round-robin split, one engine per worker, original
+  game order restored, AnalysisCache.merge after the join;
+  determinism/order/cache tests on a deterministic fake).
+- In flight: A/B coverage (TEACHER_NO_STRUCTURE=1 vs unset, 60 games,
+  0.2 s/position) for the S2.2 before/after table + S2.3 clusters; S1.2
+  oracle audit rerun; S6 final proofs.
