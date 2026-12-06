@@ -56,12 +56,14 @@ def test_worker_caches_merge_into_the_callers_cache() -> None:
     cache = AnalysisCache()
     review_many(THREE_GAMES, DeterministicEngine, jobs=3, cache=cache)
     # every analysed position must be reachable from the merged cache
-    # (key construction is the cache's business; assert on the fens)
-    assert len(cache._store) >= 7  # 4+2+1 analysed positions
+    # (key construction is the cache's business; assert on the fens;
+    # the three games share their start position, so uniques < 7)
+    assert len(cache._store) >= 5
     fens = {key.fen for key in cache._store}
     for fen in ("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-                "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1",
-                "rnbqkbnr/pppppppp/8/8/2P5/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1"):
+                "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+                "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1",
+                "rnbqkbnr/pppppppp/8/8/2P5/8/PP1PPPPP/RNBQKBNR b KQkq - 0 1"):
         assert fen in fens, fen
 
 
