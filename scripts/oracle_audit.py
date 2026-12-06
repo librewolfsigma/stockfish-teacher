@@ -275,30 +275,26 @@ def main() -> int:
     pool = _collect_facts(args, args.sample)
     stats: dict[str, dict[str, int]] = {}
     disagreements: list[tuple[str, str, str]] = []
-    engine = Engine()
-    engine.__enter__()
-    print(f"oracle: {engine.identity()} at depth {ORACLE_DEPTH}, "
+    print(f"oracle: Stockfish (fresh process per fact) at depth "
+          f"{ORACLE_DEPTH}, "
           f"TOL={TOL} cp, TOL_FORK={TOL_FORK} cp, "
           f"sample={len(pool)} facts", flush=True)
     for i, (name, entry, fact, board) in enumerate(pool):
+        # FRESH ENGINE PER FACT: after an illegal-PV protocol break the
+        # UCI session silently DESYNCS (stale score/PV lines attributed
+        # to later analyses — observed as impossible PV moves); a fresh
+        # popen per fact costs ~0.5 s and makes every verdict
+        # self-contained
+        engine = _hard_restart(engine)
         signal.alarm(args.watchdog)
         try:
             verdict, detail = oracle_check(fact, board, engine)
         except WatchdogTimeout:
-            engine = _hard_restart(engine)
             verdict, detail = "error", "watchdog"
-        except Exception as exc:  # engine protocol errors: restart the
-            # engine and count the fact as errored (the stockfish build
-            # has been observed to emit an illegal PV on artificial
-            # many-knight positions, which wedges python-chess's parser)
-            try:
-                engine.__exit__(None, None, None)
-            except Exception:
-                pass
-            engine = Engine()
-            engine.__enter__()
+        except Exception as exc:  # engine protocol errors: the stockfish
+            # build has been observed emitting an illegal PV on artificial
+            # many-knight positions, which wedges python-chess's parser
             verdict, detail = "error", f"{exc.__class__.__name__}"
-            engine = _hard_restart(engine)
         finally:
             signal.alarm(0)
         stats.setdefault(fact.kind, {"agreed": 0, "disagreed": 0,
