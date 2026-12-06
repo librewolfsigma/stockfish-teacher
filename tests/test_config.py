@@ -103,4 +103,8 @@ def test_windows_pathext_lookup_faked_on_posix(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("PATH", str(spaced))
     monkeypatch.setenv("PATHEXT", os.pathsep.join([".EXE", ".exe"]))
     found = config.find_stockfish()
-    assert os.path.normcase(found) == os.path.normcase(str(fake))
+    # shutil.which returns the path spelled with the matched PATHEXT
+    # suffix, so on a case-insensitive filesystem (macOS) the found name
+    # may be stockfish.EXE for a file created as stockfish.exe — compare
+    # file identity, not spelling (normcase is a no-op on POSIX)
+    assert os.path.samefile(found, str(fake))
