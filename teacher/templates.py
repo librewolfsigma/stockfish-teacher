@@ -187,6 +187,41 @@ BETTER = "Better: {best_san} because {reason}"
 MISSED_MATE_SENTENCE = "{side_name} had a forced mate ({san}) and let it slip."
 WALKED_INTO_MATE_SENTENCE = "After this move {opponent_name} has a forced mate ({san})."
 
+# --- A2 stake levels ---------------------------------------------------------
+# The quoted number is the mover's VERIFIED win% AFTER the move (already
+# computed by the review; the instability guard stood behind it -- see
+# explain.py).  Thresholds are documented here on purpose, 0-100 win%:
+#   >= 85 "clearly winning", >= 65 "winning", > 35 "level",
+#   > 15 "worse", else "clearly worse".
+LEVEL_BANDS = ((85.0, "clearly winning"), (65.0, "winning"),
+               (35.0, "level"), (15.0, "worse"), (0.0, "clearly worse"))
+LEVEL_STAKE = "Where this leaves you: {level}."
+
+
+def eval_level(win_pct_after: float) -> str:
+    """The A2 stake word for a verified win% (documented bands above)."""
+    for floor, name in LEVEL_BANDS:
+        if win_pct_after >= floor:
+            return name
+    return LEVEL_BANDS[-1][1]
+
+
+# --- A1 headline (game summary opener) ---------------------------------------
+# The game summary leads with its single most instructive VERIFIED moment;
+# the selection rule lives in explain._headline_entry (missed mate >
+# walked-into mate > largest verified win%-loss, ties by earliest ply).
+HEADLINE = "Headline: move {number}{dots} {san} ({label}) -- {moment}"
+MISSED_MATE_MOMENT = "a forced mate was on the board and it slipped away"
+WALKED_MATE_MOMENT = "this move allowed a forced mate against you"
+BIGGEST_DROP_MOMENT = ("the biggest verified drop: win chance "
+                       "{before:.0f}% -> {after:.0f}%")
+HEADLINE_NONE = ("No headline this game: no missed or walked-into mate "
+                 "and no weak move to point at.")
+REVIEW_TAIL = ("Next step: run `teacher drill imported_games.pgn --labels "
+               "blunder` and replay the headline position (move {number}, "
+               "FEN {fen}) until you can name the better move without "
+               "the engine.")
+
 # The played move was not the best move, and the best move mates or wins
 # hanging material (both verified by facts the detectors already produce).
 # This sentence leads "What happened", before any structural fact.

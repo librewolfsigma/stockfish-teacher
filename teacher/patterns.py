@@ -16,6 +16,10 @@ from .explain import ReviewEntry, causal_squares, fact_is_causal
 from .features import DANGER_KINDS, is_danger_for
 
 WEAK_LABELS = ("inaccuracy", "mistake", "blunder")
+# A4: the pattern arc ("N of your M weak moves share this cause") is only
+# claimed when it is statistically honest: >= 3 games and >= 3 occurrences.
+ARC_MIN_GAMES = 3
+ARC_MIN_OCCURRENCES = 3
 # classification flags are verifiable on the board, so they count as causes
 FLAG_KINDS = ("missed_mate", "walked_into_mate")
 
@@ -76,6 +80,18 @@ def pattern_report(games: list[list[ReviewEntry]]) -> str:
         lines.append("no weak moves: nothing to report")
         return "\n".join(lines)
     counted = pattern_counts(weak)
+    # A4 pattern arc: the narrative opener only when the numbers can
+    # honestly carry it -- at least 3 games AND at least 3 occurrences of
+    # the top cause (min thresholds documented here); otherwise no arc
+    # sentence, the neutral list below stands on its own.
+    ordered = sorted(counted.items(), key=lambda item: (-item[1][0], item[0]))
+    if len(games) >= ARC_MIN_GAMES and ordered and ordered[0][1][0] >= ARC_MIN_OCCURRENCES:
+        arc_kind, (arc_count, (arc_game, arc_entry)) = ordered[0]
+        lines.append(
+            f"{arc_count} of your {len(weak)} weak moves share this cause: "
+            f"{arc_kind} -- e.g. game {arc_game + 1}: {arc_entry.san} "
+            f"({arc_entry.classification.label}), position {arc_entry.fen_before}"
+        )
     lines.append(
         "recurring verified causes (a Fact kind found on the position after "
         "the weak move, or a mate flag):"

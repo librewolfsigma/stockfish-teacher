@@ -24,18 +24,26 @@ from .classify import MoveClassification, classify_move, line_win_percent
 from .engine import Engine
 from .features import DANGER_KINDS, collect_facts, is_danger_for, sort_facts
 from .features.positional import positional_reasons
-from .guard import escalate_if_needed
+from .guard import escalate_if_needed, near_boundary
 from .templates import (
     _join,
     BETTER,
+    BIGGEST_DROP_MOMENT,
+    HEADLINE,
+    HEADLINE_NONE,
     LABEL_MARKS,
+    LEVEL_STAKE,
     MISSED_BEST_MATE,
     MISSED_HANGING,
+    MISSED_MATE_MOMENT,
     MISSED_MATE_SENTENCE,
     MOVE_HEADER,
+    REVIEW_TAIL,
     WALKED_INTO_MATE_SENTENCE,
+    WALKED_MATE_MOMENT,
     WHAT_HAPPENED,
     WHY_IT_MATTERS,
+    eval_level,
     render_fact,
     render_positional_reason,
 )
@@ -448,14 +456,72 @@ def _fill_block(
                       if f.kind == "material_change" and f.side != color]
             if losing:
                 consequence += "; " + render_fact(losing[0], color).rstrip(".")
+            # A2 stakes: the level wording quotes the mover's VERIFIED win%
+            # after the move, and only when the instability guard stood
+            # behind those numbers (the move was escalated and re-checked
+            # deep, or sits far enough from every boundary that the guard
+            # let the shallow numbers stand).  No new engine calls.
+            if entry.escalated or not near_boundary(entry.classification.loss):
+                consequence += "; " + LEVEL_STAKE.format(
+                    level=eval_level(entry.classification.win_pct_after))
             entry.why_it_matters = consequence
         if best_san is not None:
             entry.better = BETTER.format(best_san=best_san, reason=reason)
 
 
+def _headline_entry(entries: list[ReviewEntry]) -> ReviewEntry | None:
+    """The A1 headline selection rule (documented, deterministic):
+
+    1. the first missed mate by ply;
+    2. else the first walked-into mate by ply;
+    3. else the largest verified win%-loss among weak moves
+       (inaccuracy/mistake/blunder), ties broken by the EARLIEST ply;
+    4. None when the game has no weak move and no mate flag at all --
+       the report then says so honestly instead of inventing a moment."""
+    for flag in ("missed_mate", "walked_into_mate"):
+        flagged = [e for e in entries if getattr(e.classification, flag)]
+        if flagged:
+            return flagged[0]
+    weak = [e for e in entries if e.classification.label in FULL_BLOCK_LABELS]
+    if not weak:
+        return None
+    return max(weak, key=lambda e: (e.classification.loss, -e.ply))
+
+
+def headline_text(entries: list[ReviewEntry]) -> str | None:
+    """The rendered headline line for a game (None when no major moment)."""
+    entry = _headline_entry(entries)
+    if entry is None:
+        return None
+    dots = "..." if entry.is_black else "."
+    if entry.classification.missed_mate:
+        moment = MISSED_MATE_MOMENT
+    elif entry.classification.walked_into_mate:
+        moment = WALKED_MATE_MOMENT
+    else:
+        moment = BIGGEST_DROP_MOMENT.format(
+            before=entry.classification.win_pct_before,
+            after=entry.classification.win_pct_after)
+    return HEADLINE.format(number=entry.move_number, dots=dots, san=entry.san,
+                           label=entry.classification.label, moment=moment)
+
+
 def format_report(entries: list[ReviewEntry]) -> str:
-    """Whole-game report: headers for good moves, blocks for weak ones."""
+    """Whole-game report: A1 headline first (or the honest no-moment
+    line), then the per-move sections, then the A6 drill invitation that
+    points at the headline position."""
+    if not entries:
+        return HEADLINE_NONE
+    headline = headline_text(entries)
     blocks: list[str] = []
+    if headline is not None:
+        blocks.append(headline)
+    else:
+        blocks.append(HEADLINE_NONE)
     for entry in entries:
         blocks.append(entry.render())
+    top = _headline_entry(entries)
+    if top is not None:
+        blocks.append(REVIEW_TAIL.format(number=top.move_number,
+                                         fen=top.fen_before))
     return "\n\n".join(blocks)

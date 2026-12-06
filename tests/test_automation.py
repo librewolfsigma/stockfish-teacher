@@ -57,7 +57,9 @@ def test_report_markdown_sections() -> None:
     md3 = build_report_markdown("lichess", "thibault", 10, "s", "p", None,
                                 drill_queue_text="drill queue: 3",
                                 drill_stats_text="all-time play record")
-    assert "## Drill queue for today" in md3 and "drill queue: 3" in md3
+    # A6: the drill queue LEADS the body as the "Start here" invitation
+    assert "## Start here" in md3 and "drill queue: 3" in md3
+    assert md3.index("## Start here") < md3.index("## Summary")
     assert "## Drill progress (all-time)" in md3
     assert "all-time play record" in md3
     assert ISSUE_TITLE == "Scheduled teacher review"

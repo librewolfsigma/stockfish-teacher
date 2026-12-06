@@ -1494,3 +1494,57 @@ ALREADY FIXED (verified this round, guard kept or added):
 - Item 30 (equal trades): templates reroutes material_change with
   data["equal"] to material_change_equal ("no material changes hands
   overall"); NEW render guard test asserts no "win/lose 0".
+
+## P4 (master round, 2026-12-06): engagement round — templates only, no LLM (A1, A2, A4, A5, A6, A3)
+
+All features render existing VERIFIED data only (Facts, mate flags, the
+already-computed LineEval numbers); every selection rule is documented and
+deterministic; tests are synthetic fixtures (tests/test_p4_engagement.py,
+15 tests, 0.2s, no engine).
+
+- A1 headline: format_report() now OPENS with the single most instructive
+  verified moment — selection rule documented in _headline_entry: first
+  missed mate by ply > first walked-into mate by ply > largest verified
+  win%-loss among weak moves (ties -> earliest ply); with no weak move and
+  no mate flag the report says "No headline this game" honestly. Tests:
+  missed-mate beats a bigger loss; tie -> earliest ply; honest no-moment
+  case; headline first + drill invitation last.
+- A2 stakes: weak-move entries append "Where this leaves you: {level}"
+  with win% bands documented in templates.py (>=85 clearly winning,
+  >=65 winning, >35 level, >15 worse, else clearly worse) — quoted from
+  the mover's verified win% AFTER the move, only when the instability
+  guard stood behind the numbers (escalated, or far from every boundary:
+  near_boundary). No new engine calls. Tests: confirmed -> shown;
+  borderline unconfirmed -> hidden; escalated -> shown.
+- A4 pattern arc: pattern_report() opens with "N of your M weak moves
+  share this cause: {kind} (replayable FEN example)" ONLY when the
+  numbers carry it — >= 3 games (ARC_MIN_GAMES) AND >= 3 occurrences
+  (ARC_MIN_OCCURRENCES); below the gate there is no arc sentence. The
+  counts themselves already use the shared causal filter
+  (causal_squares/fact_is_causal + is_danger_for — verified: patterns.py
+  imports them from explain; the Round-2 pipeline item "patterns use the
+  relevance filter" is ALREADY FIXED in the current tree). Tests: arc
+  fires at 3x3; absent at 2 games; absent at 3 games / 2 occurrences.
+- A5 plan cold open: plan_text() states the day's single teaching idea
+  (top verified pattern) BEFORE the item list; no patterns -> no fake
+  idea, the plan starts at the baseline/import guidance. Tests both ways.
+- A6 issue body leads with the drill: build_report_markdown() moves the
+  drill queue to the front as "## Start here (top drillable positions)"
+  — the invitation to run the drill IS the top verified moment; the
+  issue TITLE stays FIXED (ISSUE_TITLE == "Scheduled teacher review",
+  asserted, and _upsert_issue still keyed on it — scheduled review
+  continues to update the same issue). Review tail: format_report ends
+  with the drill invitation naming the headline move + FEN. Tests: order
+  assertion, absent-queue case, fixed title + upsert source.
+- A3 coach tone: scanned every template string — NO shaming wording
+  found (guard test now enforces a shame-word blacklist on templates.py);
+  one-idea-per-entry already capped at 2 fact sentences (guard test
+  with 4 causal facts). Phrasing left as-is where it is already neutral.
+
+Two existing tests were updated to the new (intended) structure — listed
+in the final "Changed expectations" table: tests/test_automation.py
+(drill queue moved to the front), tests/test_plan.py (teaching idea
+before the item list).
+
+Suite: hidden-Stockfish `303 passed, 75 skipped in 165.36s`, 0 failed.
+Next: P5 (HTML report), then P6 (claims verifier + release prep).

@@ -60,7 +60,10 @@ def test_empty_input_points_to_import() -> None:
 
 def test_plan_text_is_rendered() -> None:
     text = plan_text([[fake_entry("blunder", ("hanging",))]])
-    assert text.startswith("training plan (15 minutes")
+    # A5: the day's single teaching idea (from the top verified pattern)
+    # comes BEFORE the item list
+    assert text.startswith("Today's single teaching idea:")
+    assert "training plan (15 minutes" in text
     assert "1. [" in text and "teacher drill" in text
 
 

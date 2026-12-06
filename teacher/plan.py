@@ -78,8 +78,23 @@ def build_plan(games: list[list[ReviewEntry]]) -> list[PlanItem]:
 
 def plan_text(games: list[list[ReviewEntry]]) -> str:
     items = build_plan(games)
-    lines = [f"training plan ({sum(i.minutes for i in items)} minutes, "
-             "built only from verified review data):"]
+    lines = []
+    # A5 cold open: the day's single teaching idea, derived from the top
+    # verified pattern, stated BEFORE the item list.  With no patterns
+    # (or no games) there is no idea to teach: no opener, the plan starts
+    # at the baseline/import guidance honestly.
+    if games:
+        top = top_patterns(games, count=1)
+        if top:
+            kind, occurrences, (game_index, entry) = top[0]
+            lines.append(
+                f"Today's single teaching idea: work on {kind} -- the most "
+                f"common verified cause in your games ({occurrences}x). "
+                f"Replay the example first: game {game_index + 1}, "
+                f"{entry.san}, position {entry.fen_before}")
+            lines.append("")
+    lines.append(f"training plan ({sum(i.minutes for i in items)} minutes, "
+                 "built only from verified review data):")
     for i, item in enumerate(items, start=1):
         lines.append(f"{i}. [{item.minutes} min] {item.activity}")
         for line in item.detail.splitlines():
