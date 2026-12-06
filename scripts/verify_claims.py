@@ -262,8 +262,11 @@ def verify(fact, board: chess.Board, pre_board: chess.Board | None = None) -> st
             return "bad"
         after = pre_board.copy(stack=False)
         after.push(played)
-        d_b, i_b = _v_counts(pre_board, pre_board.turn)
-        d_a, i_a = _v_counts(after, after.turn)
+        mover = pre_board.turn
+        d_b, i_b = _v_counts(pre_board, mover)
+        # the after-board's turn has flipped: count the MOVER's pawns,
+        # not the side now to move
+        d_a, i_a = _v_counts(after, mover)
         return ("ok" if (d_a > d_b or i_a > i_b)
                 and (d["new_doubled"] or d["new_isolated"]) else "bad")
     if fact.kind == "pin_change":
