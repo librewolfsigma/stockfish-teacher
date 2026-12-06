@@ -19,7 +19,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install chess pytest
+          pip install "chess>=1.10,<2.0" pytest
           sudo apt-get update && sudo apt-get install -y stockfish
       - name: Build lc0 from source
         # no Linux binaries are published for lc0 (Windows/macOS/Android
@@ -62,7 +62,7 @@ jobs:
         run: python3 scripts/gate_claims.py
       - name: Tactical-detector cross-check gate (independent checker, 300 seeded games)
         run: |
-          python -m pip install --quiet chess pytest
+          python -m pip install --quiet "chess>=1.10,<2.0" pytest
           python -m pytest tests/test_tactics_crosscheck.py -q
 
   nosf:
@@ -76,7 +76,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install pure-python dependencies
-        run: python -m pip install --quiet chess pytest
+        run: python -m pip install --quiet "chess>=1.10,<2.0" pytest
       - name: Run the full suite with Stockfish hidden (require 0 failed)
         run: env -u STOCKFISH_PATH -u LC0_PATH python -m pytest -q
 
@@ -92,7 +92,7 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: |
-          python -m pip install --quiet chess pytest
+          python -m pip install --quiet "chess>=1.10,<2.0" pytest
           sudo apt-get update && sudo apt-get install -y stockfish
       - name: Verify every printed fact (smaller sample)
         run: python scripts/verify_claims.py --games 5
@@ -119,7 +119,7 @@ jobs:
           python -m pip install --upgrade pip
           ok=0
           for attempt in 1 2; do
-            if pip install chess pytest; then ok=1; break; fi
+            if pip install "chess>=1.10,<2.0" pytest; then ok=1; break; fi
             echo "pip install attempt $attempt failed"
             [ "$attempt" = "2" ] || sleep 10
           done
@@ -147,7 +147,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install chess pytest
+          pip install "chess>=1.10,<2.0" pytest
       - name: Run pure-logic test subset
         run: |
           python -m pytest tests/test_config.py tests/test_positional.py tests/test_positional_explain.py tests/test_adaptive.py -q
