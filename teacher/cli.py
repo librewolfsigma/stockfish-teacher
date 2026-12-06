@@ -66,11 +66,16 @@ def _review_with_cache(args: argparse.Namespace, engine: Engine,
 
 
 def cmd_review(args: argparse.Namespace) -> int:
+    from .jsonout import dumps, review_json
+
     with Engine() as engine:
         reviews, cache = _review_with_cache(args, engine,
                                             adaptive=args.adaptive)
         if cache is not None:
             cache.save()
+        if getattr(args, "format", "text") == "json":
+            print(dumps(review_json(reviews)))
+            return 0
         for i, entries in enumerate(reviews):
             if len(reviews) > 1:
                 print(f"=== Game {i + 1} of {len(reviews)} ===")
@@ -178,10 +183,15 @@ def cmd_plan(args: argparse.Namespace) -> int:
 
 
 def cmd_summary(args: argparse.Namespace) -> int:
+    from .jsonout import dumps, summary_json
+
     with Engine() as engine:
         reviews, cache = _review_with_cache(args, engine)
         if cache is not None:
             cache.save()
+    if getattr(args, "format", "text") == "json":
+        print(dumps(summary_json(reviews)))
+        return 0
     print(summary_report(reviews))
     return 0
 
@@ -238,6 +248,35 @@ def cmd_bestmove(args: argparse.Namespace) -> int:
     return 0
 
 
+def _explore_start_position(arg: str | None) -> str | None:
+    """FEN string as-is; a .pgn path becomes its final position."""
+    if arg is None:
+        return None
+    if arg.lower().endswith(".pgn"):
+        import io
+
+        import chess.pgn
+
+        game = chess.pgn.read_game(io.StringIO(
+            Path(arg).read_text(encoding="utf-8")))
+        if game is None:
+            raise SystemExit(f"no game found in {arg}")
+        board = game.board()
+        for move in game.mainline_moves():
+            board.push(move)
+        return board.fen()
+    chess.Board(arg)  # raises on an invalid FEN
+    return arg
+
+
+def cmd_explore(args: argparse.Namespace) -> int:
+    from .explore import run
+
+    start = _explore_start_position(args.position)
+    with Engine() as engine:
+        return run(engine, sys.stdin, sys.stdout, start_fen=start)
+
+
 def cmd_drill_queue(args: argparse.Namespace) -> int:
     labels = tuple(label.strip() for label in args.labels.split(",")
                    if label.strip())
@@ -257,6 +296,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("review", help="review a PGN file ('-' for stdin)")
+    p.add_argument("--format", choices=("text", "json"), default="text",
+                   help="output format (json: versioned schema, "
+                        "docs/JSON_SCHEMA.md)")
     p.add_argument("pgn")
     p.add_argument("--adaptive", action="store_true",
                    help="experimental: spend more time on tactically loaded "
@@ -266,6 +308,12 @@ def build_parser() -> argparse.ArgumentParser:
                         "same games then skip the engine)")
     p.set_defaults(func=cmd_review)
 
+    p = sub.add_parser(
+        "explore",
+        help="interactive loop: best/eval/threats/hint/why-not/line/undo")
+    p.add_argument("position", nargs="?", default=None,
+                   help="start FEN or a .pgn file (default: start position)")
+    p.set_defaults(func=cmd_explore)
     p = sub.add_parser("why-not", help="explain why a move is not best")
     p.add_argument("fen")
     p.add_argument("move")
@@ -365,6 +413,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("summary",
                        help="one-page overview across all games in a PGN "
                             "(labels, accuracy, weakest game, top causes)")
+    p.add_argument("--format", choices=("text", "json"), default="text",
+                   help="output format (json: versioned schema, "
+                        "docs/JSON_SCHEMA.md)")
     p.add_argument("pgn")
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")

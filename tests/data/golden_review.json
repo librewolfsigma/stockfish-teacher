@@ -1,0 +1,43 @@
+{
+ "command": "review",
+ "games": [
+  {
+   "accuracy": 77.3,
+   "index": 1,
+   "moves": [
+    {
+     "better": "Nf3 because it develops the knight from g1",
+     "escalated": false,
+     "facts": [
+      {
+       "data": {
+        "square": "f7"
+       },
+       "kind": "hanging",
+       "side": "black",
+       "squares": [
+        "f7"
+       ]
+      }
+     ],
+     "fen_after": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/2Q2N2/PPPP1PPP/RNB1K2R b KQkq - 5 4",
+     "fen_before": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+     "label": "inaccuracy",
+     "loss": 6.0,
+     "missed_mate": false,
+     "move_number": 3,
+     "mover": "white",
+     "san": "Qh5",
+     "walked_into_mate": false,
+     "what_happened": [
+      "Your pawn on f7 is attacked and is undefended."
+     ],
+     "why_it_matters": "after 3...g6 your win chance falls from 53% to 47%",
+     "win_pct_after": 47.0,
+     "win_pct_before": 53.0
+    }
+   ]
+  }
+ ],
+ "schema_version": 1
+}
