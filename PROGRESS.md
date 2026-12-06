@@ -1340,3 +1340,60 @@ Baseline (hidden-Stockfish suite on 3d41392): `256 passed, 73 skipped in
   engine-backed `335 passed, 4 skipped in 351.72s` (Stockfish 17.1,
   0 failed).  Round 1 stops here per the directive; Round 2 (pipeline
   fixes) awaits the maintainer's go.
+
+## P0 (master round, 2026-12-06): hygiene gate, checker-diff review, CONTRIBUTING
+
+- P0.1 hygiene gate (`scripts/gate_hygiene.py`, first step of the `gates`
+  job): fails on any tracked path under `download/` or `tmp/`, and on any
+  bare-UUID commit subject in the pushed range (base = `github.event.before`
+  for pushes / PR base for PRs; local default HEAD~1; all-zero base skips;
+  unresolvable base falls back to HEAD~1 with a warning).  Pre-gate UUID
+  commits are grandfathered in `scripts/.hygiene_grandfathered` (history is
+  never rewritten; the one pre-gate case is fba3c40, subject
+  `cd1812ee-8142-4179-bf2e-372fd3f5b2b7`).
+  - FAIL-first demo (scratch branch `scratch/hygiene-demo`, commit
+    `0123abcd-1234-5678-9abc-def012345678` adding `tmp/artifact.txt`):
+      hygiene gate: FAIL
+        - tracked stray artifact: tmp/artifact.txt
+        - bare-UUID commit subject in pushed range: '0123abcd-1234-5678-9abc-def012345678'
+      exit=1
+    (first add attempt was refused by the new .gitignore itself; the demo
+    used `git add -f` — the gate exists for exactly that case.)  Branch
+    deleted after the demo; never pushed.
+  - PASS on the cleaned tree:
+      hygiene gate: OK (126 tracked files, no download//tmp/ artifacts, no new bare-UUID subjects since HEAD~1)
+  - Grandfather check (exactly what CI sees on the next push,
+    HYGIENE_BASE=ca007de):
+      hygiene gate: OK (126 tracked files, no download//tmp/ artifacts, no new bare-UUID subjects since ca007de)
+  - Tracked downloads removed: `git rm download/fix-round-status.md`;
+    the two user analysis files under download/ were `git rm --cached`
+    (untracked, kept on disk — user data is never deleted);
+    `.gitignore` gained `download/` and `tmp/`.
+- P0.2 checker diff review (`git diff dd1a3da ca007de --
+  tests/test_tactics_crosscheck.py`, +38/-5, all inside
+  `checker_fork` + its new helper `_live_defender`):
+  1. "undefended" for a fork target now means NO LEGAL recapture
+     (`_live_defender` probes the actual capture on a turn-shifted copy
+     and tests the defender's recapture legality) instead of the old
+     static `not board.attackers(...)`: chess-correct because a
+     statically-attacking piece can be pinned or blocked once the capture
+     lands, so only a legal recapture defends in the sense that matters
+     for a fork's follow-up; the detector (`tactics._live_defenders`)
+     and checker now share the same definition on different code paths.
+  2. A king is a fork target only when the forker could legally REACH
+     the king's square, probed on a copy with the enemy king removed:
+     reaching the king's square is exactly giving check, and a piece
+     whose path to the king is blocked cannot actually check — the old
+     checker counted the king on any pseudo-attack.
+  3. Non-king targets must also be legally reachable before counting
+     (`_move_ok(probe, sq, t)` moved before the "interesting" test) —
+     pure reordering of the same conjunction, no semantic change.
+  No checker was changed in this item (review only).
+- P0.3: macOS job already has `timeout-minutes: 30` and keeps
+  `macos-latest` (grep: ci.yml line 94 — added in acda53a, Round 1);
+  macos-13 stays unpinned (retired by GitHub December 2025).  NEW:
+  CONTRIBUTING.md with the "Gates and why" table (hygiene / mode /
+  no-Stockfish / runner allowlist / claims / tactical cross-check /
+  3.11+3.12 matrix), each row tied to the past error that motivated it.
+Next: P1 (data trust: verify B2/B3 evidence, benchmark-games
+distribution run, ROADMAP macOS wording), then P2.

@@ -1,0 +1,6 @@
+# Commit subjects grandfathered when the hygiene gate landed (P0.1).
+# History must not be rewritten (project rule), so pre-gate bare-UUID
+# commits are recorded here and the rule is enforced on every NEW commit.
+# fba3c40: sandbox checkpoint commit (added the engagement-analysis
+# download/ artifacts); subject kept verbatim below.
+cd1812ee-8142-4179-bf2e-372fd3f5b2b7
