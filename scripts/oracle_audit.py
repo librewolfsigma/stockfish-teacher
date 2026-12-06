@@ -123,16 +123,26 @@ def oracle_check(fact, board: chess.Board, engine) -> tuple[str, str]:
             return ("reported",
                     "engine reports no mate score after the null pass "
                     "(depth or parse limit)")
-        mated = line.mate is not None and (
-            (line.mate < 0) == (passed.turn == chess.WHITE))
+        # White-POV mate: negative = the DEFENDER (the side to move on the
+        # fen_after board, before the null pass) gets mated -- exactly the
+        # threatened mate; using the null-pushed turn here flips the sign
+        defender_is_white = board.turn == chess.WHITE
+        mated = (line.mate < 0) == defender_is_white
         return ("agreed", "") if mated else \
-            (f"disagreed", f"engine sees no forced mate: mate={line.mate}")
+            ("disagreed", f"engine sees no forced mate: mate={line.mate}")
     if fact.kind == "hanging":
         victim = board.piece_at(sq0)
-        attackers = sorted(board.attackers(enemy, sq0),
+        # only LEGAL captures count: a pinned attacker cannot take (its
+        # capture would leave the king in check) -- without this filter
+        # the oracle played illegal moves and read nonsense evals
+        legal = [s for s in board.attackers(enemy, sq0)
+                 if chess.Move(s, sq0) in board.legal_moves]
+        if victim is None or not legal:
+            return ("reported",
+                    "no legal capture of the claimed victim (attacker "
+                    "pinned or bound)")
+        attackers = sorted(legal,
                            key=lambda s: PIECE_VALUES[board.piece_type_at(s)])
-        if victim is None or not attackers:
-            return "error", "no victim or no attacker on board"
         attacker_sq = attackers[0]
         att_val = PIECE_VALUES[board.piece_type_at(attacker_sq)]
         expected = PIECE_VALUES[victim.piece_type] - att_val
