@@ -68,6 +68,24 @@ def _review_with_cache(args: argparse.Namespace, engine: Engine,
 def cmd_review(args: argparse.Namespace) -> int:
     from .jsonout import dumps, review_json
 
+    jobs = getattr(args, "jobs", 1) or 1
+    if jobs > 1:
+        from .parallel import review_many
+
+        cache = (FileAnalysisCache(args.cache)
+                 if getattr(args, "cache", None) else None)
+        reviews = review_many(_read_pgn_arg(args.pgn), Engine, jobs=jobs,
+                              cache=cache, adaptive=args.adaptive)
+        if cache is not None:
+            cache.save()
+        if getattr(args, "format", "text") == "json":
+            print(dumps(review_json(reviews)))
+            return 0
+        for i, entries in enumerate(reviews):
+            if len(reviews) > 1:
+                print(f"=== Game {i + 1} of {len(reviews)} ===")
+            print(format_report(entries))
+        return 0
     with Engine() as engine:
         reviews, cache = _review_with_cache(args, engine,
                                             adaptive=args.adaptive)
@@ -299,6 +317,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--format", choices=("text", "json"), default="text",
                    help="output format (json: versioned schema, "
                         "docs/JSON_SCHEMA.md)")
+    p.add_argument("--jobs", type=int, default=1, metavar="N",
+                   help="review many games with N engines; output order is "
+                        "always the input game order (deterministic)")
     p.add_argument("pgn")
     p.add_argument("--adaptive", action="store_true",
                    help="experimental: spend more time on tactically loaded "

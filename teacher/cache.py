@@ -67,6 +67,19 @@ class AnalysisCache:
         self._store.move_to_end(key)  # mark as recently used
         return analysis
 
+    def merge(self, other: "AnalysisCache") -> int:
+        """Copy every entry from `other` (used by --jobs: worker caches are
+        merged after the workers join — sequential, no locking needed).
+        Returns the number of entries copied."""
+        copied = 0
+        for key, analysis in other._store.items():
+            if key not in self._store:
+                self._store[key] = analysis
+                copied += 1
+        while len(self._store) > self._max_entries:
+            self._store.popitem(last=False)
+        return copied
+
     def put(self, key: CacheKey, analysis: Analysis) -> None:
         self._store[key] = analysis
         self._store.move_to_end(key)
