@@ -129,19 +129,19 @@ KIND_TEMPLATES: dict[str, str] = {
     "hanging": "{side_poss} {piece} on {square} is attacked by the piece(s) on {attackers} and is {defended_state}.",
     # --- S3 structure facts (teacher.features.structure) ---------------------
     "trade_quality": ("it trades the {attacker} for the {victim} "
-                      "({reply_san})"),
+                      "({reply_san})."),
     "pawn_structure_change": ("it damages your pawn structure: "
                               "{structure_detail}"),
-    "pin_change": "{pin_change_detail}",
+    "pin_change": "{pin_change_detail}.",
     "rook_on_seventh": ("your rook reaches the seventh rank: "
-                        "{seventh_detail}"),
-    "doubled_rooks": "your rooks are doubled on the {line} {line_kind}",
+                        "{seventh_detail}."),
+    "doubled_rooks": "your rooks are doubled on the {line} {line_kind}.",
     "long_diagonal_bishop": ("your bishop controls the {diagonal} diagonal "
-                             "({attacked} squares along it)"),
+                             "({attacked} squares along it)."),
     "blocked_own_bishop": ("it blocks your own bishop on {bishop} with the "
-                           "pawn on {pawn}"),
+                           "pawn on {pawn}."),
     "edge_retreat": ("it retreats the {piece} from {from} to the rim ({to}) "
-                     "although it was not attacked"),
+                     "although it was not attacked."),
     "fork": "{side_name} has a fork: the {piece} on {square} attacks {targets}.",
     "pin_absolute": "{side_poss} {pinned} is pinned against the king by the piece on {pinner}.",
     "pin_relative": "{side_poss} {pinned} is pinned to the {shield} by the piece on {pinner}.",

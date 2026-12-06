@@ -93,8 +93,11 @@ def test_export_keeps_existing_comments() -> None:
     blunder_entries = [e for e in reviews[0]
                        if e.classification.label == "blunder"]
     assert blunder_entries, "the Scholar game must contain a blunder"
-    blunder_nodes = [n for n in nodes
-                     if any(e.san in (n.comment or "") for e in blunder_entries)]
+    # match nodes to entries POSITIONALLY: a substring match false-positives
+    # on other blocks that quote the blunder's SAN (e.g. a why_it_matters
+    # line "after 3...Nf6 your win chance falls..." on a different node)
+    blunder_nodes = [n for n, e in zip(nodes, reviews[0])
+                     if e.classification.label == "blunder"]
     assert blunder_nodes, "the blunder node must carry our block"
     for node in blunder_nodes:
         assert "original note" in node.comment
