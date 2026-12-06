@@ -34,11 +34,42 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import signal
+
 import chess  # noqa: E402
 
 from teacher.config import PIECE_VALUES, REVIEW_TIME_S  # noqa: E402
 from teacher.engine import Engine  # noqa: E402
 from teacher.explain import review_pgn_all  # noqa: E402
+
+class WatchdogTimeout(Exception):
+    """Raised by the SIGALRM handler to interrupt a wedged engine call."""
+
+
+def _on_alarm(signum, frame):
+    raise WatchdogTimeout()
+
+
+signal.signal(signal.SIGALRM, _on_alarm)
+
+
+def _hard_restart(engine):
+    """Kill the wedged engine PROCESS (close() can block too) and start a
+    fresh one."""
+    try:
+        proc = getattr(getattr(engine._se, "transport", None), "process", None)
+        if proc is not None:
+            proc.kill()
+    except Exception:
+        pass
+    try:
+        engine._se.close()
+    except Exception:
+        pass
+    fresh = Engine()
+    fresh.__enter__()
+    return fresh
+
 
 SEED = 20261206
 ORACLE_DEPTH = 12
@@ -152,25 +183,39 @@ def oracle_check(fact, board: chess.Board, engine) -> tuple[str, str]:
     return "reported", "positional claim: no engine verdict defined"
 
 
-def _collect_facts(sample_size: int):
+def _collect_facts(args, sample_size: int):
     random.seed(SEED)
     import benchmark_review
 
     specs = list(benchmark_review.GAMES) + [
         {"name": f"seeded-{i}", "moves": _seeded_pgn(i)}
-        for i in range(24)]
+        for i in range(args.games)]
     pool = []
-    with Engine() as engine:
-        for spec in specs:
+    engine = Engine()
+    engine.__enter__()
+    for spec in specs:
+        signal.alarm(600)
+        try:
             entries = review_pgn_all(spec["moves"], engine,
                                      time_s=REVIEW_TIME_S)[0]
-            for entry in entries:
-                board = chess.Board(entry.fen_after)
-                for fact in entry.facts:
-                    if fact.kind in ("hanging", "fork", "trapped",
-                                     "mate_in_1", "mate_threat"):
-                        pool.append((spec["name"], entry, fact,
-                                     board.copy(stack=False)))
+        except WatchdogTimeout:
+            print(f"  watchdog: {spec['name']} review timed out, "
+                  f"engine restarted, game skipped", flush=True)
+            engine = _hard_restart(engine)
+            continue
+        finally:
+            signal.alarm(0)
+        for entry in entries:
+            board = chess.Board(entry.fen_after)
+            for fact in entry.facts:
+                if fact.kind in ("hanging", "fork", "trapped",
+                                 "mate_in_1", "mate_threat"):
+                    pool.append((spec["name"], entry, fact,
+                                 board.copy(stack=False)))
+    try:
+        engine.__exit__(None, None, None)
+    except Exception:
+        pass
     random.shuffle(pool)
     return pool[:sample_size]
 
@@ -199,9 +244,12 @@ def main() -> int:
     parser.add_argument("--sample", type=int, default=SAMPLE)
     parser.add_argument("--games", type=int, default=24,
                         help="seeded games to add to the benchmark games")
+    parser.add_argument("--watchdog", type=int, default=180,
+                        help="seconds per fact check before a forced "
+                             "engine restart (SIGALRM)")
     args = parser.parse_args()
 
-    pool = _collect_facts(args.sample)
+    pool = _collect_facts(args, args.sample)
     stats: dict[str, dict[str, int]] = {}
     disagreements: list[tuple[str, str, str]] = []
     engine = Engine()
@@ -210,8 +258,12 @@ def main() -> int:
           f"TOL={TOL} cp, TOL_FORK={TOL_FORK} cp, "
           f"sample={len(pool)} facts", flush=True)
     for i, (name, entry, fact, board) in enumerate(pool):
+        signal.alarm(args.watchdog)
         try:
             verdict, detail = oracle_check(fact, board, engine)
+        except WatchdogTimeout:
+            engine = _hard_restart(engine)
+            verdict, detail = "error", "watchdog"
         except Exception as exc:  # engine protocol errors: restart the
             # engine and count the fact as errored (the stockfish build
             # has been observed to emit an illegal PV on artificial
@@ -223,6 +275,9 @@ def main() -> int:
             engine = Engine()
             engine.__enter__()
             verdict, detail = "error", f"{exc.__class__.__name__}"
+            engine = _hard_restart(engine)
+        finally:
+            signal.alarm(0)
         stats.setdefault(fact.kind, {"agreed": 0, "disagreed": 0,
                                      "reported": 0, "error": 0})
         stats[fact.kind][verdict] += 1
