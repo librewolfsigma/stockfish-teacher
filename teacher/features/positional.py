@@ -238,7 +238,10 @@ def _king_activity(before: chess.Board, after: chess.Board, move: chess.Move,
     return Fact(
         kind="king_activity", side=color, squares=[move.to_square],
         pieces=[before.piece_at(move.from_square).symbol()],
-        data={"before": dist_before, "after": dist_after},
+        data={"before": dist_before, "after": dist_after,
+              # the pre-move origin: stored so the claim verifier can fully
+              # re-derive both distances from the entry's two FENs
+              "from_square": _name(move.from_square)},
     )
 
 

@@ -78,9 +78,10 @@ def _passed(board: chess.Board, side: chess.Color,
         for s, p in board.piece_map().items())
 
 
-def verify(fact, board: chess.Board) -> str:
+def verify(fact, board: chess.Board, pre_board: chess.Board | None = None) -> str:
     """'ok' | 'bad' | 'partial' — re-derive the claim from the fact's own
-    position (the board AFTER the played move)."""
+    position (the board AFTER the played move); pre_board (the entry's
+    fen_before position) lets pre-move-dependent facts fully re-derive."""
     enemy = not fact.side
     d = fact.data
     sq0 = fact.squares[0] if fact.squares else None
@@ -183,8 +184,35 @@ def verify(fact, board: chess.Board) -> str:
         home_rank = 0 if piece is not None and piece.color == chess.WHITE else 7
         return ("ok" if piece is not None and piece.color == fact.side
                 and chess.square_rank(from_sq) == home_rank else "bad")
-    if fact.kind in ("mobility_gain", "king_activity"):
-        return "partial"  # the 'before' number lives on the pre-move board
+    if fact.kind == "mobility_gain":
+        if pre_board is None or len(fact.squares) < 2:
+            return "partial"
+        from_sq, to_sq = fact.squares[0], fact.squares[1]
+        piece = board.piece_at(to_sq)
+        if piece is None or piece.color != fact.side:
+            return "bad"
+        before_count = chess.popcount(
+            pre_board.attacks_mask(from_sq)
+            & ~pre_board.occupied_co[fact.side])
+        after_count = chess.popcount(
+            board.attacks_mask(to_sq) & ~board.occupied_co[fact.side])
+        from teacher.config import MOBILITY_GAIN_MIN
+        return ("ok" if before_count == d["before"]
+                and after_count == d["after"]
+                and after_count - before_count >= MOBILITY_GAIN_MIN else "bad")
+    if fact.kind == "king_activity":
+        if pre_board is None:
+            return "partial"
+        king = pre_board.king(fact.side)
+        if king is None or chess.parse_square(d["from_square"]) != king:
+            return "bad"
+        from teacher.config import KING_ACTIVITY_CENTRE_SQUARES
+        centre = [chess.parse_square(n) for n in KING_ACTIVITY_CENTRE_SQUARES]
+        dist_before = min(chess.square_distance(king, s) for s in centre)
+        king_after = board.king(fact.side)
+        dist_after = min(chess.square_distance(king_after, s) for s in centre)
+        return ("ok" if dist_before == d["before"] and dist_after == d["after"]
+                and dist_after < dist_before else "bad")
     return "partial"
 
 
@@ -238,7 +266,8 @@ def main() -> int:
                 board = chess.Board(entry.fen_after)
                 for fact in entry.facts:
                     total_facts += 1
-                    verdict = verify(fact, board)
+                    verdict = verify(fact, board,
+                                     pre_board=chess.Board(entry.fen_before))
                     if verdict == "ok":
                         verified[fact.kind] = verified.get(fact.kind, 0) + 1
                     elif verdict == "bad":

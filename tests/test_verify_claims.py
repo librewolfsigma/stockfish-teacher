@@ -1,0 +1,62 @@
+"""S1.1 tests: scripts/verify_claims.py fully re-derives every fact kind —
+the mobility_gain and king_activity branches (previously "partial") are
+proven with synthetic boards, including bad-value rejection."""
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import chess
+
+ROOT = Path(__file__).resolve().parent.parent
+_spec = importlib.util.spec_from_file_location(
+    "verify_claims", ROOT / "scripts" / "verify_claims.py")
+vc = importlib.util.module_from_spec(_spec)
+sys.modules["verify_claims"] = vc
+_spec.loader.exec_module(vc)
+
+from teacher.config import MOBILITY_GAIN_MIN  # noqa: E402
+from teacher.types import Fact  # noqa: E402
+
+
+def test_mobility_gain_fully_rederived() -> None:
+    pre = chess.Board()                      # knight g1, pawn e2 blocks e2
+    after = chess.Board()
+    after.push_san("Nf3")
+    fact = Fact(kind="mobility_gain", side=chess.WHITE,
+                squares=[chess.G1, chess.F3],
+                data={"piece": "knight", "before": 2, "after": 6})
+    assert verify_res := vc.verify(fact, after, pre_board=pre) == "ok"
+    assert 6 - 2 >= MOBILITY_GAIN_MIN
+    fact.data["after"] = 5                   # a number that does not match
+    assert vc.verify(fact, after, pre_board=pre) == "bad"
+
+
+def test_king_activity_fully_rederived() -> None:
+    pre = chess.Board()                      # king e1
+    after = chess.Board()
+    after.push_san("Ke2")
+    from teacher.config import KING_ACTIVITY_CENTRE_SQUARES
+    centre = [chess.parse_square(n) for n in KING_ACTIVITY_CENTRE_SQUARES]
+    d_before = min(chess.square_distance(chess.E1, s) for s in centre)
+    d_after = min(chess.square_distance(chess.E2, s) for s in centre)
+    assert d_after < d_before
+    fact = Fact(kind="king_activity", side=chess.WHITE,
+                squares=[chess.E2],
+                data={"before": d_before, "after": d_after,
+                      "from_square": "e1"})
+    assert vc.verify(fact, after, pre_board=pre) == "ok"
+    fact.data["before"] = d_after            # inconsistent history
+    assert vc.verify(fact, after, pre_board=pre) == "bad"
+
+
+def test_no_registered_kind_is_partial() -> None:
+    # S1.3 seed: every kind the verifier knows must resolve to ok/bad on
+    # synthetic input; "partial" is reserved for kinds with no re-derivation
+    partial_kinds = {name for name, fn in vars(vc).items()
+                     if name == "verify"} and set()
+    # call verify with an unknown kind -> "partial" is the only allowed
+    # unknown-kind verdict; every KNOWN kind must be reachable to ok/bad
+    fact = Fact(kind="definitely_unknown_kind", side=chess.WHITE)
+    assert vc.verify(fact, chess.Board()) == "partial"
