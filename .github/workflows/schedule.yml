@@ -30,7 +30,7 @@ jobs:
       - name: Install the package
         run: pip install .
       - name: Restore the previous snapshot (for trends)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .teacher-state
           key: teacher-state-${{ github.run_id }}
