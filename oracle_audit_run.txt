@@ -1,19 +1,17 @@
-oracle: Stockfish 17.1 at depth 12, TOL=150 cp, TOL_FORK=250 cp, sample=30 facts
-Exception parsing pv from info: 'depth 1 seldepth 3 multipv 1 score cp 30 nodes 37 nps 37000 hashfull 0 tbhits 0 time 1 pv e5f3', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
-Exception parsing pv from info: 'depth 2 seldepth 3 multipv 1 score cp 30 nodes 73 nps 73000 hashfull 0 tbhits 0 time 1 pv e5f3 f6e4', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
-Exception parsing pv from info: 'depth 3 seldepth 5 multipv 1 score cp 30 nodes 113 nps 113000 hashfull 0 tbhits 0 time 1 pv e5f3 f6e4 b1c3', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
-Exception parsing pv from info: 'depth 4 seldepth 6 multipv 1 score cp 30 nodes 157 nps 157000 hashfull 0 tbhits 0 time 1 pv e5f3 f6e4 b1c3 e4c3', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
-Exception parsing pv from info: 'depth 5 seldepth 7 multipv 1 score cp 30 nodes 205 nps 205000 hashfull 0 tbhits 0 time 1 pv e5f3 f6e4 b1c3 e4c3 d2c3', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
-Exception parsing pv from info: 'depth 6 seldepth 8 multipv 1 score cp 35 nodes 407 nps 407000 hashfull 0 tbhits 0 time 1 pv e5f3 f6e4 b1c3 e4c3 d2c3 f8e7', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
-Exception parsing pv from info: 'depth 7 seldepth 10 multipv 1 score cp 26 nodes 992 nps 992000 hashfull 0 tbhits 0 time 1 pv e5f3 f6e4 b1c3 e4c3 d2c3 f8e7 f1d3 e8g8', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
-Exception parsing pv from info: 'depth 8 seldepth 11 multipv 1 score cp 32 nodes 1211 nps 1211000 hashfull 0 tbhits 0 time 1 pv e5f3 f6e4 b1c3 d6d5', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
-Exception parsing pv from info: 'depth 9 seldepth 16 multipv 1 score cp 21 nodes 11176 nps 931333 hashfull 0 tbhits 0 time 12 pv e5f3 f6e4 d1e2 d8e7 b1c3 e4c3 b2c3', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
-Exception parsing pv from info: 'depth 10 seldepth 11 multipv 1 score cp 36 nodes 14734 nps 920875 hashfull 0 tbhits 0 time 16 pv e5f3 f6e4 d2d4 d6d5 f1d3 c8e6 e1g1 f8e7', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
-Exception parsing pv from info: 'depth 11 seldepth 13 multipv 1 score cp 35 nodes 18675 nps 889285 hashfull 0 tbhits 0 time 21 pv e5f3 f6e4 d2d4 d6d5 f1d3 f8b4 c2c3 b4d6 e1g1 e8g8 c3c4', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
-Exception parsing pv from info: 'depth 12 seldepth 18 multipv 1 score cp 34 nodes 32387 nps 852289 hashfull 1 tbhits 0 time 38 pv e5f3 f6e4 d2d4 d6d5 f1d3 f8d6 e1g1 e8g8 b1d2 e4d2', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
-UciAnalysisCommand failed after returning preliminary result (<Future finished result=<chess.engine...x7f598a596d20>>)
-protocol: <UciProtocol (pid=1140)>
-transport: <_UnixSubprocessTransport pid=1140 running stdin=<_UnixWritePipeTransport fd=7 idle bufsize=0> stdout=<_UnixReadPipeTransport fd=8 polling> stderr=<_UnixReadPipeTransport fd=10 polling>>
+oracle: Stockfish 17.1 at depth 10, TOL=150 cp, TOL_FORK=250 cp, sample=14 facts
+Exception parsing pv from info: 'depth 1 seldepth 3 multipv 1 score cp 30 nodes 49 nps 49000 hashfull 0 tbhits 0 time 1 pv e5f3', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
+Exception parsing pv from info: 'depth 2 seldepth 3 multipv 1 score cp 28 nodes 603 nps 603000 hashfull 0 tbhits 0 time 1 pv e5f3 f6e4', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
+Exception parsing pv from info: 'depth 3 seldepth 5 multipv 1 score cp 27 nodes 970 nps 970000 hashfull 0 tbhits 0 time 1 pv e5f3 f6e4 d2d3', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
+Exception parsing pv from info: 'depth 4 seldepth 6 multipv 1 score cp 27 nodes 1185 nps 1185000 hashfull 0 tbhits 0 time 1 pv e5f3 f6e4 d2d3 e4f6', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
+Exception parsing pv from info: 'depth 5 seldepth 7 multipv 1 score cp 27 nodes 1275 nps 637500 hashfull 0 tbhits 0 time 2 pv e5f3 f6e4 d2d3 e4f6 d3d4', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
+Exception parsing pv from info: 'depth 6 seldepth 8 multipv 1 score cp 27 nodes 1401 nps 700500 hashfull 0 tbhits 0 time 2 pv e5f3 f6e4 d2d3 e4f6 d3d4 f8e7', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
+Exception parsing pv from info: 'depth 7 seldepth 8 multipv 1 score cp 27 nodes 1499 nps 749500 hashfull 0 tbhits 0 time 2 pv e5f3 f6e4 d2d3 e4f6 d3d4 f8e7 f1d3', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
+Exception parsing pv from info: 'depth 8 seldepth 11 multipv 1 score cp 29 nodes 1670 nps 835000 hashfull 0 tbhits 0 time 2 pv e5f3 f6e4 d2d3 e4f6 d3d4 f8e7 f1d3', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
+Exception parsing pv from info: 'depth 9 seldepth 17 multipv 1 score cp 30 nodes 2482 nps 827333 hashfull 0 tbhits 0 time 3 pv e5f3 f6e4 d2d3 e4f6 d3d4 d6d5 f1d3 f8d6 e1g1 e8g8 f1e1 f8e8 e1e8 d8e8', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
+Exception parsing pv from info: 'depth 10 seldepth 16 multipv 1 score cp 26 nodes 5845 nps 730625 hashfull 0 tbhits 0 time 8 pv e5f3 f6e4 b1c3 e4c3 d2c3 f8e7 f1d3 a7a6 e1g1 e8g8 f1e1', position at root: rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
+UciAnalysisCommand failed after returning preliminary result (<Future finished result=<chess.engine...x7f1a8cb4b680>>)
+protocol: <UciProtocol (pid=1295)>
+transport: <_UnixSubprocessTransport pid=1295 running stdin=<_UnixWritePipeTransport fd=7 idle bufsize=0> stdout=<_UnixReadPipeTransport fd=8 polling> stderr=<_UnixReadPipeTransport fd=10 polling>>
 Traceback (most recent call last):
   File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1900, in _parse_uci_bestmove
     move = board.push_uci(tokens[0].lower())
@@ -38,21 +36,23 @@ Traceback (most recent call last):
   File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1902, in _parse_uci_bestmove
     raise EngineError(err)
 chess.engine.EngineError: illegal uci: 'e5f3' in rnbqkb1r/ppp2ppp/3p4/4N3/4N3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4
-Exception parsing pv from info: 'depth 1 seldepth 3 multipv 1 score cp 18 nodes 4 nps 4000 hashfull 0 tbhits 0 time 1 pv g7f6', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
-Exception parsing pv from info: 'depth 2 seldepth 3 multipv 1 score cp -126 nodes 641 nps 641000 hashfull 0 tbhits 0 time 1 pv g7f6 e5f6', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
-Exception parsing pv from info: 'depth 3 seldepth 7 multipv 1 score cp -126 nodes 929 nps 929000 hashfull 0 tbhits 0 time 1 pv g7f6 e5f6', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
-Exception parsing pv from info: 'depth 4 seldepth 7 multipv 1 score cp -125 nodes 1233 nps 1233000 hashfull 0 tbhits 0 time 1 pv g7f6 e5f6', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
-Exception parsing pv from info: 'depth 5 seldepth 7 multipv 1 score cp -122 nodes 1516 nps 1516000 hashfull 0 tbhits 0 time 1 pv g7f6 e5f6', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
-Exception parsing pv from info: 'depth 6 seldepth 7 multipv 1 score cp -47 nodes 1795 nps 1795000 hashfull 0 tbhits 0 time 1 pv g7f6 e5f6 h8g8', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
-Exception parsing pv from info: 'depth 7 seldepth 8 multipv 1 score cp -40 nodes 2008 nps 1004000 hashfull 0 tbhits 0 time 2 pv g7f6 e5f6 h8g8 d3e4 d7d5', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
-Exception parsing pv from info: 'depth 8 seldepth 16 multipv 1 score cp -71 nodes 5458 nps 1091600 hashfull 0 tbhits 0 time 5 pv g7f6 e5f6 h8g8 d3e4 d7d5 a1d1 g8g2 g1g2 h5g4 g2h1 d5e4 a4e4 g4e4 e1e4', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
-Exception parsing pv from info: 'depth 9 seldepth 22 multipv 1 score cp -87 nodes 34766 nps 993314 hashfull 1 tbhits 0 time 35 pv g7f6 e5f6 h8g8 d3e4 g8g4 g2g3 d7d5', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
-Exception parsing pv from info: 'depth 10 seldepth 30 multipv 1 score cp -127 nodes 78118 nps 773445 hashfull 3 tbhits 0 time 101 pv g7f6 e5f6 h8g8 d3e4 h5h3 g2g3 g8g3 h2g3 h3g3 g1h1 b6f2 a3e7 f2e1 a1e1 g3h3 f3h2', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
-Exception parsing pv from info: 'depth 11 seldepth 30 multipv 1 score cp -135 nodes 93199 nps 817535 hashfull 3 tbhits 0 time 114 pv g7f6 e5f6 h8g8 g1h1', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
-Exception parsing pv from info: 'depth 12 seldepth 28 multipv 1 score cp 2 nodes 106386 nps 844333 hashfull 3 tbhits 0 time 126 pv g7f6 e5f6 h8g8 e1e7 c6e7', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
-UciAnalysisCommand failed after returning preliminary result (<Future finished result=<chess.engine...x7f5989a1f470>>)
-protocol: <UciProtocol (pid=1145)>
-transport: <_UnixSubprocessTransport pid=1145 running stdin=<_UnixWritePipeTransport fd=11 idle bufsize=0> stdout=<_UnixReadPipeTransport fd=12 polling> stderr=<_UnixReadPipeTransport fd=14 polling>>
+  1/14 hanging error
+  2/14 hanging agreed
+  3/14 mate_in_1 disagreed
+      detail: engine score on mate: mate=None | fen_after r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4
+Exception parsing pv from info: 'depth 1 seldepth 3 multipv 1 score cp -2 nodes 4 nps 4000 hashfull 0 tbhits 0 time 1 pv g7f6', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
+Exception parsing pv from info: 'depth 2 seldepth 4 multipv 1 score cp -190 nodes 461 nps 461000 hashfull 0 tbhits 0 time 1 pv g7f6 e5f6', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
+Exception parsing pv from info: 'depth 3 seldepth 7 multipv 1 score cp -190 nodes 591 nps 591000 hashfull 0 tbhits 0 time 1 pv g7f6 e5f6 h8g8', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
+Exception parsing pv from info: 'depth 4 seldepth 6 multipv 1 score cp -190 nodes 686 nps 686000 hashfull 0 tbhits 0 time 1 pv g7f6 e5f6 h8g8 d3e4', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
+Exception parsing pv from info: 'depth 5 seldepth 7 multipv 1 score cp -190 nodes 795 nps 795000 hashfull 0 tbhits 0 time 1 pv g7f6 e5f6 h8g8 d3e4 h5a5', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
+Exception parsing pv from info: 'depth 6 seldepth 8 multipv 1 score cp -190 nodes 879 nps 879000 hashfull 0 tbhits 0 time 1 pv g7f6 e5f6 h8g8 d3e4 h5a5 a4a5', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
+Exception parsing pv from info: 'depth 7 seldepth 9 multipv 1 score cp -190 nodes 977 nps 488500 hashfull 0 tbhits 0 time 2 pv g7f6 e5f6 h8g8 d3e4 h5a5 a4a5 b6a5', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
+Exception parsing pv from info: 'depth 8 seldepth 13 multipv 1 score cp -228 nodes 1873 nps 624333 hashfull 0 tbhits 0 time 3 pv g7f6 e5f6 h8g8 d3e4 h5a5 a4a5 b6a5 a1b1 a5c3', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
+Exception parsing pv from info: 'depth 9 seldepth 15 multipv 1 score cp -219 nodes 4478 nps 639714 hashfull 0 tbhits 0 time 7 pv g7f6 e5f6 h8g8 g1f1 g8g4 a4b5 h5b5 d3b5 g4g6', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
+Exception parsing pv from info: 'depth 10 seldepth 20 multipv 1 score cp -207 nodes 8964 nps 597600 hashfull 0 tbhits 0 time 15 pv g7f6 e5f6 h8g8 g1f1 g8g2 f1g2 d7d6 e1e7 e8d8', position at root: 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
+UciAnalysisCommand failed after returning preliminary result (<Future finished result=<chess.engine...x7f1a8cc08230>>)
+protocol: <UciProtocol (pid=1300)>
+transport: <_UnixSubprocessTransport pid=1300 running stdin=<_UnixWritePipeTransport fd=13 idle bufsize=0> stdout=<_UnixReadPipeTransport fd=14 polling> stderr=<_UnixReadPipeTransport fd=8 polling>>
 Traceback (most recent call last):
   File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1900, in _parse_uci_bestmove
     move = board.push_uci(tokens[0].lower())
@@ -77,21 +77,21 @@ Traceback (most recent call last):
   File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1902, in _parse_uci_bestmove
     raise EngineError(err)
 chess.engine.EngineError: illegal uci: 'g7f6' in 1r2k2r/pbppnppp/1bq2N2/4P2q/8/B1PB1N2/P4PPP/R3R1K1 w k - 0 18
-Exception parsing pv from info: 'depth 1 seldepth 4 multipv 1 score cp -18 nodes 74 nps 74000 hashfull 0 tbhits 0 time 1 pv f5g7 e8d8 f3f7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
-Exception parsing pv from info: 'depth 2 seldepth 3 multipv 1 score cp 835 nodes 867 nps 867000 hashfull 0 tbhits 0 time 1 pv f5g7 e8d8', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
-Exception parsing pv from info: 'depth 3 seldepth 4 multipv 1 score cp -18 nodes 1816 nps 1816000 hashfull 0 tbhits 0 time 1 pv f5g7 e8d8 f3f7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
-Exception parsing pv from info: 'depth 4 seldepth 6 multipv 1 score cp -14 nodes 2562 nps 2562000 hashfull 0 tbhits 0 time 1 pv f5g7 e8d8 f3f7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
-Exception parsing pv from info: 'depth 5 seldepth 6 multipv 1 score cp 614 nodes 3391 nps 3391000 hashfull 0 tbhits 0 time 1 pv f5g7 e8d8 f3f7 a1e1 e2e1', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
-Exception parsing pv from info: 'depth 6 seldepth 6 multipv 1 score mate 3 nodes 4026 nps 4026000 hashfull 0 tbhits 0 time 1 pv f5g7 e8d8 f3f6 g8f6 d6e7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
-Exception parsing pv from info: 'depth 7 seldepth 6 multipv 1 score mate 3 nodes 4562 nps 4562000 hashfull 0 tbhits 0 time 1 pv f5g7 e8d8 f3f6 g8f6 d6e7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
-Exception parsing pv from info: 'depth 8 seldepth 6 multipv 1 score mate 3 nodes 5074 nps 5074000 hashfull 0 tbhits 0 time 1 pv f5g7 e8d8 f3f6 g8f6 d6e7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
-Exception parsing pv from info: 'depth 9 seldepth 6 multipv 1 score mate 3 nodes 5716 nps 2858000 hashfull 0 tbhits 0 time 2 pv f5g7 e8d8 f3f6 g8f6 d6e7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
-Exception parsing pv from info: 'depth 10 seldepth 6 multipv 1 score mate 3 nodes 6347 nps 3173500 hashfull 0 tbhits 0 time 2 pv f5g7 e8d8 f3f6 g8f6 d6e7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
-Exception parsing pv from info: 'depth 11 seldepth 6 multipv 1 score mate 3 nodes 6833 nps 3416500 hashfull 0 tbhits 0 time 2 pv f5g7 e8d8 f3f6 g8f6 d6e7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
-Exception parsing pv from info: 'depth 12 seldepth 6 multipv 1 score mate 3 nodes 7495 nps 3747500 hashfull 0 tbhits 0 time 2 pv f5g7 e8d8 f3f6 g8f6 d6e7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
-UciAnalysisCommand failed after returning preliminary result (<Future finished result=<chess.engine...x7f59898b9e80>>)
-protocol: <UciProtocol (pid=1154)>
-transport: <_UnixSubprocessTransport pid=1154 running stdin=<_UnixWritePipeTransport fd=11 idle bufsize=0> stdout=<_UnixReadPipeTransport fd=12 polling> stderr=<_UnixReadPipeTransport fd=14 polling>>
+  4/14 hanging error
+  5/14 mate_in_1 agreed
+Exception parsing pv from info: 'depth 1 seldepth 4 multipv 1 score cp -24 nodes 77 nps 77000 hashfull 0 tbhits 0 time 1 pv f5g7 e8d8 f3f7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
+Exception parsing pv from info: 'depth 2 seldepth 4 multipv 1 score cp -24 nodes 1746 nps 1746000 hashfull 0 tbhits 0 time 1 pv f5g7 e8d8 f3f7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
+Exception parsing pv from info: 'depth 3 seldepth 4 multipv 1 score cp -24 nodes 2659 nps 2659000 hashfull 0 tbhits 0 time 1 pv f5g7 e8d8 f3f7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
+Exception parsing pv from info: 'depth 4 seldepth 6 multipv 1 score cp -22 nodes 2864 nps 2864000 hashfull 0 tbhits 0 time 1 pv f5g7 e8d8 f3f7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
+Exception parsing pv from info: 'depth 5 seldepth 9 multipv 1 score cp 32 nodes 3297 nps 3297000 hashfull 0 tbhits 0 time 1 pv f3f4 a1a2 f5g7 e8d8', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
+Exception parsing pv from info: 'depth 6 seldepth 8 multipv 1 score mate 3 nodes 4123 nps 4123000 hashfull 0 tbhits 0 time 1 pv f5g7 e8d8 f3f6 g8f6 d6e7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
+Exception parsing pv from info: 'depth 7 seldepth 6 multipv 1 score mate 3 nodes 4803 nps 4803000 hashfull 0 tbhits 0 time 1 pv f5g7 e8d8 f3f6 g8f6 d6e7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
+Exception parsing pv from info: 'depth 8 seldepth 6 multipv 1 score mate 3 nodes 5398 nps 2699000 hashfull 0 tbhits 0 time 2 pv f5g7 e8d8 f3f6 g8f6 d6e7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
+Exception parsing pv from info: 'depth 9 seldepth 6 multipv 1 score mate 3 nodes 6017 nps 3008500 hashfull 0 tbhits 0 time 2 pv f5g7 e8d8 f3f6 g8f6 d6e7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
+Exception parsing pv from info: 'depth 10 seldepth 6 multipv 1 score mate 3 nodes 6716 nps 3358000 hashfull 0 tbhits 0 time 2 pv f5g7 e8d8 f3f6 g8f6 d6e7', position at root: r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
+UciAnalysisCommand failed after returning preliminary result (<Future finished result=<chess.engine...x7f1a8cc08230>>)
+protocol: <UciProtocol (pid=1305)>
+transport: <_UnixSubprocessTransport pid=1305 running stdin=<_UnixWritePipeTransport fd=10 idle bufsize=0> stdout=<_UnixReadPipeTransport fd=12 polling> stderr=<_UnixReadPipeTransport fd=14 polling>>
 Traceback (most recent call last):
   File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1900, in _parse_uci_bestmove
     move = board.push_uci(tokens[0].lower())
@@ -116,22 +116,26 @@ Traceback (most recent call last):
   File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1902, in _parse_uci_bestmove
     raise EngineError(err)
 chess.engine.EngineError: illegal uci: 'f5g7' in r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/Q1P1K3/6b1 b kq - 0 21
+  6/14 hanging error
+  7/14 hanging disagreed
+      detail: swing -1 < expected 580 - 150 (attacker=B) | fen_after rnb1kb1r/ppp2ppp/3p1n2/6B1/8/3P1N2/PPP1qPPP/RN2KB1R w KQkq - 0 8
+  8/14 fork reported
 Not transmitting history with null moves to UCI engine
-Exception parsing pv from info: 'depth 1 seldepth 3 multipv 1 score cp -109 nodes 102 nps 102000 hashfull 0 tbhits 0 time 1 pv f3f7 a1a2', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
-Exception parsing pv from info: 'depth 2 seldepth 4 multipv 1 score cp -109 nodes 1487 nps 1487000 hashfull 0 tbhits 0 time 1 pv f3f7 a1a2', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
-Exception parsing pv from info: 'depth 3 seldepth 4 multipv 1 score cp 614 nodes 3639 nps 3639000 hashfull 0 tbhits 0 time 1 pv f3f7 a1e1 e2e1', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
-Exception parsing pv from info: 'depth 4 seldepth 6 multipv 1 score cp 920 nodes 5351 nps 5351000 hashfull 0 tbhits 0 time 1 pv f3f7 a1e1 e2e1 g1f2 e1f2', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
-Exception parsing pv from info: 'depth 5 seldepth 6 multipv 1 score mate 2 nodes 6974 nps 6974000 hashfull 0 tbhits 0 time 1 pv f3f6 g8f6 d6e7', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
-Exception parsing pv from info: 'depth 6 seldepth 4 multipv 1 score mate 2 nodes 8427 nps 8427000 hashfull 0 tbhits 0 time 1 pv f3f6 g8f6 d6e7', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
-Exception parsing pv from info: 'depth 7 seldepth 4 multipv 1 score mate 2 nodes 9830 nps 9830000 hashfull 0 tbhits 0 time 1 pv f3f6 g8f6 d6e7', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
-Exception parsing pv from info: 'depth 8 seldepth 4 multipv 1 score mate 2 nodes 11267 nps 11267000 hashfull 0 tbhits 0 time 1 pv f3f6 g8f6 d6e7', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
-Exception parsing pv from info: 'depth 9 seldepth 4 multipv 1 score mate 2 nodes 12659 nps 12659000 hashfull 0 tbhits 0 time 1 pv f3f6 g8f6 d6e7', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
-Exception parsing pv from info: 'depth 10 seldepth 4 multipv 1 score mate 2 nodes 14058 nps 14058000 hashfull 0 tbhits 0 time 1 pv f3f6 g8f6 d6e7', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
-Exception parsing pv from info: 'depth 11 seldepth 4 multipv 1 score mate 2 nodes 15461 nps 15461000 hashfull 0 tbhits 0 time 1 pv f3f6 g8f6 d6e7', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
-Exception parsing pv from info: 'depth 12 seldepth 4 multipv 1 score mate 2 nodes 15592 nps 7796000 hashfull 0 tbhits 0 time 2 pv f3f6 g8f6 d6e7', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
-UciAnalysisCommand failed after returning preliminary result (<Future finished result=<chess.engine...x7f5989a1fe60>>)
-protocol: <UciProtocol (pid=1161)>
-transport: <_UnixSubprocessTransport pid=1161 running stdin=<_UnixWritePipeTransport fd=11 idle bufsize=0> stdout=<_UnixReadPipeTransport fd=12 polling> stderr=<_UnixReadPipeTransport fd=14 polling>>
+  9/14 mate_threat disagreed
+      detail: engine sees no forced mate: mate=-1 | fen_after 1r3kr1/pbpBnp1p/1b3P2/8/8/B1P2q2/P4PPP/3R2K1 w - - 4 24
+Exception parsing pv from info: 'depth 1 seldepth 6 multipv 1 score cp -16 nodes 3902 nps 3902000 hashfull 0 tbhits 0 time 1 pv f3f7', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
+Exception parsing pv from info: 'depth 2 seldepth 6 multipv 1 score cp -15 nodes 4141 nps 4141000 hashfull 0 tbhits 0 time 1 pv f3f7', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
+Exception parsing pv from info: 'depth 3 seldepth 6 multipv 1 score cp -11 nodes 4310 nps 4310000 hashfull 0 tbhits 0 time 1 pv f3f7', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
+Exception parsing pv from info: 'depth 4 seldepth 6 multipv 1 score cp 604 nodes 4438 nps 4438000 hashfull 0 tbhits 0 time 1 pv f3f7 a1e1 e2e1', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
+Exception parsing pv from info: 'depth 5 seldepth 6 multipv 1 score cp 610 nodes 4510 nps 4510000 hashfull 0 tbhits 0 time 1 pv f3f7 a1e1 e2e1', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
+Exception parsing pv from info: 'depth 6 seldepth 7 multipv 1 score mate 2 nodes 4630 nps 4630000 hashfull 0 tbhits 0 time 1 pv f3f6 g8f6 d6e7', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
+Exception parsing pv from info: 'depth 7 seldepth 4 multipv 1 score mate 2 nodes 4673 nps 4673000 hashfull 0 tbhits 0 time 1 pv f3f6 g8f6 d6e7', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
+Exception parsing pv from info: 'depth 8 seldepth 4 multipv 1 score mate 2 nodes 4716 nps 4716000 hashfull 0 tbhits 0 time 1 pv f3f6 g8f6 d6e7', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
+Exception parsing pv from info: 'depth 9 seldepth 4 multipv 1 score mate 2 nodes 4759 nps 4759000 hashfull 0 tbhits 0 time 1 pv f3f6 g8f6 d6e7', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
+Exception parsing pv from info: 'depth 10 seldepth 4 multipv 1 score mate 2 nodes 4802 nps 4802000 hashfull 0 tbhits 0 time 1 pv f3f6 g8f6 d6e7', position at root: r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
+UciAnalysisCommand failed after returning preliminary result (<Future finished result=<chess.engine...x7f1a8cbfe120>>)
+protocol: <UciProtocol (pid=1315)>
+transport: <_UnixSubprocessTransport pid=1315 running stdin=<_UnixWritePipeTransport fd=11 idle bufsize=0> stdout=<_UnixReadPipeTransport fd=12 polling> stderr=<_UnixReadPipeTransport fd=14 polling>>
 Traceback (most recent call last):
   File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1900, in _parse_uci_bestmove
     move = board.push_uci(tokens[0].lower())
@@ -156,198 +160,3 @@ Traceback (most recent call last):
   File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1902, in _parse_uci_bestmove
     raise EngineError(err)
 chess.engine.EngineError: illegal uci: 'f3f6' in r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/Q1P1K3/6b1 b - - 0 22
-Exception parsing pv from info: 'depth 1 seldepth 4 multipv 1 score cp -222 nodes 60 nps 60000 hashfull 0 tbhits 0 time 1 pv g5e3', position at root: r2q1rk1/pp2ppbp/2p3p1/6N1/3P2b1/Q1P2N2/P4PPP/3RKB1R b K - 0 14
-Exception parsing pv from info: 'depth 2 seldepth 6 multipv 1 score cp -221 nodes 672 nps 672000 hashfull 0 tbhits 0 time 1 pv g5c1 g4f3 g2f3', position at root: r2q1rk1/pp2ppbp/2p3p1/6N1/3P2b1/Q1P2N2/P4PPP/3RKB1R b K - 0 14
-Exception parsing pv from info: 'depth 3 seldepth 5 multipv 1 score cp -235 nodes 830 nps 830000 hashfull 0 tbhits 0 time 1 pv g5e3 g4f3 g2f3 e4f6', position at root: r2q1rk1/pp2ppbp/2p3p1/6N1/3P2b1/Q1P2N2/P4PPP/3RKB1R b K - 0 14
-Exception parsing pv from info: 'depth 4 seldepth 5 multipv 1 score cp -235 nodes 985 nps 985000 hashfull 0 tbhits 0 time 1 pv g5e3 g4f3 g2f3 e4f6', position at root: r2q1rk1/pp2ppbp/2p3p1/6N1/3P2b1/Q1P2N2/P4PPP/3RKB1R b K - 0 14
-Exception parsing pv from info: 'depth 5 seldepth 6 multipv 1 score cp -236 nodes 1094 nps 1094000 hashfull 0 tbhits 0 time 1 pv g5e3 g4f3 g2f3 e4f6 h2h4', position at root: r2q1rk1/pp2ppbp/2p3p1/6N1/3P2b1/Q1P2N2/P4PPP/3RKB1R b K - 0 14
-Exception parsing pv from info: 'depth 6 seldepth 7 multipv 1 score cp -235 nodes 1216 nps 1216000 hashfull 0 tbhits 0 time 1 pv g5e3 g4f3 g2f3 e4f6 h2h4 f8e8', position at root: r2q1rk1/pp2ppbp/2p3p1/6N1/3P2b1/Q1P2N2/P4PPP/3RKB1R b K - 0 14
-Exception parsing pv from info: 'depth 7 seldepth 8 multipv 1 score cp -230 nodes 1443 nps 721500 hashfull 0 tbhits 0 time 2 pv g5e7 d8d5 f1e2 f8e8 e1g1', position at root: r2q1rk1/pp2ppbp/2p3p1/6N1/3P2b1/Q1P2N2/P4PPP/3RKB1R b K - 0 14
-Exception parsing pv from info: 'depth 8 seldepth 9 multipv 1 score cp -236 nodes 1572 nps 786000 hashfull 0 tbhits 0 time 2 pv g5e7 d8d5 f1e2 f8e8 e1g1 e4c3 a3c3 e8e7', position at root: r2q1rk1/pp2ppbp/2p3p1/6N1/3P2b1/Q1P2N2/P4PPP/3RKB1R b K - 0 14
-Exception parsing pv from info: 'depth 9 seldepth 15 multipv 1 score cp -200 nodes 2115 nps 1057500 hashfull 0 tbhits 0 time 2 pv g5e7 d8d5 f1e2 f8e8 e1g1 e4c3 a3c3 e8e7 e2c4 d5d6 f1e1', position at root: r2q1rk1/pp2ppbp/2p3p1/6N1/3P2b1/Q1P2N2/P4PPP/3RKB1R b K - 0 14
-Exception parsing pv from info: 'depth 10 seldepth 17 multipv 1 score cp -187 nodes 3065 nps 766250 hashfull 0 tbhits 0 time 4 pv g5e7 d8d5 f1e2 f8e8 e1g1 e4c3 a3c3 e8e7 e2c4 d5d6', position at root: r2q1rk1/pp2ppbp/2p3p1/6N1/3P2b1/Q1P2N2/P4PPP/3RKB1R b K - 0 14
-Exception parsing pv from info: 'depth 11 seldepth 15 multipv 1 score cp -187 nodes 3572 nps 893000 hashfull 0 tbhits 0 time 4 pv g5e7 d8d5 f1e2 f8e8 e1g1 e4c3 a3c3 e8e7 e2c4 d5d6 f1e1 c6c5 e1e7', position at root: r2q1rk1/pp2ppbp/2p3p1/6N1/3P2b1/Q1P2N2/P4PPP/3RKB1R b K - 0 14
-Exception parsing pv from info: 'depth 12 seldepth 19 multipv 1 score cp -179 nodes 5305 nps 884166 hashfull 0 tbhits 0 time 6 pv g5e7 d8d5 f1e2 f8e8 e1g1 e4c3 a3c3 e8e7 e2c4 d5f5 f1e1 a8e8 e1e7 e8e7 h2h3 g4f3', position at root: r2q1rk1/pp2ppbp/2p3p1/6N1/3P2b1/Q1P2N2/P4PPP/3RKB1R b K - 0 14
-UciAnalysisCommand failed after returning preliminary result (<Future finished result=<chess.engine...x7f598a426cf0>>)
-protocol: <UciProtocol (pid=1166)>
-transport: <_UnixSubprocessTransport pid=1166 running stdin=<_UnixWritePipeTransport fd=11 idle bufsize=0> stdout=<_UnixReadPipeTransport fd=12 polling> stderr=<_UnixReadPipeTransport fd=14 polling>>
-Traceback (most recent call last):
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1900, in _parse_uci_bestmove
-    move = board.push_uci(tokens[0].lower())
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/__init__.py", line 3284, in push_uci
-    move = self.parse_uci(uci)
-           ^^^^^^^^^^^^^^^^^^^
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/__init__.py", line 3267, in parse_uci
-    raise IllegalMoveError(f"illegal uci: {uci!r} in {self.fen()}")
-chess.IllegalMoveError: illegal uci: 'g5e7' in r2q1rk1/pp2ppbp/2p3p1/6N1/3P2b1/Q1P2N2/P4PPP/3RKB1R b K - 0 14
-
-During handling of the above exception, another exception occurred:
-
-Traceback (most recent call last):
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1294, in _line_received
-    self.line_received(line)
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1738, in line_received
-    self._bestmove(remaining)
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1761, in _bestmove
-    best = _parse_uci_bestmove(self.engine.board, arg)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1902, in _parse_uci_bestmove
-    raise EngineError(err)
-chess.engine.EngineError: illegal uci: 'g5e7' in r2q1rk1/pp2ppbp/2p3p1/6N1/3P2b1/Q1P2N2/P4PPP/3RKB1R b K - 0 14
-Exception parsing pv from info: 'depth 1 seldepth 5 multipv 1 score cp -210 nodes 47 nps 47000 hashfull 0 tbhits 0 time 1 pv f8c5', position at root: rn1qkb1r/pqp2ppp/5n2/4p3/2B1P3/8/PPP2PPP/RNB1K2R w KQkq - 0 8
-Exception parsing pv from info: 'depth 2 seldepth 5 multipv 1 score cp -206 nodes 648 nps 648000 hashfull 0 tbhits 0 time 1 pv f8c5 c4f7 e8e7', position at root: rn1qkb1r/pqp2ppp/5n2/4p3/2B1P3/8/PPP2PPP/RNB1K2R w KQkq - 0 8
-Exception parsing pv from info: 'depth 3 seldepth 7 multipv 1 score cp -234 nodes 903 nps 903000 hashfull 0 tbhits 0 time 1 pv d8d7 b3b7 d7c6', position at root: rn1qkb1r/pqp2ppp/5n2/4p3/2B1P3/8/PPP2PPP/RNB1K2R w KQkq - 0 8
-Exception parsing pv from info: 'depth 4 seldepth 7 multipv 1 score cp -228 nodes 999 nps 999000 hashfull 0 tbhits 0 time 1 pv d8d7 b3b7 d7c6 b7c6 b8c6', position at root: rn1qkb1r/pqp2ppp/5n2/4p3/2B1P3/8/PPP2PPP/RNB1K2R w KQkq - 0 8
-Exception parsing pv from info: 'depth 5 seldepth 7 multipv 1 score cp -228 nodes 1149 nps 1149000 hashfull 0 tbhits 0 time 1 pv d8d7 b3b7 d7c6 b7c6 b8c6', position at root: rn1qkb1r/pqp2ppp/5n2/4p3/2B1P3/8/PPP2PPP/RNB1K2R w KQkq - 0 8
-Exception parsing pv from info: 'depth 6 seldepth 9 multipv 1 score cp -226 nodes 1291 nps 645500 hashfull 0 tbhits 0 time 2 pv d8d7 b3b7 d7c6 b7c6 b8c6 c2c3', position at root: rn1qkb1r/pqp2ppp/5n2/4p3/2B1P3/8/PPP2PPP/RNB1K2R w KQkq - 0 8
-Exception parsing pv from info: 'depth 7 seldepth 9 multipv 1 score cp -236 nodes 2725 nps 908333 hashfull 0 tbhits 0 time 3 pv f8d6 c4f7 e8e7 c1g5 b8c6', position at root: rn1qkb1r/pqp2ppp/5n2/4p3/2B1P3/8/PPP2PPP/RNB1K2R w KQkq - 0 8
-Exception parsing pv from info: 'depth 8 seldepth 10 multipv 1 score cp -227 nodes 3417 nps 854250 hashfull 0 tbhits 0 time 4 pv f8c5 c4f7 e8e7 f7d5 c7c6 d5c4', position at root: rn1qkb1r/pqp2ppp/5n2/4p3/2B1P3/8/PPP2PPP/RNB1K2R w KQkq - 0 8
-Exception parsing pv from info: 'depth 9 seldepth 16 multipv 1 score cp -182 nodes 4432 nps 886400 hashfull 0 tbhits 0 time 5 pv f8c5 c4f7 e8e7 f7c4', position at root: rn1qkb1r/pqp2ppp/5n2/4p3/2B1P3/8/PPP2PPP/RNB1K2R w KQkq - 0 8
-Exception parsing pv from info: 'depth 10 seldepth 21 multipv 1 score cp -206 nodes 4772 nps 954400 hashfull 0 tbhits 0 time 5 pv f8c5 c4f7 e8e7 f7c4 b8c6 b3g3 e7e8 e1g1 d8e7 b1d2 h8f8 c2c3 f6h5 g3g4 f8f2 f1f2 h5f6 g4e2', position at root: rn1qkb1r/pqp2ppp/5n2/4p3/2B1P3/8/PPP2PPP/RNB1K2R w KQkq - 0 8
-Exception parsing pv from info: 'depth 11 seldepth 21 multipv 1 score cp -214 nodes 7836 nps 870666 hashfull 0 tbhits 0 time 9 pv f8c5 c4f7 e8e7 f7c4 b8c6 b3g3 e7e8 e1g1 h8f8 c1e3 d8e7 b1c3 c6d4 g3h3 c7c6', position at root: rn1qkb1r/pqp2ppp/5n2/4p3/2B1P3/8/PPP2PPP/RNB1K2R w KQkq - 0 8
-Exception parsing pv from info: 'depth 12 seldepth 25 multipv 1 score cp -221 nodes 44074 nps 531012 hashfull 1 tbhits 0 time 83 pv f8c5 c4f7 e8f8 f7c4 b8c6 c1e3 d8d6 b1d2 c6a5 b3d3 d6d3 e3c5 d3d6 c5d6 c7d6', position at root: rn1qkb1r/pqp2ppp/5n2/4p3/2B1P3/8/PPP2PPP/RNB1K2R w KQkq - 0 8
-UciAnalysisCommand failed after returning preliminary result (<Future finished result=<chess.engine...x7f5989aa2510>>)
-protocol: <UciProtocol (pid=1178)>
-transport: <_UnixSubprocessTransport pid=1178 running stdin=<_UnixWritePipeTransport fd=11 idle bufsize=0> stdout=<_UnixReadPipeTransport fd=12 polling> stderr=<_UnixReadPipeTransport fd=14 polling>>
-Traceback (most recent call last):
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1900, in _parse_uci_bestmove
-    move = board.push_uci(tokens[0].lower())
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/__init__.py", line 3284, in push_uci
-    move = self.parse_uci(uci)
-           ^^^^^^^^^^^^^^^^^^^
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/__init__.py", line 3267, in parse_uci
-    raise IllegalMoveError(f"illegal uci: {uci!r} in {self.fen()}")
-chess.IllegalMoveError: illegal uci: 'f8c5' in rn1qkb1r/pqp2ppp/5n2/4p3/2B1P3/8/PPP2PPP/RNB1K2R w KQkq - 0 8
-
-During handling of the above exception, another exception occurred:
-
-Traceback (most recent call last):
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1294, in _line_received
-    self.line_received(line)
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1738, in line_received
-    self._bestmove(remaining)
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1761, in _bestmove
-    best = _parse_uci_bestmove(self.engine.board, arg)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1902, in _parse_uci_bestmove
-    raise EngineError(err)
-chess.engine.EngineError: illegal uci: 'f8c5' in rn1qkb1r/pqp2ppp/5n2/4p3/2B1P3/8/PPP2PPP/RNB1K2R w KQkq - 0 8
-Exception parsing pv from info: 'depth 1 seldepth 4 multipv 1 score cp -182 nodes 68 nps 68000 hashfull 0 tbhits 0 time 1 pv e7f8', position at root: r4rk1/pp2Bpbp/1qp3p1/8/2BP2b1/Q4N2/P4PPP/3NK2R b K - 0 16
-Exception parsing pv from info: 'depth 2 seldepth 4 multipv 1 score cp -163 nodes 1189 nps 1189000 hashfull 0 tbhits 0 time 1 pv e7c5', position at root: r4rk1/pp2Bpbp/1qp3p1/8/2BP2b1/Q4N2/P4PPP/3NK2R b K - 0 16
-Exception parsing pv from info: 'depth 3 seldepth 4 multipv 1 score cp -186 nodes 1396 nps 1396000 hashfull 0 tbhits 0 time 1 pv e7c5 c3b5 a3b3', position at root: r4rk1/pp2Bpbp/1qp3p1/8/2BP2b1/Q4N2/P4PPP/3NK2R b K - 0 16
-Exception parsing pv from info: 'depth 4 seldepth 8 multipv 1 score cp -173 nodes 1617 nps 1617000 hashfull 0 tbhits 0 time 1 pv e7c5 c3b5 a3b3 f8e8 e1f1 b6c7', position at root: r4rk1/pp2Bpbp/1qp3p1/8/2BP2b1/Q4N2/P4PPP/3NK2R b K - 0 16
-Exception parsing pv from info: 'depth 5 seldepth 8 multipv 1 score cp -173 nodes 1782 nps 1782000 hashfull 0 tbhits 0 time 1 pv e7c5 c3b5 a3b3 f8e8 e1f1 b6c7', position at root: r4rk1/pp2Bpbp/1qp3p1/8/2BP2b1/Q4N2/P4PPP/3NK2R b K - 0 16
-Exception parsing pv from info: 'depth 6 seldepth 8 multipv 1 score cp -161 nodes 1993 nps 1993000 hashfull 0 tbhits 0 time 1 pv e7c5 c3b5 a3b3 f8e8 e1f1 b6c7', position at root: r4rk1/pp2Bpbp/1qp3p1/8/2BP2b1/Q4N2/P4PPP/3NK2R b K - 0 16
-Exception parsing pv from info: 'depth 7 seldepth 9 multipv 1 score cp -161 nodes 2228 nps 2228000 hashfull 0 tbhits 0 time 1 pv e7c5 c3b5 a3b3 f8e8 e1f1 b6c7 f3g5', position at root: r4rk1/pp2Bpbp/1qp3p1/8/2BP2b1/Q4N2/P4PPP/3NK2R b K - 0 16
-Exception parsing pv from info: 'depth 8 seldepth 12 multipv 1 score cp -161 nodes 2434 nps 2434000 hashfull 0 tbhits 0 time 1 pv e7c5 c3b5 a3b3 f8e8 e1f1 b6c7 f3g5 g4d1', position at root: r4rk1/pp2Bpbp/1qp3p1/8/2BP2b1/Q4N2/P4PPP/3NK2R b K - 0 16
-Exception parsing pv from info: 'depth 9 seldepth 24 multipv 1 score cp -146 nodes 4486 nps 1495333 hashfull 0 tbhits 0 time 3 pv e7c5 c3b5 a3b3 f8e8 e1f1 b6c7 f3g5 g4d1 c4f7 g8h8 b3d1 b7b6 f7g6 b6c5', position at root: r4rk1/pp2Bpbp/1qp3p1/8/2BP2b1/Q4N2/P4PPP/3NK2R b K - 0 16
-Exception parsing pv from info: 'depth 10 seldepth 29 multipv 1 score cp -137 nodes 53042 nps 707226 hashfull 1 tbhits 0 time 75 pv e7c5 c3b5 a3e3 b6a5 e1f1 b5c3', position at root: r4rk1/pp2Bpbp/1qp3p1/8/2BP2b1/Q4N2/P4PPP/3NK2R b K - 0 16
-Exception parsing pv from info: 'depth 11 seldepth 20 multipv 1 score cp -226 nodes 75758 nps 773040 hashfull 1 tbhits 0 time 98 pv e7f8 a8e8 f8e7 g4f3 e1g1 f3d1 e7c5 b6d8 a3c3 d1e2 c4f7 g8f7 c3b3 d8d5 b3b7 f7g8 f1e1 h7h5', position at root: r4rk1/pp2Bpbp/1qp3p1/8/2BP2b1/Q4N2/P4PPP/3NK2R b K - 0 16
-Exception parsing pv from info: 'depth 12 seldepth 24 multipv 1 score cp -232 nodes 95431 nps 808737 hashfull 2 tbhits 0 time 118 pv e7f8 a8e8 f8e7 g4f3 e1g1 f3d1 e7c5 b6d8 a3c3 d1e2 c4f7 g8f7 c3b3 d8d5 b3b7 f7g8 f1e1 g8h8', position at root: r4rk1/pp2Bpbp/1qp3p1/8/2BP2b1/Q4N2/P4PPP/3NK2R b K - 0 16
-UciAnalysisCommand failed after returning preliminary result (<Future finished result=<chess.engine...x7f598a3662a0>>)
-protocol: <UciProtocol (pid=1183)>
-transport: <_UnixSubprocessTransport pid=1183 running stdin=<_UnixWritePipeTransport fd=11 idle bufsize=0> stdout=<_UnixReadPipeTransport fd=12 polling> stderr=<_UnixReadPipeTransport fd=14 polling>>
-Traceback (most recent call last):
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1900, in _parse_uci_bestmove
-    move = board.push_uci(tokens[0].lower())
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/__init__.py", line 3284, in push_uci
-    move = self.parse_uci(uci)
-           ^^^^^^^^^^^^^^^^^^^
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/__init__.py", line 3267, in parse_uci
-    raise IllegalMoveError(f"illegal uci: {uci!r} in {self.fen()}")
-chess.IllegalMoveError: illegal uci: 'e7f8' in r4rk1/pp2Bpbp/1qp3p1/8/2BP2b1/Q4N2/P4PPP/3NK2R b K - 0 16
-
-During handling of the above exception, another exception occurred:
-
-Traceback (most recent call last):
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1294, in _line_received
-    self.line_received(line)
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1738, in line_received
-    self._bestmove(remaining)
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1761, in _bestmove
-    best = _parse_uci_bestmove(self.engine.board, arg)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1902, in _parse_uci_bestmove
-    raise EngineError(err)
-chess.engine.EngineError: illegal uci: 'e7f8' in r4rk1/pp2Bpbp/1qp3p1/8/2BP2b1/Q4N2/P4PPP/3NK2R b K - 0 16
-Exception parsing pv from info: 'depth 1 seldepth 3 multipv 1 score mate 1 nodes 75 nps 75000 hashfull 0 tbhits 0 time 1 pv d4f3', position at root: r1b1kbnn/pppp2pp/8/8/3nq3/8/PPPPBP1P/RNBQKR2 w Qq - 0 8
-Exception parsing pv from info: 'depth 2 seldepth 2 multipv 1 score mate 1 nodes 2642 nps 2642000 hashfull 0 tbhits 0 time 1 pv d4f3', position at root: r1b1kbnn/pppp2pp/8/8/3nq3/8/PPPPBP1P/RNBQKR2 w Qq - 0 8
-Exception parsing pv from info: 'depth 3 seldepth 2 multipv 1 score mate 1 nodes 4416 nps 4416000 hashfull 0 tbhits 0 time 1 pv d4f3', position at root: r1b1kbnn/pppp2pp/8/8/3nq3/8/PPPPBP1P/RNBQKR2 w Qq - 0 8
-Exception parsing pv from info: 'depth 4 seldepth 2 multipv 1 score mate 1 nodes 6099 nps 6099000 hashfull 0 tbhits 0 time 1 pv d4f3', position at root: r1b1kbnn/pppp2pp/8/8/3nq3/8/PPPPBP1P/RNBQKR2 w Qq - 0 8
-Exception parsing pv from info: 'depth 5 seldepth 2 multipv 1 score mate 1 nodes 7684 nps 7684000 hashfull 0 tbhits 0 time 1 pv d4f3', position at root: r1b1kbnn/pppp2pp/8/8/3nq3/8/PPPPBP1P/RNBQKR2 w Qq - 0 8
-Exception parsing pv from info: 'depth 6 seldepth 2 multipv 1 score mate 1 nodes 9108 nps 9108000 hashfull 0 tbhits 0 time 1 pv d4f3', position at root: r1b1kbnn/pppp2pp/8/8/3nq3/8/PPPPBP1P/RNBQKR2 w Qq - 0 8
-Exception parsing pv from info: 'depth 7 seldepth 2 multipv 1 score mate 1 nodes 9728 nps 9728000 hashfull 0 tbhits 0 time 1 pv d4f3', position at root: r1b1kbnn/pppp2pp/8/8/3nq3/8/PPPPBP1P/RNBQKR2 w Qq - 0 8
-Exception parsing pv from info: 'depth 8 seldepth 2 multipv 1 score mate 1 nodes 11234 nps 11234000 hashfull 0 tbhits 0 time 1 pv d4f3', position at root: r1b1kbnn/pppp2pp/8/8/3nq3/8/PPPPBP1P/RNBQKR2 w Qq - 0 8
-Exception parsing pv from info: 'depth 9 seldepth 2 multipv 1 score mate 1 nodes 12194 nps 12194000 hashfull 0 tbhits 0 time 1 pv d4f3', position at root: r1b1kbnn/pppp2pp/8/8/3nq3/8/PPPPBP1P/RNBQKR2 w Qq - 0 8
-Exception parsing pv from info: 'depth 10 seldepth 2 multipv 1 score mate 1 nodes 12242 nps 12242000 hashfull 0 tbhits 0 time 1 pv d4f3', position at root: r1b1kbnn/pppp2pp/8/8/3nq3/8/PPPPBP1P/RNBQKR2 w Qq - 0 8
-Exception parsing pv from info: 'depth 11 seldepth 2 multipv 1 score mate 1 nodes 12290 nps 12290000 hashfull 0 tbhits 0 time 1 pv d4f3', position at root: r1b1kbnn/pppp2pp/8/8/3nq3/8/PPPPBP1P/RNBQKR2 w Qq - 0 8
-Exception parsing pv from info: 'depth 12 seldepth 2 multipv 1 score mate 1 nodes 12338 nps 12338000 hashfull 0 tbhits 0 time 1 pv d4f3', position at root: r1b1kbnn/pppp2pp/8/8/3nq3/8/PPPPBP1P/RNBQKR2 w Qq - 0 8
-UciAnalysisCommand failed after returning preliminary result (<Future finished result=<chess.engine...x7f598a3a8620>>)
-protocol: <UciProtocol (pid=1188)>
-transport: <_UnixSubprocessTransport pid=1188 running stdin=<_UnixWritePipeTransport fd=11 idle bufsize=0> stdout=<_UnixReadPipeTransport fd=12 polling> stderr=<_UnixReadPipeTransport fd=14 polling>>
-Traceback (most recent call last):
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1900, in _parse_uci_bestmove
-    move = board.push_uci(tokens[0].lower())
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/__init__.py", line 3284, in push_uci
-    move = self.parse_uci(uci)
-           ^^^^^^^^^^^^^^^^^^^
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/__init__.py", line 3267, in parse_uci
-    raise IllegalMoveError(f"illegal uci: {uci!r} in {self.fen()}")
-chess.IllegalMoveError: illegal uci: 'd4f3' in r1b1kbnn/pppp2pp/8/8/3nq3/8/PPPPBP1P/RNBQKR2 w Qq - 0 8
-
-During handling of the above exception, another exception occurred:
-
-Traceback (most recent call last):
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1294, in _line_received
-    self.line_received(line)
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1738, in line_received
-    self._bestmove(remaining)
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1761, in _bestmove
-    best = _parse_uci_bestmove(self.engine.board, arg)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1902, in _parse_uci_bestmove
-    raise EngineError(err)
-chess.engine.EngineError: illegal uci: 'd4f3' in r1b1kbnn/pppp2pp/8/8/3nq3/8/PPPPBP1P/RNBQKR2 w Qq - 0 8
-Exception parsing pv from info: 'depth 1 seldepth 9 multipv 1 score cp -494 nodes 16 nps 16000 hashfull 0 tbhits 0 time 1 pv f1g1', position at root: r3r1k1/1p3pbp/1Pp3p1/8/2bP4/Q1n2N2/P4PPP/3R1K1R b - - 0 19
-Exception parsing pv from info: 'depth 2 seldepth 5 multipv 1 score cp -419 nodes 227 nps 227000 hashfull 0 tbhits 0 time 1 pv f1g1 c3e2 g1f1', position at root: r3r1k1/1p3pbp/1Pp3p1/8/2bP4/Q1n2N2/P4PPP/3R1K1R b - - 0 19
-Exception parsing pv from info: 'depth 3 seldepth 5 multipv 1 score cp -471 nodes 350 nps 350000 hashfull 0 tbhits 0 time 1 pv f1g1 c3e2 g1f1', position at root: r3r1k1/1p3pbp/1Pp3p1/8/2bP4/Q1n2N2/P4PPP/3R1K1R b - - 0 19
-Exception parsing pv from info: 'depth 4 seldepth 11 multipv 1 score cp -412 nodes 766 nps 766000 hashfull 0 tbhits 0 time 1 pv f1g1 c3e2 g1f1 e2d4 f1g1', position at root: r3r1k1/1p3pbp/1Pp3p1/8/2bP4/Q1n2N2/P4PPP/3R1K1R b - - 0 19
-Exception parsing pv from info: 'depth 5 seldepth 11 multipv 1 score cp -412 nodes 892 nps 446000 hashfull 0 tbhits 0 time 2 pv f1g1 c3e2 g1f1 e2d4 f1g1', position at root: r3r1k1/1p3pbp/1Pp3p1/8/2bP4/Q1n2N2/P4PPP/3R1K1R b - - 0 19
-Exception parsing pv from info: 'depth 6 seldepth 11 multipv 1 score cp -412 nodes 985 nps 492500 hashfull 0 tbhits 0 time 2 pv f1g1 c3e2 g1f1 e2d4 f1g1 d4e2 g1f1', position at root: r3r1k1/1p3pbp/1Pp3p1/8/2bP4/Q1n2N2/P4PPP/3R1K1R b - - 0 19
-Exception parsing pv from info: 'depth 7 seldepth 11 multipv 1 score cp -412 nodes 1075 nps 537500 hashfull 0 tbhits 0 time 2 pv f1g1 c3e2 g1f1 e2d4 f1g1 d4e2 g1f1', position at root: r3r1k1/1p3pbp/1Pp3p1/8/2bP4/Q1n2N2/P4PPP/3R1K1R b - - 0 19
-Exception parsing pv from info: 'depth 8 seldepth 13 multipv 1 score cp -428 nodes 1257 nps 628500 hashfull 0 tbhits 0 time 2 pv f1g1 c3e2 g1f1 a7b6 a3b4 b6b5 d1d2 e2d4 f1g1', position at root: r3r1k1/1p3pbp/1Pp3p1/8/2bP4/Q1n2N2/P4PPP/3R1K1R b - - 0 19
-Exception parsing pv from info: 'depth 9 seldepth 22 multipv 1 score cp -435 nodes 3701 nps 740200 hashfull 0 tbhits 0 time 5 pv f1g1 c3e2 g1f1 e2d4 f1g1 d4e2 g1f1 e2c3 f1g1 a7b6 a3b4 c3e2 g1f1 b6b5 g2g3 e2g3 f1g2 g3h1 g2g1', position at root: r3r1k1/1p3pbp/1Pp3p1/8/2bP4/Q1n2N2/P4PPP/3R1K1R b - - 0 19
-Exception parsing pv from info: 'depth 10 seldepth 24 multipv 1 score cp -419 nodes 4018 nps 803600 hashfull 0 tbhits 0 time 5 pv f1g1 c3e2 g1f1 e2d4 f1g1 d4e2 g1f1 e2f4 f1g1 a7b6 a3b4 f4e2 g1f1 b6b5 d1d2 e2c3 f1g1', position at root: r3r1k1/1p3pbp/1Pp3p1/8/2bP4/Q1n2N2/P4PPP/3R1K1R b - - 0 19
-Exception parsing pv from info: 'depth 11 seldepth 23 multipv 1 score cp -419 nodes 4313 nps 718833 hashfull 0 tbhits 0 time 6 pv f1g1 c3e2 g1f1 e2d4 f1g1 a7b6 a3b4 d4e2 g1f1 b6b5 g2g3', position at root: r3r1k1/1p3pbp/1Pp3p1/8/2bP4/Q1n2N2/P4PPP/3R1K1R b - - 0 19
-Exception parsing pv from info: 'depth 12 seldepth 18 multipv 1 score cp -407 nodes 5900 nps 842857 hashfull 0 tbhits 0 time 7 pv f1g1 c3e2 g1f1 e2d4 f1g1 a7b6 a3b4 d4e2 g1f1 b6b5 g2g4 e2g3 f1g2', position at root: r3r1k1/1p3pbp/1Pp3p1/8/2bP4/Q1n2N2/P4PPP/3R1K1R b - - 0 19
-UciAnalysisCommand failed after returning preliminary result (<Future finished result=<chess.engine...x7f598a3ba5a0>>)
-protocol: <UciProtocol (pid=1193)>
-transport: <_UnixSubprocessTransport pid=1193 running stdin=<_UnixWritePipeTransport fd=11 idle bufsize=0> stdout=<_UnixReadPipeTransport fd=12 polling> stderr=<_UnixReadPipeTransport fd=14 polling>>
-Traceback (most recent call last):
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1900, in _parse_uci_bestmove
-    move = board.push_uci(tokens[0].lower())
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/__init__.py", line 3284, in push_uci
-    move = self.parse_uci(uci)
-           ^^^^^^^^^^^^^^^^^^^
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/__init__.py", line 3267, in parse_uci
-    raise IllegalMoveError(f"illegal uci: {uci!r} in {self.fen()}")
-chess.IllegalMoveError: illegal uci: 'f1g1' in r3r1k1/1p3pbp/1Pp3p1/8/2bP4/Q1n2N2/P4PPP/3R1K1R b - - 0 19
-
-During handling of the above exception, another exception occurred:
-
-Traceback (most recent call last):
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1294, in _line_received
-    self.line_received(line)
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1738, in line_received
-    self._bestmove(remaining)
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1761, in _bestmove
-    best = _parse_uci_bestmove(self.engine.board, arg)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/z/.venv/lib/python3.12/site-packages/chess/engine.py", line 1902, in _parse_uci_bestmove
-    raise EngineError(err)
-chess.engine.EngineError: illegal uci: 'f1g1' in r3r1k1/1p3pbp/1Pp3p1/8/2bP4/Q1n2N2/P4PPP/3R1K1R b - - 0 19

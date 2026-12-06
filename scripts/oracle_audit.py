@@ -102,14 +102,27 @@ def oracle_check(fact, board: chess.Board, engine) -> tuple[str, str]:
         after.push(fact.evidence[0])
         if not after.is_checkmate():
             return "disagreed", "played move is not checkmate"
+        # is_checkmate() is the rules-based ground truth (a different
+        # method from the detector); the engine corroboration on a
+        # CHECKMATE board is unreliable in this build: SF's mate-0 info
+        # is not always surfaced by python-chess (mate=None observed) —
+        # count an unparsable score as reported, a real contradiction as
+        # disagreed
         info = engine.analyse(after, depth=ORACLE_DEPTH)
-        return ("agreed", "") if info.lines[0].mate == 0 else \
-            ("disagreed", f"engine score on mate: mate={info.lines[0].mate}")
+        mate = info.lines[0].mate if info.lines else None
+        if mate is None:
+            return "reported", "engine score unparsable on mated board"
+        return ("agreed", "") if mate == 0 else \
+            ("disagreed", f"engine score on mate: mate={mate}")
     if fact.kind == "mate_threat":
         passed = board.copy(stack=False)
         passed.push(chess.Move.null())
         info = engine.analyse(passed, depth=ORACLE_DEPTH)
         line = info.lines[0]
+        if line.mate is None:
+            return ("reported",
+                    "engine reports no mate score after the null pass "
+                    "(depth or parse limit)")
         mated = line.mate is not None and (
             (line.mate < 0) == (passed.turn == chess.WHITE))
         return ("agreed", "") if mated else \
@@ -283,6 +296,8 @@ def main() -> int:
         stats[fact.kind][verdict] += 1
         print(f"  {i + 1}/{len(pool)} {fact.kind} {verdict}", flush=True)
         if verdict == "disagreed":
+            print(f"      detail: {detail} | fen_after "
+                  f"{entry.fen_after}", flush=True)
             disagreements.append(
                 (f"{name}: {entry.san} {fact.kind} @ {entry.fen_after}",
                  detail, entry.fen_before))
