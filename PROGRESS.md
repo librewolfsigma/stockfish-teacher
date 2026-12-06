@@ -1713,3 +1713,11 @@ nosf `308 passed, 75 skipped in 165.09s` (0 failed); engine-backed
 - docs/COVERAGE.md pins the S2.2 before/after tables (29.2% -> 27.4%
   fallback; honest: the <=15% target is NOT met; biggest residual
   cluster = generic repositioning 36%).
+
+- FINAL: CI fully green 8/8 on b0b043e (test 3.11/3.12, macos, windows,
+  nosf, claims, gates, packaging). claims_final: 9,505 facts, partial 0,
+  unverifiable 0. nosf suite local: 372 passed, 0 failed. Wheel from HEAD
+  in a clean venv: teacher 0.2.0 from /tmp, doctor exit 0 with SF.
+  S1.2 oracle audit: three runs wedged on the SF illegal-PV quirk
+  (script hardened + nightly job + KNOWN_LIMITS) — no table yet; the
+  nightly workflow will produce it. Full report: download/final_report.md.
