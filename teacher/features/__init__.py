@@ -9,7 +9,7 @@ from __future__ import annotations
 import chess
 
 from ..types import Fact, LineEval
-from . import king, material, pawns, positional, tactics
+from . import king, material, pawns, positional, structure, tactics
 
 # Lower number = more important; used when an explanation can quote only a
 # couple of facts.
@@ -31,6 +31,13 @@ FACT_ORDER = {
     "isolated_pawn": 14,
     "doubled_pawns": 15,
     "material_balance": 16,
+    # S3 structure kinds (below the tactical ones on purpose)
+    "trade_quality": 20,
+    "pawn_structure_change": 21,
+    "pin_change": 22,
+    "rook_on_seventh": 23,
+    "doubled_rooks": 24,
+    "long_diagonal_bishop": 25,
 }
 
 # Fact kinds that describe a DANGER for the side they are about (as opposed
@@ -47,6 +54,15 @@ DANGER_KINDS = {
     "back_rank_weakness",
     "missing_pawn_shield",
     "open_file_near_king",
+    # S3: side = the side that comes out worse (or the mover for the
+    # neutral structure descriptions -- those carry their harm in data
+    # and are filtered by the explanation, not by danger)
+    "trade_quality",
+    "pawn_structure_change",
+    "pin_change",
+    "rook_on_seventh",
+    "doubled_rooks",
+    "long_diagonal_bishop",
 }
 
 
@@ -76,11 +92,19 @@ def collect_facts(
     `before`/`played` describe the move that led to `board`; the material
     delta is then measured from before that move (its own capture counts).
     """
+    reply = None
+    if line is not None and line.moves:
+        reply = line.moves[0]
     return [
         *material.detect(board, line, before=before, played=played),
         *tactics.detect(board),
         *king.detect(board),
         *pawns.detect(board),
+        # S3 structure facts: the played move's own structural effects
+        # (trade quality, pawn-structure change, pin change, rook/bishop
+        # placement).  The reply is the engine's ALREADY-COMPUTED best
+        # line head -- no new engine calls.
+        *(structure.detect(board, played, reply) if played else []),
     ]
 
 

@@ -1,0 +1,279 @@
+"""Structure facts (S3): changes a single move makes to material trades,
+pawn structure, pins and piece placement.
+
+Every detector here is a pure function of the position, the played move
+and (for trade_quality) the engine's ALREADY-COMPUTED reply — no new
+engine calls, no free-form chess claims.  Each docstring is the exact
+definition; each kind has an independent checker in the cross-check, a
+template, verifier support and a registry entry (see
+tests/test_fact_registry.py).
+
+Conventions: detect() receives the position AFTER the played move plus
+the played move itself; the pre-move position is recovered by popping the
+move on a copy.  side is the side that comes out WORSE (or the mover when
+it is a neutral description) so is_danger_for works for the reader.
+"""
+from __future__ import annotations
+
+import chess
+
+from ..config import PIECE_VALUES
+from ..types import Fact
+
+
+def _reconstruct(board: chess.Board, move: chess.Move) -> chess.Board:
+    """The pre-move position: copy WITH the move stack, then pop."""
+    before = board.copy()
+    before.pop()
+    return before
+
+
+def _bishop_pair(board: chess.Board, color: chess.Color) -> int:
+    return sum(1 for p in board.piece_map().values()
+               if p.color == color and p.piece_type == chess.BISHOP)
+
+
+def _counts(board: chess.Board, color: chess.Color) -> tuple[int, int, dict]:
+    """(doubled extras, isolated count, per-file pawn multiset)."""
+    files: dict[int, int] = {}
+    for s, p in board.piece_map().items():
+        if p.piece_type == chess.PAWN and p.color == color:
+            files[chess.square_file(s)] = files.get(chess.square_file(s), 0) + 1
+    doubled = sum(n - 1 for n in files.values() if n > 1)
+    isolated = sum(
+        n for file, n in files.items()
+        if not (files.get(file - 1) or files.get(file + 1)))
+    return doubled, isolated, files
+
+
+def trade_quality(board: chess.Board, move: chess.Move,
+                  reply: chess.Move | None) -> Fact | None:
+    """trade_quality (exact definition): the played move CAPTURED, and the
+    reply's first move (the engine's already-computed best reply) is a
+    capture BACK on the same square.  The fact records the traded pieces
+    (attacker piece vs victim piece) and the bishop-pair state of both
+    sides before/after the exchange: a side with two bishops before and
+    at most one after has lost the pair.  side is the side that gave up
+    the more valuable piece (the mover when the trade is equal) — an
+    equal trade is NOT a danger and never renders win/lose."""
+    if not board.is_capture(move) or reply is None:
+        return None
+    victim = chess.Board(board.fen())  # position after the played capture
+    recapture_piece = victim.piece_at(reply.from_square)
+    if recapture_piece is None:
+        return None
+    if reply.to_square != move.to_square:
+        return None
+    if not victim.is_capture(reply):
+        return None
+    before = _reconstruct(board, move)
+    mover = before.turn
+    attacker = before.piece_at(move.from_square)
+    if attacker is None:
+        return None
+    victim_piece = before.piece_type_at(move.to_square)
+    after2 = victim.copy(stack=False)
+    after2.push(reply)
+    pair_mover = _bishop_pair(before, mover) == 2 and \
+        _bishop_pair(after2, mover) <= 1
+    pair_opp = _bishop_pair(before, not mover) == 2 and \
+        _bishop_pair(after2, not mover) <= 1
+    diff = (PIECE_VALUES[attacker.piece_type]
+            - PIECE_VALUES[victim_piece or attacker.piece_type])
+    worse = mover if diff > 0 else (not mover if diff < 0 else mover)
+    return Fact(
+        kind="trade_quality", side=worse,
+        squares=[move.from_square, move.to_square, reply.from_square],
+        pieces=[attacker.symbol()],
+        data={
+            "attacker": chess.piece_name(attacker.piece_type),
+            "victim": chess.piece_name(
+                victim_piece or attacker.piece_type),
+            "equal": diff == 0,
+            "mover_pair_lost": pair_mover,
+            "opp_pair_lost": pair_opp,
+            "reply_san": board.san(reply),
+        },
+    )
+
+
+def pawn_structure_change(board: chess.Board, move: chess.Move) -> Fact | None:
+    """pawn_structure_change (exact definition): for the MOVER, count
+    doubled pawns (files with more than one pawn; extras = files-1) and
+    isolated pawns (pawns with no friendly pawn on an adjacent file)
+    before and after the move; emit a fact ONLY when either count grew.
+    data carries the squares/files of the newly damaged pawns.  side is
+    the mover: the structure damage is theirs (a danger for the mover)."""
+    before = _reconstruct(board, move)
+    color = before.turn
+    d_before, i_before, files_before = _counts(before, color)
+    d_after, i_after, files_after = _counts(board, color)
+    if d_after <= d_before and i_after <= i_before:
+        return None
+    new_isolated = [chess.square_name(s) for s, p in board.piece_map().items()
+                    if p.piece_type == chess.PAWN and p.color == color
+                    and not (files_after.get(chess.square_file(s) - 1)
+                             or files_after.get(chess.square_file(s) + 1))]
+    new_doubled = [chess.FILE_NAMES[f] for f, n in files_after.items()
+                   if n > 1 and files_before.get(f, 0) < n]
+    return Fact(
+        kind="pawn_structure_change", side=color,
+        squares=[move.from_square, move.to_square],
+        data={
+            "doubled_before": d_before, "doubled_after": d_after,
+            "isolated_before": i_before, "isolated_after": i_after,
+            "new_isolated": new_isolated[:2],
+            "new_doubled": new_doubled[:2],
+        },
+    )
+
+
+def pin_change(board: chess.Board, move: chess.Move) -> Fact | None:
+    """pin_change (exact definition): compare ABSOLUTE pins (board.is_pinned)
+    before and after the move for both sides.  Emit when (a) an own piece
+    that was absolutely pinned is now unpinned (the move lifted the pin) or
+    (b) an enemy piece became absolutely pinned by the move.  side: for
+    (a) the freed side; for (b) the side now pinning (an opportunity).
+    Both lists are in data; the fact is a danger only through
+    is_danger_for's per-kind convention."""
+    before = _reconstruct(board, move)
+    color = before.turn
+    freed = []
+    for s in list(before.piece_map()):
+        piece = board.piece_at(s)
+        if piece is None or piece.color != color:
+            continue
+        if before.is_pinned(color, s) and not board.is_pinned(color, s):
+            freed.append(chess.square_name(s))
+    newly = []
+    enemy = not color
+    for s, piece in board.piece_map().items():
+        if piece.color != enemy:
+            continue
+        if not before.is_pinned(enemy, s) and board.is_pinned(enemy, s):
+            newly.append(chess.square_name(s))
+    if not freed and not newly:
+        return None
+    side = color  # the mover benefits in both sub-cases (own pin freed,
+    # or the move pins an enemy piece -- an opportunity against the enemy)
+    return Fact(
+        kind="pin_change", side=side,
+        squares=[move.from_square, move.to_square],
+        data={"freed": freed[:2], "newly_pinned": newly[:2]},
+    )
+
+
+def rook_on_seventh(board: chess.Board, move: chess.Move) -> Fact | None:
+    """rook_on_seventh (exact definition): the played move places a rook on
+    its relative 7th rank (the opponent's second rank) AND either at least
+    one enemy PAWN stands on that rank (attacked by the rook) or the enemy
+    king stands on the relative 8th rank.  side is the rook's owner (an
+    OPPORTUNITY: is_danger_for reads it as a danger for the opponent)."""
+    piece = board.piece_at(move.to_square)
+    if piece is None or piece.piece_type != chess.ROOK:
+        return None
+    color = _reconstruct(board, move).turn
+    enemy = not color
+    rel = chess.square_rank(move.to_square) if color == chess.WHITE \
+        else 7 - chess.square_rank(move.to_square)
+    if rel != 6:
+        return None
+    pawns = sum(
+        1 for s, p in board.piece_map().items()
+        if p.piece_type == chess.PAWN and p.color == enemy
+        and chess.square_rank(s) == chess.square_rank(move.to_square)
+        and s in board.attacks(move.to_square))
+    king = board.king(enemy)
+    king_eighth = king is not None and (
+        chess.square_rank(king) == (7 if color == chess.WHITE else 0))
+    if pawns < 1 and not king_eighth:
+        return None
+    return Fact(
+        kind="rook_on_seventh", side=color, squares=[move.to_square],
+        data={"pawns": pawns, "king_on_eighth": king_eighth},
+    )
+
+
+def doubled_rooks(board: chess.Board, move: chess.Move) -> Fact | None:
+    """doubled_rooks (exact definition): after the move, two rooks of the
+    MOVER share a file or a rank with no piece of either colour between
+    them.  side is the mover (an opportunity for the rooks' owner)."""
+    piece = board.piece_at(move.to_square)
+    if piece is None or piece.piece_type != chess.ROOK:
+        return None
+    color = _reconstruct(board, move).turn
+    rooks = [s for s, p in board.piece_map().items()
+             if p.piece_type == chess.ROOK and p.color == color]
+    if len(rooks) < 2:
+        return None
+    for a in rooks:
+        for b in rooks:
+            if a >= b:
+                continue
+            shared = ("file" if chess.square_file(a) == chess.square_file(b)
+                      else "rank" if chess.square_rank(a)
+                      == chess.square_rank(b) else None)
+            if shared is None:
+                continue
+            between = chess.SquareSet(chess.between(a, b))
+            if any(board.piece_at(s) is not None for s in between):
+                continue  # something stands between the rooks
+            line = (chess.FILE_NAMES[chess.square_file(a)]
+                    if shared == "file" else str(chess.square_rank(a) + 1))
+            return Fact(
+                kind="doubled_rooks", side=color,
+                squares=[a, b],
+                data={"line_kind": shared, "line": line},
+            )
+    return None
+
+
+def long_diagonal_bishop(board: chess.Board, move: chess.Move) -> Fact | None:
+    """long_diagonal_bishop (exact definition): the played move places a
+    bishop on the a1-h8 or a8-h1 long diagonal AND the bishop attacks at
+    least 5 squares ALONG that diagonal AND no own pawn stands anywhere on
+    the diagonal between the bishop and its ends.  side is the mover (an
+    opportunity)."""
+    piece = board.piece_at(move.to_square)
+    if piece is None or piece.piece_type != chess.BISHOP:
+        return None
+    color = _reconstruct(board, move).turn
+    f = chess.square_file(move.to_square)
+    r = chess.square_rank(move.to_square)
+    if f == r:
+        diag, directions = "a1-h8", ((-1, -1), (1, 1))
+    elif f + r == 7:
+        diag, directions = "a8-h1", ((-1, 1), (1, -1))
+    else:
+        return None  # not on a long diagonal
+    along = 0
+    for df, dr in directions:
+        nf, nr = f + df, r + dr
+        while 0 <= nf <= 7 and 0 <= nr <= 7:
+            s = chess.square(nf, nr)
+            if s in board.attacks(move.to_square):
+                along += 1
+            p = board.piece_at(s)
+            if (p is not None and p.piece_type == chess.PAWN
+                    and p.color == color):
+                return None  # own pawn stands on the diagonal
+            nf, nr = nf + df, nr + dr
+    if along < 5:
+        return None
+    return Fact(
+        kind="long_diagonal_bishop", side=color, squares=[move.to_square],
+        data={"diagonal": diag, "attacked": along},
+    )
+
+
+def detect(board: chess.Board, move: chess.Move,
+           reply: chess.Move | None = None) -> list[Fact]:
+    """All structure facts for the played move (deterministic order)."""
+    out: list[Fact] = []
+    for fn in (trade_quality, pawn_structure_change, pin_change,
+               rook_on_seventh, doubled_rooks, long_diagonal_bishop):
+        fact = fn(board, move) if fn is not trade_quality \
+            else fn(board, move, reply)
+        if fact is not None:
+            out.append(fact)
+    return out

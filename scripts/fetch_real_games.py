@@ -67,8 +67,9 @@ def main() -> int:
                 print(f"{username}: fetch failed "
                       f"({exc.__class__.__name__}), skipped")
                 continue
-            games = re.findall(
-                r"\[Event [^\n]*\n(?:\[[^\n]*\]\n)*\n.*?\n\n", text, re.S)
+            # split on game boundaries: every PGN game starts with [Event
+            games = [g for g in re.split(r"(?=\[Event )", text)
+                     if g.startswith("[Event ") and g.strip()]
             if not games:
                 games = [text]
             taken = 0

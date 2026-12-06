@@ -127,6 +127,17 @@ def _pawn_shield_extra(fact: Fact, perspective: chess.Color) -> dict:
 
 KIND_TEMPLATES: dict[str, str] = {
     "hanging": "{side_poss} {piece} on {square} is attacked by the piece(s) on {attackers} and is {defended_state}.",
+    # --- S3 structure facts (teacher.features.structure) ---------------------
+    "trade_quality": ("it trades the {attacker} for the {victim} "
+                      "({reply_san})"),
+    "pawn_structure_change": ("it damages your pawn structure: "
+                              "{structure_detail}"),
+    "pin_change": "{pin_change_detail}",
+    "rook_on_seventh": ("your rook reaches the seventh rank: "
+                        "{seventh_detail}"),
+    "doubled_rooks": "your rooks are doubled on the {line} {line_kind}",
+    "long_diagonal_bishop": ("your bishop controls the {diagonal} diagonal "
+                             "({attacked} squares along it)"),
     "fork": "{side_name} has a fork: the {piece} on {square} attacks {targets}.",
     "pin_absolute": "{side_poss} {pinned} is pinned against the king by the piece on {pinner}.",
     "pin_relative": "{side_poss} {pinned} is pinned to the {shield} by the piece on {pinner}.",
@@ -146,6 +157,40 @@ KIND_TEMPLATES: dict[str, str] = {
     "doubled_pawns": "{side_poss} pawns are doubled on the {file}-file ({squares}).",
 }
 
+def _structure_extra(fact: Fact, perspective: chess.Color) -> dict:
+    parts = []
+    if fact.data.get("new_isolated"):
+        parts.append("it leaves an isolated pawn on "
+                     + " and ".join(fact.data["new_isolated"]))
+    if fact.data.get("new_doubled"):
+        parts.append("it doubles your pawns on "
+                     + " and ".join(fact.data["new_doubled"]))
+    if not parts:
+        parts.append("your pawn structure got worse")
+    return {"structure_detail": "; ".join(parts)}
+
+
+def _pin_change_extra(fact: Fact, perspective: chess.Color) -> dict:
+    parts = []
+    if fact.data.get("freed"):
+        parts.append("it frees your pinned piece on "
+                     + " and ".join(fact.data["freed"]))
+    if fact.data.get("newly_pinned"):
+        parts.append("it pins the enemy piece on "
+                     + " and ".join(fact.data["newly_pinned"]))
+    return {"pin_change_detail": "; ".join(parts) or "the pin changed"}
+
+
+def _seventh_extra(fact: Fact, perspective: chess.Color) -> dict:
+    parts = []
+    n = fact.data.get("pawns", 0)
+    if n:
+        parts.append(f"it attacks {n} enemy pawn(s) on that rank")
+    if fact.data.get("king_on_eighth"):
+        parts.append("the enemy king is on the eighth rank")
+    return {"seventh_detail": " and ".join(parts) or "a strong square"}
+
+
 _DERIVED = {
     "hanging": _hanging_extra,
     "material_change": _material_change_extra,
@@ -157,6 +202,9 @@ _DERIVED = {
     "back_rank_weakness": _back_rank_extra,
     "missing_pawn_shield": _pawn_shield_extra,
     "mate_threat": _mate_threat_extra,
+    "pawn_structure_change": _structure_extra,
+    "pin_change": _pin_change_extra,
+    "rook_on_seventh": _seventh_extra,
 }
 
 

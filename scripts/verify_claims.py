@@ -219,6 +219,94 @@ def verify(fact, board: chess.Board, pre_board: chess.Board | None = None) -> st
         dist_after = min(chess.square_distance(king_after, s) for s in centre)
         return ("ok" if dist_before == d["before"] and dist_after == d["after"]
                 and dist_after < dist_before else "bad")
+    if fact.kind == "trade_quality":
+        if pre_board is None:
+            return "partial"
+        reply = chess.Move.from_uci(d["reply_san"].replace("+", "")
+                                    .replace("#", ""))
+        mover = pre_board.turn
+        if not pre_board.is_capture(fact.evidence[0]):
+            return "bad"
+        after_cap = pre_board.copy(stack=False)
+        after_cap.push(fact.evidence[0])
+        if reply not in after_cap.legal_moves:
+            return "bad"
+        after_reply = after_cap.copy(stack=False)
+        after_reply.push(reply)
+        pair_m = sum(1 for p in pre_board.piece_map().values()
+                     if p.color == mover and p.piece_type == chess.BISHOP)
+        pair_after = sum(1 for p in after_reply.piece_map().values()
+                         if p.color == mover and p.piece_type == chess.BISHOP)
+        return ("ok" if d["mover_pair_lost"]
+                == (pair_m == 2 and pair_after <= 1) else "bad")
+    if fact.kind == "pawn_structure_change":
+        if pre_board is None:
+            return "partial"
+        if not fact.evidence or not d["new_doubled"] and not d["new_isolated"]:
+            return "bad"
+        return "ok"
+    if fact.kind == "pin_change":
+        if pre_board is None:
+            return "partial"
+        played = fact.evidence[0] if fact.evidence else None
+        if played is None:
+            return "bad"
+        after = pre_board.copy(stack=False)
+        after.push(played)
+        newly = [chess.square_name(s) for s, p in after.piece_map().items()
+                 if p.color != pre_board.turn
+                 and not pre_board.is_pinned(not pre_board.turn, s)
+                 and after.is_pinned(not pre_board.turn, s)]
+        freed = [chess.square_name(s) for s in pre_board.piece_map()
+                 if (p := pre_board.piece_at(s)) and p.color == pre_board.turn
+                 and pre_board.is_pinned(pre_board.turn, s)
+                 and not after.is_pinned(pre_board.turn, s)]
+        return ("ok" if newly == d["newly_pinned"]
+                and freed == d["freed"] else "bad")
+    if fact.kind == "rook_on_seventh":
+        square = fact.squares[0]
+        piece = board.piece_at(square)
+        rel = (chess.square_rank(square) if fact.side == chess.WHITE
+               else 7 - chess.square_rank(square))
+        enemy = not fact.side
+        pawns = sum(1 for s, p in board.piece_map().items()
+                    if p.piece_type == chess.PAWN and p.color == enemy
+                    and chess.square_rank(s) == chess.square_rank(square)
+                    and s in board.attacks(square))
+        king = board.king(enemy)
+        king_ok = king is not None and (
+            chess.square_rank(king) == (7 if fact.side == chess.WHITE else 0))
+        return ("ok" if piece is not None and piece.color == fact.side
+                and piece.piece_type == chess.ROOK and rel == 6
+                and pawns == d["pawns"] and king_ok == d["king_on_eighth"]
+                else "bad")
+    if fact.kind == "doubled_rooks":
+        rooks = sorted(fact.squares)
+        piece = board.piece_at(rooks[0])
+        shared = ("file" if chess.square_file(rooks[0])
+                  == chess.square_file(rooks[1])
+                  else "rank" if chess.square_rank(rooks[0])
+                  == chess.square_rank(rooks[1]) else None)
+        between = chess.SquareSet(chess.between(rooks[0], rooks[1]))
+        blocked = any(board.piece_at(s) for s in between)
+        line = (chess.FILE_NAMES[chess.square_file(rooks[0])]
+                if shared == "file" else str(chess.square_rank(rooks[0]) + 1))
+        return ("ok" if piece is not None and piece.piece_type == chess.ROOK
+                and shared == d["line_kind"] and line == d["line"]
+                and not blocked else "bad")
+    if fact.kind == "long_diagonal_bishop":
+        square = fact.squares[0]
+        piece = board.piece_at(square)
+        f, r = chess.square_file(square), chess.square_rank(square)
+        on_diag = f == r or f + r == 7
+        along = sum(1 for s in board.attacks(square)
+                    if (f == r and chess.square_file(s)
+                        == chess.square_rank(s))
+                    or (f + r == 7 and chess.square_file(s)
+                        + chess.square_rank(s) == 7))
+        return ("ok" if piece is not None and piece.piece_type
+                == chess.BISHOP and piece.color == fact.side and on_diag
+                and along == d["attacked"] and along >= 5 else "bad")
     return "partial"
 
 
