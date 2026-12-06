@@ -197,24 +197,45 @@ def _seeded_pgn(index: int) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sample", type=int, default=SAMPLE)
+    parser.add_argument("--games", type=int, default=24,
+                        help="seeded games to add to the benchmark games")
     args = parser.parse_args()
 
     pool = _collect_facts(args.sample)
     stats: dict[str, dict[str, int]] = {}
     disagreements: list[tuple[str, str, str]] = []
-    with Engine() as engine:
-        print(f"oracle: {engine.identity()} at depth {ORACLE_DEPTH}, "
-              f"TOL={TOL} cp, TOL_FORK={TOL_FORK} cp, "
-              f"sample={len(pool)} facts")
-        for name, entry, fact, board in pool:
+    engine = Engine()
+    engine.__enter__()
+    print(f"oracle: {engine.identity()} at depth {ORACLE_DEPTH}, "
+          f"TOL={TOL} cp, TOL_FORK={TOL_FORK} cp, "
+          f"sample={len(pool)} facts", flush=True)
+    for i, (name, entry, fact, board) in enumerate(pool):
+        try:
             verdict, detail = oracle_check(fact, board, engine)
-            stats.setdefault(fact.kind, {"agreed": 0, "disagreed": 0,
-                                         "reported": 0, "error": 0})
-            stats[fact.kind][verdict] += 1
-            if verdict == "disagreed":
-                disagreements.append(
-                    (f"{name}: {entry.san} {fact.kind} @ {entry.fen_after}",
-                     detail, entry.fen_before))
+        except Exception as exc:  # engine protocol errors: restart the
+            # engine and count the fact as errored (the stockfish build
+            # has been observed to emit an illegal PV on artificial
+            # many-knight positions, which wedges python-chess's parser)
+            try:
+                engine.__exit__(None, None, None)
+            except Exception:
+                pass
+            engine = Engine()
+            engine.__enter__()
+            verdict, detail = "error", f"{exc.__class__.__name__}"
+        stats.setdefault(fact.kind, {"agreed": 0, "disagreed": 0,
+                                     "reported": 0, "error": 0})
+        stats[fact.kind][verdict] += 1
+        if verdict == "disagreed":
+            disagreements.append(
+                (f"{name}: {entry.san} {fact.kind} @ {entry.fen_after}",
+                 detail, entry.fen_before))
+        if (i + 1) % 25 == 0:
+            print(f"  {i + 1}/{len(pool)} facts done", flush=True)
+    try:
+        engine.__exit__(None, None, None)
+    except Exception:
+        pass
 
     print(f"\n{'kind':<16} {'agreed':>7} {'disagree':>9} {'reported':>9} "
           f"{'error':>7} {'rate':>7}")

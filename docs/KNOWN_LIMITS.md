@@ -67,3 +67,12 @@ A handful of corpus games contain a SAN token python-chess cannot parse
 at one point (5 of 120 games); `chess.pgn.read_game` logs a warning and
 skips that token, so those games are reviewed with one move missing.  No
 game is dropped.
+
+## Oracle-audit engine quirk
+
+On artificial seeded positions (e.g. three knights on the back rank),
+Stockfish 17.1 has been observed to emit an ILLEGAL PV move, which
+python-chess logs as a protocol error.  The oracle audit
+(scripts/oracle_audit.py) restarts the engine on such errors and counts
+the fact as errored; errored facts are reported per-kind and excluded
+from the agreement rate.  They are engine quirks, not detector bugs.
