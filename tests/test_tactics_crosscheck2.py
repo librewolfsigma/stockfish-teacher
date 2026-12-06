@@ -174,8 +174,8 @@ def test_remaining_tactical_detectors_match_independent_checkers() -> None:
              | checker_trapped(board, chess.BLACK), lambda f: f.squares[0]),
             ("back_rank_weakness", detect_back_rank(board, chess.WHITE)
              + detect_back_rank(board, chess.BLACK),
-             checker_back_rank(board, chess.WHITE)
-             | checker_back_rank(board, chess.BLACK),
+             {w for w in (checker_back_rank(board, chess.WHITE),
+                          checker_back_rank(board, chess.BLACK)) if w},
              lambda f: frozenset(f.squares)),
         )
         for name, facts, expected, key_of in pairs:
