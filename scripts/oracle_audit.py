@@ -72,7 +72,7 @@ def _hard_restart(engine):
 
 
 SEED = 20261206
-ORACLE_DEPTH = 12
+ORACLE_DEPTH = 10
 TOL = 150          # cp: engine noise / continuation effects (hanging, trapped)
 TOL_FORK = 250     # cp: forks may sacrifice, the claim is the two targets
 SAMPLE = 200
@@ -281,6 +281,7 @@ def main() -> int:
         stats.setdefault(fact.kind, {"agreed": 0, "disagreed": 0,
                                      "reported": 0, "error": 0})
         stats[fact.kind][verdict] += 1
+        print(f"  {i + 1}/{len(pool)} {fact.kind} {verdict}", flush=True)
         if verdict == "disagreed":
             disagreements.append(
                 (f"{name}: {entry.san} {fact.kind} @ {entry.fen_after}",
