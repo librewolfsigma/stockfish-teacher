@@ -26,16 +26,17 @@ def test_mobility_gain_fully_rederived() -> None:
     after.push_san("Nf3")
     fact = Fact(kind="mobility_gain", side=chess.WHITE,
                 squares=[chess.G1, chess.F3],
-                data={"piece": "knight", "before": 2, "after": 6})
-    assert verify_res := vc.verify(fact, after, pre_board=pre) == "ok"
-    assert 6 - 2 >= MOBILITY_GAIN_MIN
-    fact.data["after"] = 5                   # a number that does not match
+                data={"piece": "knight", "before": 2, "after": 5})
+    assert vc.verify(fact, after, pre_board=pre) == "ok"
+    assert 5 - 2 >= MOBILITY_GAIN_MIN        # e1 is the king's own square
+    fact.data["after"] = 4                   # a number that does not match
     assert vc.verify(fact, after, pre_board=pre) == "bad"
 
 
 def test_king_activity_fully_rederived() -> None:
-    pre = chess.Board()                      # king e1
-    after = chess.Board()
+    pre = chess.Board()
+    pre.remove_piece_at(chess.E2)            # so Ke2 is legal
+    after = pre.copy()
     after.push_san("Ke2")
     from teacher.config import KING_ACTIVITY_CENTRE_SQUARES
     centre = [chess.parse_square(n) for n in KING_ACTIVITY_CENTRE_SQUARES]
