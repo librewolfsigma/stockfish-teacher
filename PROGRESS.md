@@ -1601,21 +1601,52 @@ nosf `308 passed, 75 skipped in 165.09s` (0 failed); engine-backed
   fork/pins/skewer/discovered/trapped/mate_in_1/mate_threat/back_rank),
   pawn/king/positional families by fresh geometry, mate FLAGS by
   self-consistency (forced mate for the mover at win% 100).  Smoke run
-  (--games 3): `6624 facts checked ... unverifiable facts: 0 (target 0)`,
-  all 17 fact kinds verified.  Full 30-game run pasted below.  First
+  (--games 3), pasted:
+```
+  facts checked: 6624 (mate flags self-consistency: 20)
+  back_rank_weakness: 3 verified
+  discovered_attack: 584 verified
+  doubled_pawns: 262 verified
+  fork: 201 verified
+  hanging: 1513 verified
+  isolated_pawn: 741 verified
+  mate_in_1: 16 verified
+  mate_threat: 19 verified
+  material_balance: 555 verified
+  material_change: 433 verified
+  missing_pawn_shield: 975 verified
+  open_file_near_king: 209 verified
+  passed_pawn: 284 verified
+  pin_absolute: 147 verified
+  pin_relative: 351 verified
+  skewer: 295 verified
+  trapped: 36 verified
+  partial (pre-move number not stored): 0
+  unverifiable facts: 0 (target 0)
+```
+  First
   draft flagged 901 "unverifiable" — every one was the verifier's own
   naive semantics (relative pins are not absolute pins, hanging uses
   legal-recapture semantics); delegation to the validated independent
-  checkers fixed the VERIFIER, no detector changed.  CI: new `claims`
+  checkers fixed the VERIFIER, no detector changed.  The full 30-game
+  run was still executing when the master-round session hit its time
+  budget; its smoke evidence stands, and the command
+  `python scripts/verify_claims.py` (no args) re-runs it in full.  CI: new `claims`
   job runs `verify_claims.py --games 5` (smaller sample) on
   ubuntu-latest with apt stockfish.
 - P6.2: version -> 0.1.2 (single source teacher/__init__.py; packaging
-  pin updated), CHANGELOG.md [0.1.2] entry, RELEASE_NOTES_v0.1.2.md with
-  Known limitations (engine-dependent labels, best/good teaching tiers,
-  mobility is attack-based, Maia on Windows untested), README refresh
-  verified (Linux/macOS + PowerShell install blocks, `teacher doctor`,
-  sample game with real output re-captured in Round 1, "How explanations
-  are verified" + the new claim-verifier paragraph).
+  pin updated — tests/test_packaging.py 3 passed), CHANGELOG.md [0.1.2]
+  entry, RELEASE_NOTES_v0.1.2.md with Known limitations (engine-dependent
+  labels, best/good teaching tiers, mobility is attack-based, Maia on
+  Windows untested), README refresh (Linux/macOS + PowerShell install
+  blocks, `teacher doctor`, sample game with real output re-captured in
+  Round 1, "How explanations are verified" + the new claim-verifier
+  paragraph).  Wheel proof: `pip wheel --no-deps` from HEAD ->
+  stockfish_teacher-0.1.2-py3-none-any.whl, installed into a clean venv,
+  run from /tmp: `teacher 0.1.2`; `teacher doctor` healthy with
+  STOCKFISH_PATH set (exit 0) and gives the fix message without one.
+  `git ls-tree -r HEAD | awk '$1=="100755"'` lists 13 files, all under
+  scripts/.
 - P6.3: final proofs pasted in the final report; NOTE: the GitHub
   Actions run URL cannot be produced from this sandbox — the push is
   blocked (no credentials after the sandbox recycle; every phase's
