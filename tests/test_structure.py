@@ -306,3 +306,17 @@ def test_detect_runs_all_six_without_crash() -> None:
     kinds = [f.kind for f in facts]
     assert kinds.count("trade_quality") == 1
     assert all(k in S3_KINDS for k in kinds)
+
+
+def test_trade_quality_negative_quiet_move_with_engine_reply() -> None:
+    # REGRESSION (CI claims loop): a quiet pawn push with a strong reply
+    # must NOT be a trade — the capture test used to run on the AFTER
+    # board, where the mover's own landed piece reads as an enemy target
+    pre = chess.Board("rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/"
+                      "RNBQKB1R w KQkq - 0 3")
+    after = pre.copy()
+    mv = after.parse_san("d4")
+    after.push(mv)
+    reply = chess.Move.from_uci("g8f6")  # any reply: the trap fired anyway
+    assert trade_quality(after, mv, reply) is None
+    assert detect(after, mv, reply) == []

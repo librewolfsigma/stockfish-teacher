@@ -56,7 +56,12 @@ def trade_quality(board: chess.Board, move: chess.Move,
     at most one after has lost the pair.  side is the side that gave up
     the more valuable piece (the mover when the trade is equal) — an
     equal trade is NOT a danger and never renders win/lose."""
-    if not board.is_capture(move) or reply is None:
+    before0 = _reconstruct(board, move)  # the capture must be judged on
+    # the PRE-move board: on the after-board the mover's own landed piece
+    # occupies the to-square and board.is_capture (which tests the square
+    # against the side NOW to move) would read every quiet move as a
+    # capture
+    if not before0.is_capture(move) or reply is None:
         return None
     victim = chess.Board(board.fen())  # position after the played capture
     recapture_piece = victim.piece_at(reply.from_square)
