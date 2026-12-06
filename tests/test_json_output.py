@@ -27,12 +27,12 @@ def _entry(**over):
         ply=4,
         move_number=3,
         is_black=False,
-        san="Qh5",
+        san="Bc4",
         color=chess.WHITE,
-        fen_before="r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/"
-                   "RNBQK2R w KQkq - 4 4",
-        fen_after="r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/2Q2N2/PPPP1PPP/"
-                  "RNB1K2R b KQkq - 5 4",
+        fen_before="r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/"
+                   "RNBQKB1R w KQkq - 4 4",
+        fen_after="r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/"
+                  "RNBQK2R b KQkq - 5 4",
         best_line_before=LineEval(moves=[chess.Move.from_uci("g1f3")],
                                   cp=30, mate=None, depth=12),
         best_line_after=LineEval(moves=[chess.Move.from_uci("g8f6")],

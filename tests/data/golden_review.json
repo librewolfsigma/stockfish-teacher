@@ -20,14 +20,14 @@
        ]
       }
      ],
-     "fen_after": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/2Q2N2/PPPP1PPP/RNB1K2R b KQkq - 5 4",
-     "fen_before": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+     "fen_after": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 5 4",
+     "fen_before": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 4 4",
      "label": "inaccuracy",
      "loss": 6.0,
      "missed_mate": false,
      "move_number": 3,
      "mover": "white",
-     "san": "Qh5",
+     "san": "Bc4",
      "walked_into_mate": false,
      "what_happened": [
       "Your pawn on f7 is attacked and is undefended."
