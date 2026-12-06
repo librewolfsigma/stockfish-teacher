@@ -51,3 +51,19 @@ python-chess 2.0 removed `GameNode.comment`, which the annotated-export
 path appends to.  The dependency is pinned to `chess>=1.10,<2.0` and a
 packaging guard test fails loudly if the pin is loosened before the
 export path is migrated.
+
+## The generic-fallback target is not met
+
+The S3 structure detectors reduced the "Better:" generic-fallback rate
+from 29.2% to 27.4% of weak moves on the 60-game benchmark
+(docs/COVERAGE.md) — below the 15% target.  The biggest remaining
+fallback cluster is generic piece repositioning (36% of fallbacks);
+explaining quiet repositioning in verified, non-generic terms is open
+work.
+
+## Real-corpus PGN warnings
+
+A handful of corpus games contain a SAN token python-chess cannot parse
+at one point (5 of 120 games); `chess.pgn.read_game` logs a warning and
+skips that token, so those games are reviewed with one move missing.  No
+game is dropped.
