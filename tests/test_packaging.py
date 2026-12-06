@@ -37,3 +37,14 @@ def test_packages_list_covers_the_real_modules() -> None:
     assert top, "teacher package missing"
     features = {p.name for p in (ROOT / "teacher" / "features").glob("*.py")}
     assert "teacher.features" in packages or not features
+
+
+def test_python_chess_major_is_1() -> None:
+    # python-chess 2.0 removed GameNode.comment (export.py appends to it);
+    # the dependency pin is chess>=1.10,<2.0 — fail loudly if that pin is
+    # ever loosened before the 2.x migration
+    import chess
+    major = int(chess.__version__.split(".")[0])
+    assert major < 2, (
+        f"python-chess {chess.__version__} breaks teacher/export.py "
+        "(GameNode.comment removed in 2.0); migrate the export path first")
