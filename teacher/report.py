@@ -132,6 +132,8 @@ def _game_section(index: int, entries: list[ReviewEntry]) -> str:
 
 def _mean_accuracy(entries: list[ReviewEntry]) -> float:
     from .accuracy import game_accuracy
+    if not entries:
+        return 0.0  # a header-only game carries no accuracy signal (16/31)
     return game_accuracy(entries)
 
 

@@ -88,7 +88,9 @@ PIECE_VALUES: dict[int, int] = {
 
 # --- positional reasons for quiet moves -------------------------------------
 # MOBILITY_GAIN_MIN is a PLACEHOLDER chosen as a starting point: a piece is
-# quoted as "improving" only when it gains this many available squares.
+# quoted as "improving" only when it gains this many ATTACKED squares
+# (attacks_mask minus own pieces — not legal mobility; the wording must
+# match, see templates.py "mobility_gain").
 # The rank constants are the spec-fixed detector definitions (outposts live
 # on relative rank 5-7; passed-pawn pushes are quoted from relative rank 5)
 # and are kept here so they are easy to find and tune later.

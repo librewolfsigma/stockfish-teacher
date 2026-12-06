@@ -289,6 +289,12 @@ def review_pgn_all(
                                     adaptive=adaptive, guard_on=guard_on))
     if not reviews:
         raise ValueError("no game found in PGN text")
+    if not any(reviews):
+        # header-only PGN (or only no-move games): say so instead of
+        # returning empty entry lists that downstream surfaces would have
+        # to crash on (audit items 16/31)
+        raise ValueError("no game with moves found in PGN text "
+                         "(the PGN is header-only or empty)")
     return reviews
 
 
@@ -325,7 +331,13 @@ def _review_game(
             missed = _missed_opportunity(board, move, best_move, color, facts_before)
 
         board.push(move)
-        after = analyse_cached(engine, cache, board, time_s=time_s)
+        # the "after" analysis IS move n+1's "before" analysis: it uses the
+        # same position-derived time budget (adaptive mode gives tactically
+        # loaded positions the multiplied budget here too), so the cache key
+        # matches and each position costs exactly ONE engine call
+        after = analyse_cached(
+            engine, cache, board,
+            time_s=_analysis_time(collect_facts(board), time_s, adaptive))
         classification = classify_move(move, best_line, after.lines[0], color,
                                        board_after=board)
         escalated = False
@@ -334,12 +346,15 @@ def _review_game(
             classification, deep_before, deep_after, escalated = escalate_if_needed(
                 board_before, board, move, color, engine, cache, classification)
             if escalated:
-                # the deep search is the authority for quoted numbers; when
-                # it disagrees on the LABEL, the Better line is re-derived
-                # from the deep best move as well
+                # the deep search is the authority for quoted numbers; the
+                # Better move and its reason are ALWAYS re-derived from the
+                # deep best line — not only when the label changed (a
+                # same-label deep re-check can still pick a different best
+                # move; mixing shallow Better text with deep quoted lines
+                # would be a provenance bug)
                 best_line = deep_before.lines[0]
                 after = deep_after
-                if classification.label != shallow_label and best_line.moves:
+                if best_line.moves:
                     deep_best = best_line.moves[0]
                     best_san = board_before.san(deep_best)
                     reason = _best_move_reason(board_before, deep_best, color,

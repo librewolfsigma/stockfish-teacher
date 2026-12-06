@@ -60,16 +60,24 @@ def main() -> int:
     new_pgn = os.path.join(STATE_DIR, "games.pgn")
     _run([sys.executable, "-m", "teacher.cli", "import", site, user,
           "--games", str(games), "--out", new_pgn])
-    summary = _run([sys.executable, "-m", "teacher.cli", "summary", new_pgn])
-    patterns = _run([sys.executable, "-m", "teacher.cli", "patterns", new_pgn])
+    # ONE shared persistent cache for every reviewing command in this run
+    # (audit item 14): summary, patterns, drill-queue and trends all replay
+    # the same positions, so only the first command pays for engine calls;
+    # the cache lives in the state dir and persists run-over-run too.
+    cache = os.path.join(STATE_DIR, "cache.json")
+    review_args = ["--cache", cache]
+    summary = _run([sys.executable, "-m", "teacher.cli", "summary", new_pgn]
+                   + review_args)
+    patterns = _run([sys.executable, "-m", "teacher.cli", "patterns", new_pgn]
+                    + review_args)
     drill_queue = _run([sys.executable, "-m", "teacher.cli", "drill-queue",
                         new_pgn, "--labels", "missed_mate,blunder",
-                        "--limit", "5"])
+                        "--limit", "5"] + review_args)
     old = old_snapshot_path(STATE_DIR)
     trends = None
     if old is not None and os.path.abspath(old) != os.path.abspath(new_pgn):
         trends = _run([sys.executable, "-m", "teacher.cli", "trends",
-                       old, new_pgn])
+                       old, new_pgn] + review_args)
     stats_path = os.path.join(STATE_DIR, "drill_stats.json")
     drill_stats = None
     if os.path.exists(stats_path):

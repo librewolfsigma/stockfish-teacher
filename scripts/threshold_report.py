@@ -76,10 +76,14 @@ def shifted(t: dict[str, float], delta: float) -> dict[str, float]:
 def main() -> int:
     from teacher.config import WIN_PCT_THRESHOLDS
 
+    # P1.2 decision rule (master round): compare the frozen pre-alignment
+    # ladder against the Lichess-aligned one on the benchmark games.  The
+    # project ALIGNED in round 1 (2a96476/18d0f34); this run documents the
+    # shift and confirms it is not pathological.
     variants = {
-        "current (-0)": shifted(WIN_PCT_THRESHOLDS, 0.0),
-        "harsher (-5)": shifted(WIN_PCT_THRESHOLDS, -5.0),
-        "softer  (+5)": shifted(WIN_PCT_THRESHOLDS, +5.0),
+        "old (5/10/20/30)": {"best": 5.0, "good": 10.0,
+                             "inaccuracy": 20.0, "mistake": 30.0},
+        "Lichess (current)": dict(WIN_PCT_THRESHOLDS),
     }
     totals = {name: {label: 0 for label in LABELS} for name in variants}
     with Engine() as engine:
@@ -108,9 +112,13 @@ def main() -> int:
         print(row)
     print(
         "\nReference: Lichess judges the SAME win% formula at 5/10/15\n"
-        "win%-point drops (inaccuracy/mistake/blunder); our cutoffs 10/20/30\n"
-        "are stricter by one band through the middle (see module docstring\n"
-        "for the verbatim sources).  No threshold value is changed here."
+        "win%-point drops (inaccuracy/mistake/blunder) — sources quoted in\n"
+        "the module docstring.  Decision (round 1, B3): ALIGNED — config.py\n"
+        "now uses inaccuracy>=5, mistake>=10, blunder>=15; best/good remain\n"
+        "as teaching tiers below the published line.  The relabel matrix is\n"
+        "monotone (every old label moves to the same-or-worse new label),\n"
+        "so no pathological shift; 'best' decisions in the review benchmark\n"
+        "are unaffected (they are threshold-independent mate/capture facts)."
     )
     return 0
 

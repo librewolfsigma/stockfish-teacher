@@ -42,9 +42,17 @@ def main() -> int:
     total = 0
     with Engine(find_stockfish()) as engine:
         for spec in benchmark_review.GAMES:
-            entries = review_pgn_all(spec["moves"], engine, time_s=REVIEW_TIME_S)[0]
+            # the FAST pass runs with the instability guard OFF (audit item
+            # 22): an escalation would inject DEEP_TIME_S re-checks into the
+            # very numbers this benchmark compares against gold time
+            entries = review_pgn_all(spec["moves"], engine, time_s=REVIEW_TIME_S,
+                                     guard_on=False)[0]
             for entry in entries:
-                if entry.classification.label not in FULL_BLOCK_LABELS:
+                # EVERY labelled move is re-checked against gold time —
+                # best/good too, not only full-block (item 22): a best label
+                # that the deep search contradicts is exactly the drift this
+                # benchmark exists to find
+                if entry.classification.label not in LABELS:
                     continue
                 total += 1
                 move = _played_move(entry.fen_before, entry.fen_after)

@@ -47,12 +47,24 @@ def game_accuracy(entries: list[ReviewEntry]) -> float:
 
 
 def accuracy_report(games: list[list[ReviewEntry]]) -> str:
-    """Per-game accuracy + overall mean, one line per game."""
-    per_game = [game_accuracy(entries) for entries in games]
-    overall = sum(per_game) / len(per_game)
+    """Per-game accuracy + overall mean, one line per game.
+
+    A game with no reviewed moves (header-only PGN entry) carries no
+    accuracy signal: it is labelled, never crashed on (audit item 16/31);
+    with no scored games at all the report says so instead of dividing
+    by zero."""
+    scored = [game_accuracy(entries) for entries in games if entries]
     lines = [f"accuracy over {len(games)} game(s), "
              f"{sum(len(e) for e in games)} moves (Lichess formula):"]
-    for i, score in enumerate(per_game):
-        lines.append(f"  game {i + 1}: {score:.1f}%")
-    lines.append(f"  overall: {overall:.1f}%")
+    index = 0
+    for i, entries in enumerate(games, start=1):
+        if entries:
+            lines.append(f"  game {i}: {scored[index]:.1f}%")
+            index += 1
+        else:
+            lines.append(f"  game {i}: no reviewed moves (header-only game)")
+    if scored:
+        lines.append(f"  overall: {sum(scored) / len(scored):.1f}%")
+    else:
+        lines.append("  overall: no moves to score")
     return "\n".join(lines)

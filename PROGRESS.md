@@ -1397,3 +1397,100 @@ Baseline (hidden-Stockfish suite on 3d41392): `256 passed, 73 skipped in
   3.11+3.12 matrix), each row tied to the past error that motivated it.
 Next: P1 (data trust: verify B2/B3 evidence, benchmark-games
 distribution run, ROADMAP macOS wording), then P2.
+
+## P2 (master round, 2026-12-06): pipeline and reliability — audit items verified, 6 real fixes
+
+FAIL-first proof (the new tests run against the STASHED pre-fix tree, then
+the fixed tree — same tests, same commit):
+  pre-fix:  9 failed, 7 passed (0.77s)  [items 7, 8, 14, 16/31 x3, 18, 22, 4]
+  fixed:   16 passed (1.02s)
+  the 7 that already passed pre-fix are the guards for ALREADY-FIXED items
+  (9, 11, 12, 26, 30 and existing suite guards).
+
+REAL FIXES (test file tests/test_p2_pipeline.py + tests/test_p2_guards.py):
+- Item 7 (Better not recomputed after a same-label re-check): in
+  teacher/explain.py the escalation branch replaced the quoted lines with
+  the DEEP ones but re-derived best_san/reason/missed only when the label
+  CHANGED — a same-label deep re-check that picks a different best move
+  produced shallow Better text over deep quoted numbers (provenance bug).
+  Now ALWAYS re-derived on escalation. Test: scripted stub engine,
+  deep re-check agrees on "mistake" but picks Nf3 vs shallow Ke2 →
+  entry.better must quote Nf3.
+- Item 8 (one time budget per position): move n's "after" analysis used
+  the base time even in adaptive mode, while move n+1's "before" used the
+  adaptive (multiplied) budget for the SAME position — two engine calls,
+  two different budgets for one position. Now the after-call derives its
+  budget from the position's own facts (_analysis_time), so the cache key
+  matches and each position costs exactly one call. Test: 1.f3 e5 2.g4
+  Nc6 (the 2.g4 position has a mate_in_1 fact) — each FEN analysed exactly
+  once, loaded position at 0.4 * ADAPTIVE_TIME_MULTIPLIER.
+- Item 14 (one shared persistent cache in the scheduled run):
+  scheduled_review.py ran summary/patterns/drill-queue/trends as separate
+  CLI processes with NO --cache, so every command re-analysed everything.
+  All commands now share STATE_DIR/cache.json. Test: captured _run
+  commands all carry the same --cache path; the import step does not.
+- Item 16/31 (header-only PGN / empty entries): review_pgn_all silently
+  returned [[]] for a header-only PGN; now raises ValueError("no game
+  with moves found in PGN text (the PGN is header-only or empty)").
+  accuracy_report crashed with ZeroDivisionError on empty input and on
+  header-only games (game_accuracy raises on []); now labels them
+  "no reviewed moves" / "no moves to score". report._mean_accuracy([]) →
+  0.0 so a header-only game no longer breaks the HTML report. Tests cover
+  review, accuracy, summary, plan, trends, report; bestmove_text empty-PV
+  message kept as a guard.
+- Item 18 (material evidence must include the played move):
+  material_change evidence was line.moves[:plies] only — replaying it
+  from the pre-move position missed the played capture (its victim is
+  part of the stored delta). Evidence now leads with the played move and
+  data["replay_fen"] stores the pre-move FEN. Test replays the evidence
+  independently and reproduces the +100 delta.
+- Item 22 (calibration benchmark): the fast pass ran WITH the instability
+  guard (deep re-checks leaking into "fast" numbers) and only re-checked
+  full-block labels. Fast pass now runs guard_on=False and EVERY labelled
+  move (best/good included) is re-checked against gold time. Test: one
+  tiny game, 3 quiet moves, asserts >= 3 moves checked (the old filter
+  checked at most 1).
+- Item 4 (mobility wording): the fact computes ATTACKED squares
+  (attacks_mask minus own pieces) but the text said "available squares".
+  templates.py now says "attacked squares" (config.py + positional.py
+  docstring aligned); two existing wording expectations updated — listed
+  in "Changed expectations" at the end of the master round.
+
+ALREADY FIXED (verified this round, guard kept or added):
+- Item 9 (export appends to existing comments): tests/test_export.py::
+  test_export_keeps_existing_comments (existing guard).
+- Item 11 (crash-safe __enter__): Engine.__enter__ and MaiaEngine.__enter__
+  both wrap configure/Elo discovery in try/except, close the child,
+  re-raise; NEW guard test with a fake child whose configure raises:
+  close called exactly once, quit never reached, engine._se is None
+  (tests/test_p2_guards.py).
+- Item 12 (download_maia.sh): allowlist `case` gate before anything runs,
+  ELO reaches python as int(sys.argv[1]) (never spliced), sha256sum with
+  shasum -a 256 fallback; NEW textual guard test pins all four properties.
+- Item 13 (loaders validate fully into a temp structure): filecache Group 3
+  tests (whole-file validation) + playstats/drill loaders return empty
+  books on corrupt/wrong-shaped input (tests/test_playstats.py,
+  tests/test_drillstats.py).
+- Item 15 (partial PGNs rejected/reported): teacher/import_games.py raises
+  ValueError on game.errors and on 0 parsable games
+  (tests/test_import_games.py guards).
+- Item 17 (Fact.side contract): documented in teacher/types.py (DANGER vs
+  OPPORTUNITY convention) and every danger-filtering consumer uses
+  features.is_danger_for (explain.py:388, patterns.py); templates._side_words
+  is a naming helper, not a danger filter.
+- Item 24 (custom Maia weights trusted): tests/test_audit_group5.py::
+  test_maia_custom_weights_file_is_trusted.
+- Item 25 (doctor.maia_status): uses the same finder as the engine and
+  verifies the checksum; tests/test_doctor.py::
+  test_maia_status_finds_repo_weights_from_any_cwd runs from another cwd.
+- Item 26 (commentary engine only when comment=True): play.py:104
+  `Engine() if comment else None`; NEW spawn-count guard test (1 opponent
+  engine for comment=False; exactly one extra engine for comment=True).
+- Item 27 (.gitignore): imported_games.pgn, report.html, annotated.pgn,
+  .teacher-state/, play/drill stats all present (verified by cat).
+- Item 28 (stats atomic + validated): playstats.save_stats writes temp +
+  os.replace, load_stats shape-validates; drill.save_stats/load_stats the
+  same (tests/test_playstats.py, tests/test_drillstats.py).
+- Item 30 (equal trades): templates reroutes material_change with
+  data["equal"] to material_change_equal ("no material changes hands
+  overall"); NEW render guard test asserts no "win/lose 0".

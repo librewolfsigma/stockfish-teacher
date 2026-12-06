@@ -18,7 +18,8 @@ Definitions are the spec's, exactly ("mover" = side making the move;
                       attackable by no enemy pawn ever
  5. rook_open_file    rook to a file it does not already occupy, that is
                       open (no pawns) or semi-open (only enemy pawns)
- 6. mobility_gain     piece gains >= MOBILITY_GAIN_MIN available squares
+ 6. mobility_gain     piece attacks >= MOBILITY_GAIN_MIN more (non-own)
+                      squares from its new square than its old one
  7. passed_pawn_push  pawn to a passed square on relative rank >= 5
  8. king_activity     king moves nearer the centre when no queens are left
 

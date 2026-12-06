@@ -92,18 +92,23 @@ def detect(
         # reroutes it to the material_change_equal sentence, where side is
         # unused; WHITE is just a stable placeholder
         winner = chess.WHITE if delta > 0 else chess.BLACK
+        # the evidence is replayable from data["replay_fen"] (the PRE-move
+        # position): the played move comes first (its capture is part of
+        # the delta), then the line prefix that reaches the quiet position
+        evidence = ([played] if played is not None else []) + list(line.moves[:plies])
         facts.append(
             Fact(
                 kind="material_change",
                 side=winner,
                 pieces=captured,
-                evidence=list(line.moves[:plies]),
+                evidence=evidence,
                 data={
                     "delta_white_minus_black": delta,
                     "captured": captured,
                     "quiet": quiet,
                     "plies": plies,
                     "equal": delta == 0,  # an equal trade: never "win/lose 0"
+                    "replay_fen": base.fen(),
                 },
             )
         )
