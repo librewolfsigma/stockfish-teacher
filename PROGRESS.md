@@ -1704,3 +1704,12 @@ nosf `308 passed, 75 skipped in 165.09s` (0 failed); engine-backed
 - In flight: A/B coverage (TEACHER_NO_STRUCTURE=1 vs unset, 60 games,
   0.2 s/position) for the S2.2 before/after table + S2.3 clusters; S1.2
   oracle audit rerun; S6 final proofs.
+
+- CI loop 4 (export): on the CI engine the Qh5 block's why-line quotes
+  the blunder's reply SAN, so test_export_keeps_existing_comments'
+  SUBSTRING matcher false-matched the Qh5 node; matcher now zips nodes
+  with entries positionally (f6f0653). The 8 structure templates gained
+  sentence-ending periods.
+- docs/COVERAGE.md pins the S2.2 before/after tables (29.2% -> 27.4%
+  fallback; honest: the <=15% target is NOT met; biggest residual
+  cluster = generic repositioning 36%).
