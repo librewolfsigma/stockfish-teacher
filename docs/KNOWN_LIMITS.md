@@ -1,0 +1,53 @@
+# Known limits
+
+Honest limits of the current engine and explanations, so nobody mistakes
+an approximation for a fact.
+
+## Labels are engine-dependent
+
+A quiet move whose win%-loss sits near a threshold band can flip between
+Stockfish builds (a "mistake" on one build can be an "inaccuracy" on
+another).  The tests therefore assert engine-independent properties only;
+the labels themselves come from the engine you have installed.  The
+instability guard re-checks borderline labels at a deeper time budget,
+which reduces but does not remove the flip risk.
+
+## Label thresholds
+
+The inaccuracy/mistake/blunder cutoffs are Lichess's published judgement
+levels (5/10/15 win%-points; sources quoted in teacher/config.py).  The
+"best"/"good" teaching tiers BELOW the published line remain our own
+choice — the 5 win%-point split between them is the last arbitrary
+boundary in the tool.
+
+## Mobility is attack-based
+
+mobility_gain counts squares a piece ATTACKS (attacks_mask minus own
+pieces), never legal mobility.  The wording says "attacked squares" for
+exactly that reason.
+
+## Brilliancies are not engine-best
+
+A move the engine calls best is quoted as "Better"; the tool never
+romanticises a speculative sacrifice the engine dislikes.  Humans find
+brilliancies the engine underestimates; that gap is inherent to an
+engine-verified product and is documented, not fixed.
+
+## Structure facts quote single-move effects
+
+The S3 structure detectors (trade_quality, pawn_structure_change,
+pin_change, rook_on_seventh, doubled_rooks, long_diagonal_bishop) measure
+the played move's immediate effect only; they do not forecast the
+opponent's best long-term plan.
+
+## Maia on Windows is untested in CI
+
+The lc0 build job runs on Linux only; Maia strength-limited play is
+smoke-tested locally but not exercised in CI on Windows.
+
+## python-chess 2.0 migration pending
+
+python-chess 2.0 removed `GameNode.comment`, which the annotated-export
+path appends to.  The dependency is pinned to `chess>=1.10,<2.0` and a
+packaging guard test fails loudly if the pin is loosened before the
+export path is migrated.

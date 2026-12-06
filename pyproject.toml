@@ -13,6 +13,19 @@ requires-python = ">=3.11"
 # annotated-export path (teacher/export.py) appends to; the
 # 2.x migration is a known gap (see docs/KNOWN_LIMITS.md)
 dependencies = ["chess>=1.10,<2.0"]
+license = { text = "MIT" }
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Games/Board :: Chess Board",
+]
+[project.urls]
+Homepage = "https://github.com/librewolfsigma/stockfish-teacher"
+Issues = "https://github.com/librewolfsigma/stockfish-teacher/issues"
+Changelog = "https://github.com/librewolfsigma/stockfish-teacher/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
@@ -28,7 +41,7 @@ testpaths = ["tests"]
 packages = ["teacher", "teacher.features"]
 
 [tool.setuptools.dynamic]
-# resolves statically from teacher/__init__.py -> __version__ (0.1.2);
+# resolves statically from teacher/__init__.py -> __version__ (0.2.0);
 # without this mapping setuptools silently builds as 0.0.0 (release blocker
 # caught by the round-4 build+twine pass, regression-tested in test_packaging)
 version = { attr = "teacher.__version__" }

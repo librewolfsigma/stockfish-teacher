@@ -6,6 +6,8 @@ rules: attacks, pins, legal moves and checkmate all come from python-chess.
 """
 from __future__ import annotations
 
+import os
+
 import chess
 
 from ..types import Fact, LineEval
@@ -103,8 +105,12 @@ def collect_facts(
         # S3 structure facts: the played move's own structural effects
         # (trade quality, pawn-structure change, pin change, rook/bishop
         # placement).  The reply is the engine's ALREADY-COMPUTED best
-        # line head -- no new engine calls.
-        *(structure.detect(board, played, reply) if played else []),
+        # line head -- no new engine calls.  TEACHER_NO_STRUCTURE=1 turns
+        # them off (A/B measurement of the coverage benchmark; also an
+        # operational kill-switch).
+        *(structure.detect(board, played, reply)
+          if played and os.environ.get("TEACHER_NO_STRUCTURE") != "1"
+          else []),
     ]
 
 

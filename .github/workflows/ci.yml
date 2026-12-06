@@ -163,8 +163,10 @@ jobs:
           python-version: "3.12"
       - name: Build sdist and wheel
         run: |
-          python -m pip install --quiet build
+          python -m pip install --quiet build twine
           python -m build --sdist --wheel
+      - name: Twine check (fail on any warning)
+        run: python -m twine check dist/*
       - name: Package content policy (tasks 12+13)
         run: |
           python3 - << 'EOF'

@@ -215,3 +215,31 @@ First public release.
 - Pinned-piece and shared-time-budget pipeline defects from the external
   audit (see PROGRESS.md "P2"); caches from one engine build can no
   longer be served to another (B2).
+
+## [0.2.0] (2026-12-06, super round)
+
+### Added
+- S1 independent verification: verify_claims fully re-derives every Fact
+  kind (no "partial" kinds); engine-as-oracle audit (nightly); the
+  registry meta-test (tests/test_fact_registry.py) proving every Fact
+  kind has a template, a checker/verifier branch, an adversarial
+  exercise and a Black-mirror case; docs/POSITIONAL_REVIEW.md lists the
+  15 unreviewed positional cases as PENDING HUMAN REVIEW.
+- S2 real-game coverage benchmark: 120-game Lichess corpus (CC0, mixed
+  ratings, documented in tests/data/README.md);
+  scripts/benchmark_coverage.py prints the coverage table nightly.
+- S3 six structure detectors (trade_quality, pawn_structure_change,
+  pin_change, rook_on_seventh, doubled_rooks, long_diagonal_bishop) with
+  exact docstring definitions, independent checkers, adversarial + Black
+  mirror tests, templates, verifier branches and registry entries.
+- S5 release machinery: tag-triggered draft-release workflow (built-in
+  gh + GITHUB_TOKEN only), dependabot (actions + pip weekly), pyproject
+  metadata (license, classifiers, URLs), twine check in the packaging
+  job, docs/USER_GUIDE.md, docs/ARCHITECTURE.md, docs/KNOWN_LIMITS.md.
+- Nightly audit workflow (oracle audit + coverage benchmark) — report
+  jobs, not gates.
+
+### Changed
+- Every CI workflow install now carries the same chess constraint as the
+  package (chess>=1.10,<2.0) — installing chess directly bypassed the
+  pin and pulled 2.0.0.

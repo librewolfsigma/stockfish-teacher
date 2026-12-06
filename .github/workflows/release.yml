@@ -1,0 +1,46 @@
+name: release
+
+# Build a DRAFT release from a pushed version tag.  The maintainer tags
+# and pushes the tag; this workflow never runs on plain commits and never
+# publishes anything itself (draft only).  Uses only the built-in gh CLI
+# and GITHUB_TOKEN — no third-party actions.
+#
+#   git tag v0.2.0 && git push origin v0.2.0   # maintainer action
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  draft-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build tooling (dev-only, CI machines only)
+        run: python -m pip install --quiet build twine
+      - name: Build sdist and wheel
+        run: python -m build
+      - name: Twine check (fail on any warning)
+        run: python -m twine check dist/*
+      - name: Sanity-check the built wheel
+        run: |
+          python -m venv /tmp/relvenv
+          /tmp/relvenv/bin/pip install --quiet dist/*.whl
+          cd /tmp && /tmp/relvenv/bin/teacher --version
+      - name: Create the DRAFT release with the artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "stockfish-teacher $GITHUB_REF_NAME" \
+            --draft \
+            --generate-notes \
+            dist/*
