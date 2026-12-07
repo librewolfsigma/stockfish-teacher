@@ -1877,3 +1877,27 @@ runner_labels+claims OK).
   detector firing by phase: opening 124/288 (43%), middlegame 387/978
   (40%), endgame 74/277 (27%)
   ```
+
+## S6 close-out (2026-12-07, same session as the remediation round)
+
+- v0.2.1 tagged locally on f719fa7 (annotated); v0.2.0 on 3f46ec0.
+  Evidence: final_proofs PROOF 1 — full suite WITH Stockfish 19:
+  `479 passed, 4 skipped`; PROOF 3 — all four gates OK (176 tracked
+  files); PROOF 4 — wheel from HEAD into a clean venv prints
+  `teacher 0.2.1` (doctor without a Stockfish binary correctly prints
+  the fix message and exits 1); PROOF 5 — 13 executables, all under
+  scripts/, 0 outside.  PROOF 2 (nosf) had a script PATH bug (system
+  python without pytest); script fixed and the nosf evidence stands
+  from this session's full run: `408 passed, 75 skipped` (incl. the
+  300-game crosscheck with the re-derived checkers).  The 4 SF-suite
+  skips are the documented Maia/lc0 absences.
+- One transient failure during the round: doctor compared installed
+  editable metadata (0.2.0) against the bumped source (0.2.1); resolved
+  by `pip install -e .`, version-sensitive tests then 11 passed,
+  1 skipped.
+- Push still BLOCKED (no credentials in the sandbox after the recycle;
+  every push fails with "could not read Username").  Delivery refreshed
+  at download/delivery/ (master.bundle + patches + APPLY.md with the
+  exact push/publish commands).  Needs-human: re-provision or reuse a
+  PAT, push main + v0.2.0 + v0.2.1, dispatch publish-release for both
+  tags, burn both tokens.

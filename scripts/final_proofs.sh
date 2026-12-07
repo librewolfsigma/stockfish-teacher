@@ -8,8 +8,8 @@ echo "=== PROOF 1: full suite WITH Stockfish ==="
 STOCKFISH_PATH=$SF python -m pytest tests/ -q 2>&1 | tail -3
 
 echo "=== PROOF 2: suite with Stockfish HIDDEN (0 failed) ==="
-env -u STOCKFISH_PATH PATH="/usr/bin:/bin:$PATH" \
-    STOCKFISH_PATH= python -m pytest tests/ -q 2>&1 | tail -3
+env -u STOCKFISH_PATH STOCKFISH_PATH= \
+    /home/z/.venv/bin/python3 -m pytest tests/ -q 2>&1 | tail -3
 
 echo "=== PROOF 3: every gate script ==="
 for g in gate_hygiene gate_file_modes gate_claims gate_runner_labels; do
