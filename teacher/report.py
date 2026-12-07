@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import html
 import os
+import re
 
 import chess
 import chess.svg
@@ -117,6 +118,7 @@ def _move_rows(entries: list[ReviewEntry]) -> str:
 def _game_section(index: int, entries: list[ReviewEntry],
                   headers: dict | None = None,
                   humans: dict[str, list[dict]] | None = None,
+                  clocks: list[str | None] | None = None,
                   interactive: bool = True) -> str:
     if not entries:
         return ""
@@ -144,7 +146,7 @@ def _game_section(index: int, entries: list[ReviewEntry],
     if interactive:
         # the step-through board (reviewboard.py): every sentence it shows
         # is the deterministic CLI text; names travel as escaped JSON
-        viewer = board_section(index, entries, headers, humans)
+        viewer = board_section(index, entries, headers, humans, clocks)
     top = _headline_entry(entries)
     diagram = ""
     caption = ""
@@ -211,14 +213,17 @@ def _mean_accuracy(entries: list[ReviewEntry]) -> float:
 def build_report(games: list[list[ReviewEntry]], title: str,
                  game_headers: list[dict] | None = None,
                  interactive: bool = True,
-                 humans_per_game: list[dict[str, list[dict]] | None] | None = None) -> str:
+                 humans_per_game: list[dict[str, list[dict]] | None] | None = None,
+                 clocks_per_game: list[list[str | None] | None] | None = None) -> str:
     """The full HTML document (deterministic, no wall-clock data).
 
     `game_headers`, when given, carries the PGN headers per game (player
     names): user-controlled text, rendered only through html.escape.
     `interactive=False` restores the plain static report (`report
     --no-board`).  `humans_per_game` carries the optional baked-in
-    Lichess-explorer move shares per game (see teacher/explorer.py)."""
+    Lichess-explorer move shares per game (see teacher/explorer.py);
+    `clocks_per_game` carries the PGN's per-ply %clk values when present
+    (broadcast-style clock cards; never fabricated)."""
     total_moves = sum(len(entries) for entries in games)
     total_weak = sum(
         1 for entries in games for e in entries
@@ -243,8 +248,10 @@ def build_report(games: list[list[ReviewEntry]], title: str,
         headers = game_headers[index] if game_headers and index < len(game_headers) else None
         humans = (humans_per_game[index]
                   if humans_per_game and index < len(humans_per_game) else None)
+        clocks = (clocks_per_game[index]
+                  if clocks_per_game and index < len(clocks_per_game) else None)
         body_parts.append(_game_section(index, entries, headers,
-                                        humans=humans,
+                                        humans=humans, clocks=clocks,
                                         interactive=interactive))
     from . import __version__
     return _PAGE.format(title=html.escape(title), css=_CSS,
@@ -274,16 +281,43 @@ def read_game_headers_from_text(pgn_text: str) -> list[dict]:
     return headers
 
 
+_CLK_RE = re.compile(r"\[%clk\s+(\d+:\d{1,2}(?::\d{2})?)\]")
+
+
+def read_game_clocks_from_text(pgn_text: str) -> list[list[str | None]]:
+    """Per game, per ply: the Lichess `{[%clk 0:09:56]}` comment value, or
+    None where the PGN carries none.  Clock cards are rendered ONLY when
+    the PGN really has these -- the viewer never fabricates a clock."""
+    import io
+
+    import chess.pgn
+
+    clocks: list[list[str | None]] = []
+    stream = io.StringIO(pgn_text)
+    while True:
+        game = chess.pgn.read_game(stream)
+        if game is None:
+            break
+        per_ply: list[str | None] = []
+        for node in game.mainline():
+            match = _CLK_RE.search(node.comment or "")
+            per_ply.append(match.group(1) if match else None)
+        clocks.append(per_ply)
+    return clocks
+
+
 def report_to_file(games: list[list[ReviewEntry]], out_path: str,
                    title: str = "Game review report",
                    game_headers: list[dict] | None = None,
                    interactive: bool = True,
-                   humans_per_game: list[dict[str, list[dict]] | None] | None = None) -> int:
+                   humans_per_game: list[dict[str, list[dict]] | None] | None = None,
+                   clocks_per_game: list[list[str | None] | None] | None = None) -> int:
     """Write the report; returns its byte size (so callers can prove the
     file is real and non-empty)."""
     document = build_report(games, title, game_headers=game_headers,
                             interactive=interactive,
-                            humans_per_game=humans_per_game)
+                            humans_per_game=humans_per_game,
+                            clocks_per_game=clocks_per_game)
     with open(out_path, "w", encoding="utf-8") as handle:
         handle.write(document)
     return os.path.getsize(out_path)

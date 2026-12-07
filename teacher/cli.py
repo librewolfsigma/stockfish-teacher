@@ -42,7 +42,8 @@ from .openings import openings_report
 from .patterns import pattern_report
 from .plan import plan_text
 from .play import play_interactive
-from .report import read_game_headers_from_text, report_to_file
+from .report import (read_game_clocks_from_text, read_game_headers_from_text,
+                     report_to_file)
 from .summary import summary_report
 from .trends import trends_report
 from .why_not import threats, why_not
@@ -217,11 +218,16 @@ def cmd_report(args: argparse.Namespace) -> int:
         if cache is not None:
             cache.save()
     # B1: the game sections name the players -- headers come straight from
-    # the reviewed PGN; the report renders them only html-escaped
+    # the reviewed PGN; the report renders them only html-escaped.  The
+    # same text is walked once for %clk comments (clock cards are embedded
+    # only when the PGN really carries them).
     try:
-        headers = read_game_headers_from_text(_read_pgn_arg(args.pgn))
+        pgn_text = _read_pgn_arg(args.pgn)
+        headers = read_game_headers_from_text(pgn_text)
+        clocks_per_game = read_game_clocks_from_text(pgn_text)
     except (OSError, ValueError):
         headers = None
+        clocks_per_game = None
     humans_per_game = None
     if getattr(args, "explorer", False):
         ratings = _parse_ratings(getattr(args, "ratings", "1400"))
@@ -240,7 +246,8 @@ def cmd_report(args: argparse.Namespace) -> int:
     size = report_to_file(reviews, args.out, title=args.title,
                           game_headers=headers,
                           interactive=not getattr(args, "no_board", False),
-                          humans_per_game=humans_per_game)
+                          humans_per_game=humans_per_game,
+                          clocks_per_game=clocks_per_game)
     print(f"wrote {args.out} ({size} bytes)")
     return 0
 

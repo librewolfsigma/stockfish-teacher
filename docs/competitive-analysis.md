@@ -111,6 +111,14 @@ presentation gap is closable with engineering, not with a pivot.
   their replayable FENs, or baked into the board viewer's coach cards;
   no auth, no key, per-FEN fail-open so an offline machine still gets
   the full report (with an honest note instead of the panel).
+- **Shipped the NEXT day too (v0.2.2, gap 3 partially closed)**: the
+  viewer grew the screenshots' remaining per-move surfaces — an engine
+  PV-list row with the eval chip (+0.43 / -1.12 / M3, white POV straight
+  from the stored LineEval), the improvement chip ("Best: g6 · win
+  52.7% -> 0%", the counterpart of their "Keep pawns together -6%" row,
+  built from verified win% numbers), and broadcast-style clock cards fed
+  ONLY by the PGN's own `{[%clk …]}` comments (absent = cards hidden —
+  clocks are never fabricated).  Still one deterministic .html.
 
 ## What the competitor is (evidence)
 

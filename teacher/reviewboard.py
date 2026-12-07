@@ -41,6 +41,41 @@ def _arrow(entry: ReviewEntry, uci_move: chess.Move | None) -> dict | None:
             "to": _sq_name(uci_move.to_square)}
 
 
+def _line_san(entry: ReviewEntry, max_plies: int = 6) -> str | None:
+    """The engine's best line as a SAN continuation string (up to
+    `max_plies` plies, then an ellipsis) -- the PV-list row, verbatim
+    from the stored LineEval, re-derived from the FEN like everything
+    else on the card."""
+    line = entry.best_line_before
+    if not line or not line.moves:
+        return None
+    board = chess.Board(entry.fen_before)
+    sans: list[str] = []
+    for move in line.moves[:max_plies]:
+        if move not in board.legal_moves:  # never print a broken line
+            break
+        sans.append(board.san(move))
+        board.push(move)
+    if not sans:
+        return None
+    suffix = " ..." if len(line.moves) > max_plies else ""
+    return " ".join(sans) + suffix
+
+
+def _eval_chip(line) -> str | None:
+    """White-POV eval chip like the screenshots' PV list: +0.43 / -1.12 /
+    M3 (white mates) / -M3 (black mates).  LineEval stores cp/mate from
+    white's point of view, so the sign carries straight over."""
+    if line is None:
+        return None
+    if line.mate is not None:
+        sign = "-" if line.mate < 0 else ""
+        return f"{sign}M{abs(line.mate)}"
+    if line.cp is not None:
+        return f"{line.cp / 100:+.2f}"
+    return None
+
+
 def _move_payload(entry: ReviewEntry) -> dict:
     """One move's verified data for the viewer (JSON-serializable)."""
     cls = entry.classification
@@ -69,6 +104,8 @@ def _move_payload(entry: ReviewEntry) -> dict:
         "bestSan": best_san,
         "bestArrow": best_arrow,
         "playedArrow": played_arrow,
+        "bestLine": _line_san(entry),
+        "bestEval": _eval_chip(line),
         "mate": mate_badge,
         "missedMate": cls.missed_mate,
         "walkedIntoMate": cls.walked_into_mate,
@@ -89,11 +126,14 @@ def _legal_sans(fen: str) -> set[str]:
 
 
 def game_payload(entries: list[ReviewEntry], headers: dict | None,
-                 humans: dict[str, list[dict]] | None = None) -> dict:
+                 humans: dict[str, list[dict]] | None = None,
+                 clocks: list[str | None] | None = None) -> dict:
     """The JSON-serializable viewer payload for one game.
 
     `humans` (optional) maps a position FEN to the Lichess-explorer move
-    list [{"san": ..., "pct": ...}] baked in at build time."""
+    list [{"san": ..., "pct": ...}] baked in at build time.  `clocks`
+    (optional) carries the PGN's per-ply %clk values -- embedded only
+    when the PGN really has them; the viewer never fabricates clocks."""
     from .accuracy import game_accuracy
     moves = [_move_payload(e) for e in entries]
     if humans:
@@ -101,6 +141,10 @@ def game_payload(entries: list[ReviewEntry], headers: dict | None,
             got = humans.get(entry.fen_before)
             if got:
                 move["humans"] = got
+    if clocks:
+        for move, clk in zip(moves, clocks):
+            if clk:
+                move["clk"] = clk
     payload: dict = {
         "moves": moves,
         "accuracy": round(game_accuracy(entries), 1) if entries else 0.0,
@@ -150,6 +194,18 @@ _BOARD_CSS = """
 .brv .coach .better { color: #167d3c; }
 .brv .coach .humans { color: var(--muted); font-size: .85rem;
                       margin-top: .35rem; }
+.brv .gain { font-size: .92rem; }
+.brv .gain .chip { display: inline-block; border: 1.5px solid;
+                   border-radius: .3rem; padding: .05rem .45rem;
+                   font-weight: 600; background: #fff; }
+.brv .pv { font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+           font-size: .82rem; overflow-wrap: anywhere; }
+.brv .evalchip { display: inline-block; background: #1f2430; color: #fff;
+                 border-radius: .25rem; padding: .05rem .4rem;
+                 font-weight: 600; }
+.brv .clocks { display: flex; gap: .5rem; margin-bottom: .4rem;
+               flex-wrap: wrap; }
+.brv .clocks .pcard { font-variant-numeric: tabular-nums; }
 .brv .graph { margin-top: .4rem; }
 .brv .graph svg { width: 100%; height: auto; display: block; }
 .brv .srcnote { color: var(--muted); font-size: .8rem; margin-top: .4rem; }
@@ -336,6 +392,35 @@ _BOARD_JS = """
       p3.textContent = m.better;
       box.appendChild(p3);
     }
+    // improvement chip (the screenshots' "Keep pawns together -6%" row,
+    // on verified numbers): what the engine's best keeps vs what the
+    // played move left
+    if (_WEAK(m.label) && m.bestSan) {
+      var pg = document.createElement('p');
+      pg.className = 'gain';
+      var gc = document.createElement('span');
+      gc.className = 'chip';
+      gc.style.borderColor = LBL_COLOR(m.label);
+      gc.textContent = 'Best: ' + m.bestSan;
+      pg.appendChild(gc);
+      var gv = document.createElement('span');
+      gv.textContent = ' win ' + m.wb + '% -> ' + m.wa + '%';
+      pg.appendChild(gv);
+      box.appendChild(pg);
+    }
+    // PV-list row (their engine lines + eval chip, ours deterministic)
+    if (m.bestLine) {
+      var pv = document.createElement('p');
+      pv.className = 'pv';
+      var ec = document.createElement('span');
+      ec.className = 'evalchip';
+      ec.textContent = m.bestEval || '';
+      pv.appendChild(ec);
+      var pl = document.createElement('span');
+      pl.textContent = ' ' + m.bestLine;
+      pv.appendChild(pl);
+      box.appendChild(pv);
+    }
     if (m.humans && m.humans.length) {
       var ph = document.createElement('p');
       ph.className = 'humans';
@@ -345,6 +430,26 @@ _BOARD_JS = """
         }).join(' · ');
       box.appendChild(ph);
     }
+  }
+
+  function renderClocks() {
+    // broadcast-style clock cards: the PGN's own %clk values, shown only
+    // when the game really carries them (no fabricated ticking)
+    var row = ROOT.querySelector('.clocks');
+    if (!N || !MOVES.some(function (m) { return m.clk; })) {
+      row.style.display = 'none';
+      return;
+    }
+    row.style.display = '';
+    var w = '', b = '';
+    for (var i = 0; i <= cur && i < N; i++) {
+      if (MOVES[i].clk) {
+        if (MOVES[i].dots === '...') { b = MOVES[i].clk; }
+        else { w = MOVES[i].clk; }
+      }
+    }
+    ROOT.querySelector('.clockw').textContent = 'White clock: ' + (w || 'start');
+    ROOT.querySelector('.clockb').textContent = 'Black clock: ' + (b || 'start');
   }
 
   function renderGraph() {
@@ -390,6 +495,7 @@ _BOARD_JS = """
     render();
     renderStrip();
     renderCoach();
+    renderClocks();
     renderGraph();
     var pos = ROOT.querySelector('.pos');
     pos.textContent = (cur < 0 ? 'start' : (cur + 1) + '/' + N);
@@ -434,6 +540,10 @@ _BOARD_HTML = """
   </div>
   <div class="layout">
     <div class="bcol">
+      <div class="clocks">
+        <span class="pcard clockw"></span>
+        <span class="pcard clockb"></span>
+      </div>
       <div class="bwrap"><svg class="board" viewBox="0 0 800 800" role="img"
            aria-label="interactive review board"></svg></div>
       <div class="nav">
@@ -462,11 +572,12 @@ _BOARD_HTML = """
 
 def board_section(index: int, entries: list[ReviewEntry],
                   headers: dict | None = None,
-                  humans: dict[str, list[dict]] | None = None) -> str:
+                  humans: dict[str, list[dict]] | None = None,
+                  clocks: list[str | None] | None = None) -> str:
     """The interactive viewer for one game (self-contained, escaped)."""
     if not entries:
         return ""
-    payload = game_payload(entries, headers, humans)
+    payload = game_payload(entries, headers, humans, clocks)
     white = payload.get("white", "?")
     black = payload.get("black", "?")
     white_elo = f"({payload['whiteElo']})" if payload.get("whiteElo") else ""

@@ -1994,3 +1994,40 @@ Same-day build from the 119-screenshot evidence round (see S9):
   two browser-check fixes.
 - Sample PGN lives at /tmp (demo only); the repo's tests use the
   existing tests/data fixtures.  No stored PAT involved anywhere.
+
+## S11 / v0.2.2: PV-list row + eval chip, improvement chip, broadcast clocks in the board viewer
+
+Continuing the S10 experience-closure from the full-surface screenshot
+study (11 labels, improvement chip, depth slider, clock cards):
+
+- `teacher/reviewboard.py`: the coach card now carries (a) an engine
+  PV-list row — the stored LineEval re-derived as SAN from the FEN,
+  truncated with an ellipsis, headed by the white-POV eval chip
+  (+0.43 / -1.12 / M3 / -M3 straight over the LineEval sign convention);
+  (b) the improvement chip on weak moves ("Best: g6 · win 52.7% -> 0%",
+  the counterpart of the screenshots' "Keep pawns together -6%" row,
+  built ONLY from the verified win% numbers); (c) broadcast-style clock
+  cards above the board fed exclusively by the PGN's own
+  `{[%clk 0:09:56]}` comments (`report.py: read_game_clocks_from_text`,
+  plumb-through `clocks_per_game` in build_report/report_to_file/
+  cmd_report) — a PGN without clock comments renders NO clocks (the
+  viewer never fabricates a ticking clock; that honest-hide behavior is
+  asserted by test).
+- Tests: 5 new (PV/eval-chip format + white-POV unit cases, improvement
+  chip fields on weak moves, %clk parsing incl. plain-PGN all-None,
+  clock embedding only-when-present).  Full suite with SF19:
+  **496 passed, 4 skipped** in 627.54s (was 492 + 4 at S10 close).
+- Browser-verified on the regenerated artifact
+  (download/sample_interactive_report.html, 123,092 bytes): clock cards
+  show the real per-ply values ("White clock: 0:09:05 / Black clock:
+  0:08:40" at the blunder ply), eval chip "-0.29", PV row "-0.29 g6
+  Qf3", improvement chip "Best: g6", 375px viewport still overflow-free
+  (scrollWidth 375 == 375); desktop screenshot confirms arrows, fact
+  marks, pieces, clocks.
+- Version 0.2.1 -> 0.2.2 (teacher/__init__.py, the single source
+  pyproject reads).  docs/competitive-analysis.md notes the v0.2.2
+  additions under the shipped section.
+- Release: tag v0.2.2 pushed with this commit; release.yml creates the
+  DRAFT on the tag push, publish-release.yml dispatch publishes it
+  (the maintainer step from S9; needs an authorized gh/API context —
+  see the commit message if the sandbox token was rotated away).

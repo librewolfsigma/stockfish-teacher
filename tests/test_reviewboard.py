@@ -133,3 +133,87 @@ def test_humans_panel_is_baked_in_when_provided() -> None:
     assert payload["moves"][0]["humans"][0] == {"san": "e5", "pct": 65}
     # positions without explorer data simply carry no humans key
     assert "humans" not in payload["moves"][1]
+
+
+# --- S11: engine PV line + eval chip, improvement chip, clocks ---------
+
+
+def test_engine_line_and_eval_chip_in_payload() -> None:
+    import re
+
+    from teacher.reviewboard import _eval_chip, game_payload
+    from teacher.types import LineEval
+
+    games = _review_two_games()
+    payload = game_payload(games[0], None)
+    for entry, move in zip(games[0], payload["moves"]):
+        if entry.best_line_before and entry.best_line_before.moves:
+            assert move["bestLine"], "PV row missing where a line exists"
+            # the row starts with the very move the arrows draw, and any
+            # truncation is marked with an ellipsis
+            assert move["bestLine"].split()[0] == move["bestSan"]
+            assert re.fullmatch(r"[+-]\d+\.\d{2}|M\d+|-M\d+",
+                                move["bestEval"]), move["bestEval"]
+        else:
+            assert move["bestLine"] is None and move["bestEval"] is None
+    # the eval-chip formatter, white POV straight over (unit-level)
+    assert _eval_chip(LineEval(moves=[], cp=43, mate=None, depth=1)) == "+0.43"
+    assert _eval_chip(LineEval(moves=[], cp=-112, mate=None, depth=1)) == "-1.12"
+    assert _eval_chip(LineEval(moves=[], cp=None, mate=3, depth=1)) == "M3"
+    assert _eval_chip(LineEval(moves=[], cp=None, mate=-3, depth=1)) == "-M3"
+    assert _eval_chip(None) is None
+
+
+def test_improvement_chip_numbers_on_weak_moves() -> None:
+    from teacher.reviewboard import game_payload
+
+    games = _review_two_games()
+    payload = game_payload(games[0], None)
+    weak = [m for m in payload["moves"]
+            if m["label"] in ("inaccuracy", "mistake", "blunder")]
+    assert weak, "the demo games contain weak moves"
+    for move in weak:
+        # the chip is rendered from these fields: best move + the win%
+        # it keeps vs what the played move left
+        assert move["bestSan"], move["san"]
+        assert move["wb"] >= move["wa"], move["san"]
+
+
+CLOCK_PGN = """[Event "Clock demo"]
+[White "Alice"]
+[Black "Bob"]
+[Result "1-0"]
+
+1. e4 {[%clk 0:09:56]} e5 {[%clk 0:09:48]} 2. Bc4 {[%clk 0:09:30]}
+Nc6 {[%clk 0:09:10]} 3. Qh5 {[%clk 0:09:05]} Nf6?? {[%clk 0:08:40]}
+4. Qxf7# {[%clk 0:08:59]} 1-0
+"""
+
+
+def test_clocks_embedded_only_when_pgn_has_them() -> None:
+    from teacher.report import read_game_clocks_from_text
+    from teacher.reviewboard import game_payload
+
+    clocks = read_game_clocks_from_text(CLOCK_PGN)
+    assert len(clocks) == 1 and len(clocks[0]) == 7
+    assert clocks[0][0] == "0:09:56" and clocks[0][5] == "0:08:40"
+    # a plain PGN without clock comments yields all-None plies
+    plain = read_game_clocks_from_text(TWO_GAMES)
+    assert all(c is None for per_game in plain for c in per_game)
+
+
+def test_viewer_clock_cards_render_from_pgn_clocks() -> None:
+    from teacher.engine import Engine
+    from teacher.explain import review_pgn_all
+    from teacher.report import build_report, read_game_clocks_from_text
+
+    with make_engine() as engine:
+        games = review_pgn_all(CLOCK_PGN, engine)
+    clocks = read_game_clocks_from_text(CLOCK_PGN)
+    document = build_report(games, title="t", clocks_per_game=clocks)
+    assert "clockw" in document and "clockb" in document  # card slots exist
+    assert '"clk": "0:09:56"' in document   # real PGN data embedded
+    # without clock data the cards are hidden by the viewer, and no fake
+    # clock values travel in the payload
+    plain = build_report(games, title="t")
+    assert '"clk"' not in plain
