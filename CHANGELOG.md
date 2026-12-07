@@ -216,6 +216,58 @@ First public release.
   audit (see PROGRESS.md "P2"); caches from one engine build can no
   longer be served to another (B2).
 
+## [0.2.1] (2026-12-07, verdict-remediation round)
+
+### Fixed
+- mobility_gain counts LEGAL destination squares for the mover (the
+  after-count is generated with the turn flipped back to the mover, so
+  pins and checks constrain it), replacing the geometric attack-square
+  count; the sentence says "legal squares"; new facts carry
+  data.metric=legal and stored entries without the field keep the
+  attack-based re-derivation (external verdict item 1).
+- The outpost detector models the enemy pawn's file-advance path instead
+  of rejecting the outpost whenever ANY adjacent-file pawn stands beyond
+  the square; the sentence states the detector's criteria ("attacks now"
+  / "clear advance path", the path including the attack square); pawn
+  captures stay unmodeled and documented (external verdict item 2).
+- The castling sentence states the pawn count on the king's three files
+  instead of implying shelter quality; "positional facts describe, they
+  do not evaluate" documented (external verdict item 3).
+- docs/competitive-analysis.md: the reminder contradiction resolved
+  (automated delivery via the GitHub cron issue = implemented; native
+  reminders = absent) and the differentiator rewritten as "auditable by
+  design; reproducible != strategically validated" (external verdict
+  item 7).
+- docs/COVERAGE.md: the 60-game before/after pair is retracted as
+  performance evidence in three kept-apart distinctions (observed result
+  / evidence quality / conclusion); the original numbers stay in the
+  file as a historical record marked INVALID for conclusions.
+- Full-block "Better:" reason percentages now use largest-remainder
+  rounding and sum to exactly 100.0 (the old independent rounding could
+  print 101%).
+
+### Added
+- All 15 proposed positional cases individually resolved and imported
+  into CI: tests/reviewed_positional_cases.json (generated and validated
+  by scripts/make_reviewed_cases.py) with per-case decisions and notes,
+  imported by tests/test_reviewed_positional_cases.py with a guard that
+  a non-approved case can never reach CI; docs/POSITIONAL_REVIEW.md
+  marked RESOLVED per case (external verdict item 4).
+- Stratified coverage benchmark (scripts/benchmark_stratified.py): games
+  sampled per Elo tier across the length distribution of the committed
+  corpus, per-phase detector firing rates, largest-remainder percentages.
+- publish-release.yml: dispatch-only workflow that publishes the DRAFT
+  release created by release.yml, so releasing no longer requires a
+  stored personal-access token.
+- APPROVALS.md: the maintainer-approval decision log (owner approvals
+  A1-A4 with their conditions).
+
+### Documentation
+- The cross-check boundary stated explicitly: the 355k-check agreement
+  proves implementation consistency, NOT strategic correctness,
+  usefulness, causality or edge coverage (crosscheck docstring +
+  docs/KNOWN_LIMITS.md).
+
 ## [0.2.0] (2026-12-06, super round)
 
 ### Added

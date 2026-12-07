@@ -41,7 +41,7 @@ testpaths = ["tests"]
 packages = ["teacher", "teacher.features"]
 
 [tool.setuptools.dynamic]
-# resolves statically from teacher/__init__.py -> __version__ (0.2.0);
+# resolves statically from teacher/__init__.py -> __version__ (0.2.1);
 # without this mapping setuptools silently builds as 0.0.0 (release blocker
 # caught by the round-4 build+twine pass, regression-tested in test_packaging)
 version = { attr = "teacher.__version__" }

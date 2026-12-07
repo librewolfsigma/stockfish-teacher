@@ -88,3 +88,34 @@ moves like Ra4/R3c4/Qd7).  The three new static benefit kinds
 development/mobility_gain convert the majority of quiet piece
 maneuvers; the remaining buckets (quiet pawn moves, retreats) are the
 new top of the fallback mix and stay open work in docs/KNOWN_LIMITS.md.
+
+## Stratified corpus benchmark (Fix-7, verdict item 5)
+
+24 corpus games (8 per Elo tier: beginner <1500, intermediate 1500-2200,
+master >=2200), spread across each tier's length distribution so openings
+AND endgames are exercised; 1543 plies.  Reproduce deterministically:
+
+```bash
+STOCKFISH_PATH=... python scripts/benchmark_stratified.py --per-tier 8 \
+    --time-s 0.2
+```
+
+| metric | value |
+|---|---|
+| plies | 1543 across 24 games (8 per tier) |
+| phases (plies) | opening 288 / middlegame 978 / endgame 277 |
+| top detectors on the ENGINE'S best move | mobility_gain 268 (17.4%), development 163 (10.6%), rook_open_file 94 (6.1%), pawn_lever 78 (5.1%) |
+| rare detectors | passed_pawn_push 32 (2.1%), castling 29 (1.9%), king_activity 20 (1.3%), promotion 4 (0.3%), outpost 3 (0.2%) |
+| full-block Better reasons | positional 52 (24.9%), tactical 101 (48.3%), fallback 56 (26.8%) -- largest-remainder, sums to exactly 100.0 |
+| firing by phase | opening 43%, middlegame 40%, endgame 27% of plies have >=1 fact |
+
+Honest reading: this is a CURRENT-STATE rate on a broader, stratified
+sample -- NOT a before/after claim (the A/B caveats above still apply);
+the fallback rate lands in the same 24-29% band the same-tree pair
+measured.  The breadth settles the FREQUENCY question the 8-game
+benchmark could not: outpost (0.2%) and king_activity (1.3%) are rare in
+real corpus play, while mobility_gain, development and rook_open_file do
+most of the positional explaining.  Explanation QUALITY (is the sentence
+accurate and useful to a human?) still needs human labels -- the
+reviewed case file (tests/reviewed_positional_cases.json) is the seed of
+that benchmark, not its replacement.

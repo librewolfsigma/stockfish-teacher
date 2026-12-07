@@ -1853,3 +1853,27 @@ runner_labels+claims OK).
   Evidence: `408 passed, 75 skipped` (nosf, incl. the 300-game crosscheck
   with the legal-mobility and refined-outpost checkers and the 16
   reviewed-case tests); SF-suite rerun due before the v0.2.1 tag.
+- Fix-7: stratified coverage benchmark (verdict item 5) --
+  scripts/benchmark_stratified.py samples the committed corpus per Elo
+  tier (beginner/intermediate/master) across each tier's length
+  distribution (openings AND endgames exercised) and reports per-phase
+  detector firing plus largest-remainder Better-reason percentages that
+  sum to exactly 100.0 (fixes the 101% rounding).  Latest run (24 games,
+  1543 plies, SF at 0.2s/position): phases opening 288 / middlegame 978
+  / endgame 277; top detectors on the ENGINE'S best move mobility_gain
+  268 (17.4%), development 163 (10.6%), rook_open_file 94 (6.1%),
+  pawn_lever 78 (5.1%); rare: king_activity 20 (1.3%), outpost 3
+  (0.2%); Better reasons positional 24.9% / tactical 48.3% / fallback
+  26.8%; firing by phase 43%/40%/27%.  Current-state rate on a broader
+  sample, NOT a before/after claim; explanation QUALITY still needs
+  human labels (reviewed case file is the seed).  Table + reading in
+  docs/COVERAGE.md.
+
+  Evidence (pasted, scripts/benchmark_stratified.log):
+  ```
+  total plies: 1543 across 24 games (8 per tier)
+  phases: opening 288, middlegame 978, endgame 277
+  positional 52 (24.9%), tactical 101 (48.3%), fallback 56 (26.8%)
+  detector firing by phase: opening 124/288 (43%), middlegame 387/978
+  (40%), endgame 74/277 (27%)
+  ```
