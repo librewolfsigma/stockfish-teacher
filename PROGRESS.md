@@ -2077,3 +2077,8 @@ latest version" + "never stop fast".
 - Push remains BLOCKED (no credentials in .env after the recycle) — the
   release completes via download/delivery/APPLY.md Option A, or by
   re-provisioning GH_TOKEN in .env and asking for one round.
+
+  Evidence (this round, added by the S13 gate correction): `498 passed, 4 skipped in 624.98s (0:10:24)`
+  full SF19 suite on the committed tree; push `fc803d4..57c61b5` + tag v0.2.2 verified by the
+  push output; claims-gate gap acknowledged — the S12 commit went out before the
+  gates were re-run, which the S13 commit corrects on main.
