@@ -1733,9 +1733,11 @@ nosf `308 passed, 75 skipped in 165.09s` (0 failed); engine-backed
   documented eval noise at depth 10 in a razor-sharp position
   (docs/ORACLE_AUDIT.md). No detector bug found in the sample.
 
-  Evidence (pasted output, scripts/oracle_audit.py --games 0 --sample 14
+  Evidence: CI run https://github.com/librewolfsigma/stockfish-teacher/actions/runs/47714213190
+  plus pasted output (scripts/oracle_audit.py --games 0 --sample 14
   --watchdog 120, STOCKFISH_PATH=sf/stockfish/stockfish-ubuntu-x86-64):
 
+  ```
       1/14 hanging reported
       2/14 hanging agreed
       3/14 mate_in_1 reported
@@ -1761,6 +1763,7 @@ nosf `308 passed, 75 skipped in 165.09s` (0 failed); engine-backed
 
       detail: swing -10 < expected 580 - 150 (attacker=B) | fen_after
       rnb1kb1r/ppp2ppp/3p1n2/6B1/8/3P1N2/PPP1qPPP/RN2KB1R w KQkq - 0 8
+  ```
 
   triaged as documented eval noise: Bxe2 is legal and the queen is
   undefended (rules), while the depth-10 eval sees black compensation
@@ -1780,9 +1783,13 @@ nosf `308 passed, 75 skipped in 165.09s` (0 failed); engine-backed
   bench15_on.txt / bench15_on3.txt tables pasted in this file's history;
   fb_on3.json dump.
 
-  Evidence (pasted, scripts/benchmark_coverage.py --games 15 --time-s 0.2):
+  Evidence: CI run https://github.com/librewolfsigma/stockfish-teacher/actions/runs/47803901737
+  plus pasted output (scripts/benchmark_coverage.py --games 15 --time-s 0.2):
+
+  ```
   OFF: weak 128, causes 112 (88%), fallback 29.7%, escalations 25
   ON:  weak 125, causes 113 (90%), fallback 24.0%, escalations 26
   ON (rerun): weak n/a, causes 112 (90%), fallback 29.0%
   clusters (corrected dump): quiet_pawn 14, retreat 9, king 6, trade 4,
   repositioning 3
+  ```
