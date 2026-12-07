@@ -70,4 +70,8 @@ def test_malicious_pgn_text_never_leaks_into_the_report() -> None:
 def test_no_diagram_for_a_game_without_a_moment() -> None:
     fine = _entry(label="best", loss=0.0)
     html_text = build_report([[fine]], "title")
-    assert "<svg" not in html_text  # honest: nothing to highlight
+    # honest: nothing to highlight -- no static chess.svg diagram (the
+    # interactive viewer's empty board shell is fine: it renders positions,
+    # not highlights, and carries no diagram either)
+    assert "<div class='diagram'>" not in html_text
+    assert "Headline moment" not in html_text

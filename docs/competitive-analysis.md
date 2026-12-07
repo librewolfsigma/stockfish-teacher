@@ -43,6 +43,15 @@ This corrects the 2026-12-04 page-based picture with observed behaviour.
    classification glyph, scrubbable; **eval graph** (area chart) with
    move markers colored by classification.
 8. Tabs: Report / Analysis / Insights — review is one surface of many.
+9. Coach-label catalogue (full-surface study: 16 screens, 30 right-panel
+   crops, 6 move strips): "is theoretical", "is best", "is awesome",
+   "is ok", "is nice", "is miss", "is bad", "is mistake", "is strange",
+   "is clown" — each sentence is a label-keyed template slotting in the
+   underlying fact ("You exploit a pinned defender and win a piece.",
+   "Your new passed pawn has a pawn-free path to promotion."), keyword
+   underlined; plus an improvement chip ("Keep pawns together -6%") and
+   an engine-depth slider (14) with a fast-mode toggle.
+10. Mate badges: the eval chip switches to M1/M3/M10 on mating lines.
 
 ### The brutal verdict
 
@@ -83,6 +92,25 @@ presentation gap is closable with engineering, not with a pivot.
 4. **Deliberately NOT building**: streaks, advent calendars, online
    counters, paywalls — engagement furniture for a hosted product; our
    product stays offline-first and free, and says so on the tin.
+
+### Shipped the SAME day (gaps 1-2 closed, see PROGRESS S10)
+
+- **Interactive board report** (`teacher/reviewboard.py`, wired into
+  `report.py`): every game section now embeds a step-through board —
+  SVG board with unicode pieces, played-move arrow (orange on weak
+  moves) + best-move arrow (green), fact-square marks, classification
+  chip strip, win% graph with weak-move dots, autoplay + keyboard nav,
+  player cards, and a per-move coach card rendering the SAME
+  deterministic CLI sentences (`ReviewEntry.render()` source).  Output
+  remains ONE self-contained .html: no server, no external assets,
+  deterministic bytes, names travel as `<`-escaped JSON (never a live
+  tag).  `report --no-board` restores the plain static report.
+- **Human-move statistics** (`teacher/explorer.py`, new `teacher
+  explorer` command + `report --explorer`): the explorer's move shares
+  for the weak-move positions (rating bands, blitz+rapid) printed with
+  their replayable FENs, or baked into the board viewer's coach cards;
+  no auth, no key, per-FEN fail-open so an offline machine still gets
+  the full report (with an honest note instead of the panel).
 
 ## What the competitor is (evidence)
 
@@ -159,8 +187,8 @@ and open-ended chat (deliberately excluded — see the strategy note).
 | Scheduled reminders | "we remind you" | PARTIAL since 2026-12-04, two different things: AUTOMATED DELIVERY is implemented (`.github/workflows/schedule.yml` runs the review daily on GitHub's cron and posts ONE issue; config = repo variables); NATIVE reminders (the app itself pinging you) are still absent — see "What we honestly lack" #2 |
 | Drills from own mistakes | blunder training | YES since 2026-12-04: `teacher drill` replays your own weak positions; `--stats` persists per-position solve rates across sessions with an all-time summary |
 | Game import from chess sites | Chess.com native | YES since 2026-12-04: `teacher import` (lichess + chesscom, `--since` filter; the only online step) |
-| Board/GUI | interactive hosted board: numbered arrows (blue played / green best), orange "?" mistake squares, red danger highlights, move strip + eval graph, ticking-clock broadcast replay (observed 2026-12-07) | CLI + static HTML report + annotated PGN export since 2026-12-04 (`teacher report` self-contained with per-move lichess deep-links; `teacher export` writes ?!/?? glyphs + verified comments, opens in any GUI); hosted interactive GUI still absent — the #1 gap, see the 2026-12-07 section |
-| Human-move statistics | rating slider (e.g. 1400) + per-position popularity bars (Nc6 63%, d6 14%...) | none today — planned: Lichess explorer API (online) or Maia move probabilities (offline); see the 2026-12-07 section |
+| Board/GUI | interactive hosted board: numbered arrows (blue played / green best), orange "?" mistake squares, red danger highlights, move strip + eval graph, ticking-clock broadcast replay (observed 2026-12-07) | CLOSED 2026-12-07 (`teacher/reviewboard.py`): `teacher report` embeds a step-through board per game — SVG board, played-move + best-move arrows, fact-square marks, classification chip strip, win% graph, autoplay/keyboard, player cards, per-move coach card with the SAME deterministic CLI sentences — still ONE self-contained .html (`--no-board` = plain static) |
+| Human-move statistics | rating slider (e.g. 1400) + per-position popularity bars (Nc6 63%, d6 14%...) | CLOSED 2026-12-07 (`teacher/explorer.py`): new `teacher explorer` command prints human-move shares at chosen rating bands for the weak-move positions (with replayable FENs); `report --explorer` bakes them into the board viewer's coach cards; free Lichess-explorer data, no auth, fails open offline with an honest note |
 | One-page overview | dashboard | YES since 2026-12-04: `teacher summary` aggregates labels, accuracy, weakest game, top verified causes |
 | Opening detection | unknown | YES since 2026-12-04: `teacher openings` names the opening + ECO code of every game and the exact deviation point (built-in table of ~50 well-known sequences; unknown = "not in table", never guessed) |
 | Progress tracking | "Supercoach tracks your progress" | YES since 2026-12-04: `teacher trends` compares two batches (accuracy, weak/blunder rates, per-cause counts old -> new) |

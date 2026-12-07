@@ -142,7 +142,9 @@ teacher summary games.pgn        # one-page overview: labels, accuracy, weakest 
 teacher export games.pgn -o annotated.pgn  # reviewed games as annotated PGN (?!/?? + comments)
 teacher openings games.pgn       # opening of every game from a built-in ECO table (no engine)
 teacher trends last_month.pgn this_month.pgn  # are you improving? accuracy/rates/causes
-teacher report games.pgn -o out.html  # static self-contained HTML report
+teacher report games.pgn -o out.html  # self-contained HTML report with an interactive step-through board
+teacher report games.pgn -o out.html --explorer  # + baked-in human-move shares (Lichess explorer; fails open offline)
+teacher explorer games.pgn --ratings 1400  # what humans at that rating play in your weak-move positions
 teacher doctor                   # diagnose the installation (engines, weights, versions)
 teacher --version                # print the package version
 ```
@@ -151,7 +153,10 @@ teacher --version                # print the package version
 
 `import` is the only command that touches the network (public Lichess /
 Chess.com APIs, no token); everything else runs fully offline on the PGN
-file it produces.  Chess.com sits behind Cloudflare and may challenge
+file it produces.  The one exception is the OPTIONAL human-move panel:
+`teacher explorer` / `report --explorer` queries the free Lichess
+explorer (no token) and fails open — offline you get an honest note and
+the full report without it.  Chess.com sits behind Cloudflare and may challenge
 non-browser clients — `lichess` is the reliable source.  A typical loop:
 
 ```bash

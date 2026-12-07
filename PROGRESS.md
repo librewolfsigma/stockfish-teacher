@@ -1946,3 +1946,51 @@ runner_labels+claims OK).
   verified Facts, (2) human-move statistics via Lichess explorer or
   offline Maia probabilities, (3) broadcast replay presentation,
   (4) deliberately no engagement/paywall furniture.
+
+## S10: interactive board report + human-move explorer (the two #1 gaps closed)
+
+Same-day build from the 119-screenshot evidence round (see S9):
+
+- `teacher/reviewboard.py` (NEW): the step-through board per game inside
+  `teacher report` — SVG board (unicode pieces), played-move arrow
+  (orange on weak moves) + best-move arrow (green), fact-square marks,
+  classification chip strip, win% graph with weak-move dots, autoplay +
+  keyboard nav, player cards, and a per-move coach card rendering the
+  SAME deterministic CLI sentences (`ReviewEntry.render()` source).
+  Still ONE self-contained .html: no server, no external assets,
+  deterministic output (byte-identical rebuild asserted by test), names
+  travel as `<`-escaped JSON inside `application/json` (inert — tested
+  with a `<script>alert(1)</script>` header).  `--no-board` restores the
+  plain static report (76,367 bytes vs 117,818 interactive on the demo
+  PGN).
+- `teacher/explorer.py` (NEW) + `teacher explorer` command +
+  `report --explorer`: human-move shares at chosen rating bands for the
+  weak-move positions from the free Lichess explorer (no auth), printed
+  with replayable FENs and/or baked into the coach cards.  Per-FEN
+  fail-open: this sandbox cannot reach explorer.lichess.ovh (GitHub API
+  works, so the block is destination-specific) and the live run printed
+  the honest note while the report still built — exactly the designed
+  degradation; tests cover the fetch with fixture bytes (no network).
+- Feature-table rows flipped in docs/competitive-analysis.md (Board/GUI
+  and Human-move statistics: CLOSED 2026-12-07); README command list +
+  the network-touching-commands note updated honestly.
+- Browser-verified (agent-browser, file:// page): 2 REAL bugs caught and
+  fixed — (1) the viewer JS carried the unreplaced `__ID__` template
+  token so it looked up `brv-__ID__`, found nothing and went inert
+  (regression test asserts `__ID__` absent + the substituted ids
+  present); (2) long FEN strings in footnote `<code>` overflowed a 375px
+  viewport (scrollWidth 482 > 375; fixed with `overflow-wrap: anywhere`,
+  re-measured 375 == 375).  After the fixes: chips navigate (click =>
+  "6/7"), the coach card renders the verified text ("3... Nf6 · blunder
+  win 52.4% -> 0% After this move White has a forced mate (mate in 1)…"),
+  32 pieces render, arrows + fact marks visible on the desktop
+  screenshot.
+- Evidence artifacts: download/sample_interactive_report.html (117,818
+  bytes, deterministic), /tmp/full_suite.log captured in the session
+  log.  Full suite with SF19: **492 passed, 4 skipped** (the 4 lc0 skips
+  unchanged) in 592.55s — was 479 passed + 4 skipped at S9 close-out,
+  i.e. 13 new tests (reviewboard 6 + explorer 7); the 5 touched report/
+  cli test files re-run green (26 passed) on the FINAL code after the
+  two browser-check fixes.
+- Sample PGN lives at /tmp (demo only); the repo's tests use the
+  existing tests/data fixtures.  No stored PAT involved anywhere.

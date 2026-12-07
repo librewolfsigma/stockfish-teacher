@@ -22,6 +22,7 @@ import chess.svg
 from .accuracy import accuracy_report
 from .explain import ReviewEntry, _headline_entry
 from .patterns import pattern_report
+from .reviewboard import board_section
 
 _CSS = """
 :root { --ink:#1a1d21; --muted:#5c6470; --line:#e3e6ea; --card:#f7f8fa; }
@@ -50,6 +51,7 @@ tr:nth-child(even) { background: var(--card); }
 .l-mistake { color: #b05e00; }
 .l-blunder { color: #b02020; font-weight: 600; }
 .note { color: var(--muted); font-size: .85rem; }
+code { overflow-wrap: anywhere; }  /* long FENs must wrap, never widen */
 .diagram { margin: .75rem 0; }
 .diagram svg { max-width: 100%; height: auto; }
 @media (max-width: 640px) { .card { min-width: 45%; } }
@@ -113,7 +115,9 @@ def _move_rows(entries: list[ReviewEntry]) -> str:
 
 
 def _game_section(index: int, entries: list[ReviewEntry],
-                  headers: dict | None = None) -> str:
+                  headers: dict | None = None,
+                  humans: dict[str, list[dict]] | None = None,
+                  interactive: bool = True) -> str:
     if not entries:
         return ""
     accuracy = _mean_accuracy(entries)
@@ -128,10 +132,19 @@ def _game_section(index: int, entries: list[ReviewEntry],
     if headers:
         # player names come from the PGN headers: user-controlled text,
         # always escaped (the <script> test guards this)
-        players = (f"<p class='note'><b>White:</b> "
-                   f"{html.escape(str(headers.get('White', '?')))} &middot; "
-                   f"<b>Black:</b> {html.escape(str(headers.get('Black', '?')))}"
-                   f"</p>")
+        elo_w = str(headers.get("WhiteElo", "") or "")
+        elo_b = str(headers.get("BlackElo", "") or "")
+        w = html.escape(str(headers.get("White", "?")))
+        b = html.escape(str(headers.get("Black", "?")))
+        w += f" ({html.escape(elo_w)})" if elo_w else ""
+        b += f" ({html.escape(elo_b)})" if elo_b else ""
+        players = (f"<p class='note'><b>White:</b> {w} &middot; "
+                   f"<b>Black:</b> {b}</p>")
+    viewer = ""
+    if interactive:
+        # the step-through board (reviewboard.py): every sentence it shows
+        # is the deterministic CLI text; names travel as escaped JSON
+        viewer = board_section(index, entries, headers, humans)
     top = _headline_entry(entries)
     diagram = ""
     caption = ""
@@ -150,6 +163,7 @@ def _game_section(index: int, entries: list[ReviewEntry],
     return (
         f"<h2>Game {index + 1}</h2>"
         f"{players}"
+        f"{viewer}"
         f"<p><b>Accuracy (Lichess formula):</b> {accuracy:.1f}% &middot; "
         f"<b>Moves:</b> {len(entries)} &middot; "
         f"<b>Weak moves:</b> {weak}"
@@ -195,11 +209,16 @@ def _mean_accuracy(entries: list[ReviewEntry]) -> float:
 
 
 def build_report(games: list[list[ReviewEntry]], title: str,
-                 game_headers: list[dict] | None = None) -> str:
+                 game_headers: list[dict] | None = None,
+                 interactive: bool = True,
+                 humans_per_game: list[dict[str, list[dict]] | None] | None = None) -> str:
     """The full HTML document (deterministic, no wall-clock data).
 
     `game_headers`, when given, carries the PGN headers per game (player
-    names): user-controlled text, rendered only through html.escape."""
+    names): user-controlled text, rendered only through html.escape.
+    `interactive=False` restores the plain static report (`report
+    --no-board`).  `humans_per_game` carries the optional baked-in
+    Lichess-explorer move shares per game (see teacher/explorer.py)."""
     total_moves = sum(len(entries) for entries in games)
     total_weak = sum(
         1 for entries in games for e in entries
@@ -222,7 +241,11 @@ def build_report(games: list[list[ReviewEntry]], title: str,
                       f"<pre>{html.escape(accuracy_report(games))}</pre>")
     for index, entries in enumerate(games):
         headers = game_headers[index] if game_headers and index < len(game_headers) else None
-        body_parts.append(_game_section(index, entries, headers))
+        humans = (humans_per_game[index]
+                  if humans_per_game and index < len(humans_per_game) else None)
+        body_parts.append(_game_section(index, entries, headers,
+                                        humans=humans,
+                                        interactive=interactive))
     from . import __version__
     return _PAGE.format(title=html.escape(title), css=_CSS,
                         version=html.escape(__version__),
@@ -230,8 +253,8 @@ def build_report(games: list[list[ReviewEntry]], title: str,
 
 
 def read_game_headers_from_text(pgn_text: str) -> list[dict]:
-    """White/Black headers per game of PGN text (user-controlled text;
-    the report renders them only escaped)."""
+    """White/Black (+ Elo, Result) headers per game of PGN text
+    (user-controlled text; the report renders them only escaped)."""
     import io
 
     import chess.pgn
@@ -244,16 +267,23 @@ def read_game_headers_from_text(pgn_text: str) -> list[dict]:
             break
         headers.append({"White": game.headers.get("White", "?"),
                         "Black": game.headers.get("Black", "?"),
-                        "Event": game.headers.get("Event", "?")})
+                        "Event": game.headers.get("Event", "?"),
+                        "WhiteElo": game.headers.get("WhiteElo", ""),
+                        "BlackElo": game.headers.get("BlackElo", ""),
+                        "Result": game.headers.get("Result", "*")})
     return headers
 
 
 def report_to_file(games: list[list[ReviewEntry]], out_path: str,
                    title: str = "Game review report",
-                   game_headers: list[dict] | None = None) -> int:
+                   game_headers: list[dict] | None = None,
+                   interactive: bool = True,
+                   humans_per_game: list[dict[str, list[dict]] | None] | None = None) -> int:
     """Write the report; returns its byte size (so callers can prove the
     file is real and non-empty)."""
-    document = build_report(games, title, game_headers=game_headers)
+    document = build_report(games, title, game_headers=game_headers,
+                            interactive=interactive,
+                            humans_per_game=humans_per_game)
     with open(out_path, "w", encoding="utf-8") as handle:
         handle.write(document)
     return os.path.getsize(out_path)

@@ -33,6 +33,7 @@ from .doctor import package_version, run as doctor_run
 from .drill import build_drills, queue_report, run_session
 from .engine import Engine
 from .explain import format_report, review_pgn_all
+from .explorer import fetch_stats, format_stats, weak_move_fens
 from .export import export_to_file
 from .filecache import FileAnalysisCache
 from .hints import hint
@@ -174,6 +175,42 @@ def cmd_accuracy(args: argparse.Namespace) -> int:
     return 0
 
 
+def _parse_ratings(spec: str) -> tuple[int, ...]:
+    """Comma-separated rating bands for the explorer (400..2500, its range)."""
+    try:
+        ratings = tuple(int(x) for x in spec.split(",") if x.strip())
+    except ValueError:
+        raise SystemExit(f"invalid --ratings {spec!r}: use comma-separated "
+                         "integers, e.g. 1200,1400,1600") from None
+    if not ratings or any(r < 400 or r > 2500 for r in ratings):
+        raise SystemExit("--ratings must be integers within 400..2500 "
+                         "(the explorer's range)")
+    return ratings
+
+
+def _explorer_for_games(reviews, ratings, speeds, limit):
+    """Bake the explorer's human-move shares for every game's weak-move
+    positions (capped at `limit` per game); returns (per_game_dicts,
+    fetched_count, wanted_count).  Fetched dicts may be empty (offline)."""
+    humans_per_game: list[dict] = []
+    wanted = 0
+    all_fens: list[str] = []
+    for entries in reviews:
+        fens = weak_move_fens(entries, limit=limit)
+        wanted += len(fens)
+        humans_per_game.append({fen: None for fen in fens})
+        all_fens.extend(fens)
+    stats = fetch_stats(all_fens, ratings=ratings, speeds=speeds) \
+        if all_fens else {}
+    fetched = len(stats)
+    for per_game in humans_per_game:
+        for fen in list(per_game):
+            per_game[fen] = stats.get(fen)
+    humans_per_game = [{fen: mv for fen, mv in d.items() if mv}
+                       for d in humans_per_game]
+    return humans_per_game, fetched, wanted
+
+
 def cmd_report(args: argparse.Namespace) -> int:
     with Engine() as engine:
         reviews, cache = _review_with_cache(args, engine)
@@ -185,9 +222,46 @@ def cmd_report(args: argparse.Namespace) -> int:
         headers = read_game_headers_from_text(_read_pgn_arg(args.pgn))
     except (OSError, ValueError):
         headers = None
+    humans_per_game = None
+    if getattr(args, "explorer", False):
+        ratings = _parse_ratings(getattr(args, "ratings", "1400"))
+        speeds = tuple(s.strip() for s in
+                       getattr(args, "speeds", "blitz,rapid").split(","))
+        humans_per_game, fetched, wanted = _explorer_for_games(
+            reviews, ratings, speeds, getattr(args, "limit", 6))
+        if wanted == 0:
+            print("explorer: no weak-move positions to look up")
+        elif fetched:
+            print(f"explorer: baked human-move shares into "
+                  f"{fetched}/{wanted} weak-move positions")
+        else:
+            print("explorer: no data (offline, or the explorer did not "
+                  "answer) -- report built without the human-moves panel")
     size = report_to_file(reviews, args.out, title=args.title,
-                          game_headers=headers)
+                          game_headers=headers,
+                          interactive=not getattr(args, "no_board", False),
+                          humans_per_game=humans_per_game)
     print(f"wrote {args.out} ({size} bytes)")
+    return 0
+
+
+def cmd_explorer(args: argparse.Namespace) -> int:
+    """CLI table of what humans at a chosen rating play in the reviewed
+    weak-move positions (Lichess explorer; offline prints an honest note)."""
+    with Engine() as engine:
+        reviews, cache = _review_with_cache(args, engine)
+        if cache is not None:
+            cache.save()
+    ratings = _parse_ratings(args.ratings)
+    speeds = tuple(s.strip() for s in args.speeds.split(","))
+    fens: list[str] = []
+    for entries in reviews:
+        fens.extend(weak_move_fens(entries, limit=args.limit))
+    if not fens:
+        print("no weak-move positions to look up (nothing below 'good')")
+        return 0
+    stats = fetch_stats(fens, ratings=ratings, speeds=speeds)
+    print(format_stats(reviews, stats, ratings))
     return 0
 
 
@@ -422,7 +496,36 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--title", default="Game review report")
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")
+    p.add_argument("--no-board", action="store_true",
+                   help="omit the interactive step-through board "
+                        "(plain static tables only)")
+    p.add_argument("--explorer", action="store_true",
+                   help="fetch human-move shares for the weak-move "
+                        "positions from the free Lichess explorer "
+                        "(needs network; fails open offline)")
+    p.add_argument("--ratings", default="1400", metavar="A,B,...",
+                   help="explorer rating bands, comma-separated "
+                        "(default 1400)")
+    p.add_argument("--speeds", default="blitz,rapid", metavar="S,S",
+                   help="explorer time controls (default blitz,rapid)")
+    p.add_argument("--limit", type=int, default=6, metavar="N",
+                   help="max explorer lookups per game (default 6)")
     p.set_defaults(func=cmd_report)
+
+    p = sub.add_parser("explorer",
+                       help="what humans at a rating band play in your "
+                            "weak-move positions (Lichess explorer)")
+    p.add_argument("pgn")
+    p.add_argument("--cache", default=None, metavar="FILE",
+                   help="persistent JSON analysis cache")
+    p.add_argument("--ratings", default="1400", metavar="A,B,...",
+                   help="explorer rating bands, comma-separated "
+                        "(default 1400)")
+    p.add_argument("--speeds", default="blitz,rapid", metavar="S,S",
+                   help="explorer time controls (default blitz,rapid)")
+    p.add_argument("--limit", type=int, default=12, metavar="N",
+                   help="max positions per game (default 12)")
+    p.set_defaults(func=cmd_explorer)
 
     p = sub.add_parser("plan",
                        help="15-minute training plan from the review data")
