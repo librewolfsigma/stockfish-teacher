@@ -15,7 +15,12 @@ Definitions are the spec's, exactly ("mover" = side making the move;
                       king's new file, counted after the move
  3. pawn_lever        non-capturing pawn move that attacks an enemy pawn
  4. outpost           knight to relative rank 5-7, protected by a pawn,
-                      attackable by no enemy pawn ever
+                      not challengeable by an enemy pawn under the
+                      detector's criteria (verdict remediation item 2:
+                      criteria are "no enemy pawn attacks the square now"
+                      and "no enemy pawn on an adjacent file has a clear
+                      file-advance path to an attacking square"; pawn
+                      CAPTURES are not modeled -- documented limitation)
  5. rook_open_file    rook to a file it does not already occupy, that is
                       open (no pawns) or semi-open (only enemy pawns)
  6. mobility_gain     piece gains >= MOBILITY_GAIN_MIN legal destination
@@ -110,23 +115,54 @@ def _outpost(before: chess.Board, after: chess.Board, move: chess.Move,
     # protected by one of the mover's pawns after the move
     if not (after.attackers_mask(color, square) & after.pawns):
         return None
-    # never attackable by an enemy pawn: no enemy pawn on an adjacent file
-    # at a rank from which it could still advance to attack the square
+    # not challengeable by an enemy pawn, under the detector's criteria
+    # (verdict remediation item 2 -- the old rule rejected the outpost
+    # whenever ANY enemy pawn stood on an adjacent file beyond the square,
+    # even one blocked by pieces and unable to advance; the refined rule
+    # models the pawn's file-advance path instead.  Pawn captures are NOT
+    # modeled -- a capture could re-route a pawn toward the square; that
+    # residual risk is a documented limitation, docs/KNOWN_LIMITS.md.)
     file = chess.square_file(square)
     rank = chess.square_rank(square)
+    # offset from the outpost rank to the square an enemy pawn attacks it
+    # from: one rank toward the ENEMY's own side (above for a white mover,
+    # below for a black mover -- a pawn attacks diagonally forward)
+    direction = 1 if color == chess.WHITE else -1
+    attack_rank = rank + direction                 # pawn attacks `square`
+    #                                                   from (adj. file, this)
+    blocked_by: list[str] = []
     for sq, piece in after.piece_map().items():
         if piece.piece_type != chess.PAWN or piece.color == color:
             continue
         if abs(chess.square_file(sq) - file) != 1:
             continue
-        if color == chess.WHITE and chess.square_rank(sq) > rank:
-            return None
-        if color == chess.BLACK and chess.square_rank(sq) < rank:
-            return None
+        pawn_rank = chess.square_rank(sq)
+        delta = pawn_rank - attack_rank            # signed distance from the
+        if delta == 0:                             # attack rank
+            return None                            # attacks now
+        if delta * direction <= 0:
+            # the pawn stands on the mover's side of the square: it advances
+            # AWAY from `square` and can never attack it
+            continue
+        # the pawn must advance |delta| ranks down its own file to REACH the
+        # attack rank, and it attacks `square` only by standing on that
+        # square -- so the path includes the attack square itself: a piece
+        # parked there blocks the pawn exactly like any square before it
+        path = [chess.square(chess.square_file(sq), pawn_rank - direction * s)
+                for s in range(1, abs(delta) + 1)]
+        occupied = [s for s in path if after.piece_at(s) is not None]
+        if occupied:
+            blocked_by.extend(_name(s) for s in sorted(occupied))
+        else:
+            return None                            # can advance
     return Fact(
         kind="outpost", side=color, squares=[square],
         pieces=[before.piece_at(move.from_square).symbol()],
-        data={"square": _name(square)},
+        data={"square": _name(square),
+              # evidence for the reachability model: squares occupied on
+              # enemy advance paths (empty list = every relevant pawn
+              # attacks now or has a clear path, or there are none)
+              "blocked_by": blocked_by},
     )
 
 

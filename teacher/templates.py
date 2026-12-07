@@ -293,8 +293,13 @@ MISSED_HANGING = "You missed that you could win the {piece} on {square}, which i
 POSITIONAL_TEMPLATES: dict[str, str] = {
     "castling": "it castles {side}, tucking the king behind {shield_pawns} pawns",
     "promotion": "it promotes your pawn to a {piece} on {square}",
-    "outpost": ("it puts the knight on {square}, a square protected by a pawn "
-                "that no enemy pawn can attack (an outpost)"),
+    # verdict remediation item 2: the wording states the detector's criteria
+    # ("attacks now" / "clear file-advance path") instead of claiming the
+    # square can never be attacked by an enemy pawn; pawn captures are not
+    # modeled -- documented limitation, docs/KNOWN_LIMITS.md
+    "outpost": ("it puts the knight on {square}, an outpost: protected by a "
+                "pawn, and no enemy pawn attacks it now or can advance to "
+                "attack it"),
     "rook_open_file": "it puts the rook on the {openness} {file}-file",
     "passed_pawn_push": "it advances your passed pawn to {square}",
     "passed_pawn_push_created": "it creates a passed pawn on {square}",

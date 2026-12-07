@@ -20,11 +20,24 @@ levels (5/10/15 win%-points; sources quoted in teacher/config.py).  The
 choice — the 5 win%-point split between them is the last arbitrary
 boundary in the tool.
 
-## Mobility is attack-based
+## Mobility counts legal destinations
 
-mobility_gain counts squares a piece ATTACKS (attacks_mask minus own
-pieces), never legal mobility.  The wording says "attacked squares" for
-exactly that reason.
+mobility_gain counts LEGAL destination squares for the mover (verdict
+remediation item 1, 2026-12-07; it used to count geometric attack
+squares).  The after-count is generated with the turn flipped back to the
+mover, so pins and checks constrain it.  Entries stored before the change
+carry no `metric` field in the fact data and keep the attack-based
+re-derivation in the claim verifier.
+
+## Outpost criteria are static
+
+The outpost detector's "no enemy pawn attacks it now or can advance to
+attack it" models the enemy pawn's file-advance path (any piece on the
+path — including the attack square itself — blocks the pawn), but it does
+NOT model pawn captures: a capture could re-route a pawn toward the
+outpost square from a different file.  The criteria are the detector's,
+not a game-tree proof; the wording states them as such (verdict
+remediation item 2, 2026-12-07).
 
 ## Brilliancies are not engine-best
 

@@ -42,8 +42,8 @@ PIPELINE_CASES = {
           "e1g1", "it castles kingside, tucking the king behind 3 pawns"),
     "D": ("4k3/pp3ppp/8/8/4P3/2N5/PPP2PPP/4K3 w - - 0 1",
           "c3d5",
-          "it puts the knight on d5, a square protected by a pawn that no "
-          "enemy pawn can attack (an outpost)"),
+          "it puts the knight on d5, an outpost: protected by a pawn, and "
+          "no enemy pawn attacks it now or can advance to attack it"),
     "E": ("4k3/pp3ppp/8/8/8/8/PP3PPP/R3K3 w - - 0 1",
           "a1d1",
           "it puts the rook on the open d-file and it improves the rook: "

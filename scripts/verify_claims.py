@@ -23,7 +23,11 @@ sys.path.insert(0, str(ROOT / "tests"))  # the P3 checkers live there
 import chess  # noqa: E402
 
 from teacher.classify import line_win_percent  # noqa: E402
-from teacher.config import PIECE_VALUES, REVIEW_TIME_S  # noqa: E402
+from teacher.config import (  # noqa: E402
+    OUTPOST_MIN_RELATIVE_RANK,
+    PIECE_VALUES,
+    REVIEW_TIME_S,
+)
 from teacher.engine import Engine  # noqa: E402
 from teacher.explain import review_pgn_all  # noqa: E402
 
@@ -170,9 +174,39 @@ def verify(fact, board: chess.Board, pre_board: chess.Board | None = None) -> st
         piece = board.piece_at(square)
         rank = chess.square_rank(square)
         rel = rank if fact.side == chess.WHITE else 7 - rank
-        return ("ok" if piece is not None and piece.color == fact.side
-                and rel >= 3 and board.attackers(fact.side, square)
-                and not board.attackers(enemy, square) else "bad")
+        if piece is None or piece.color != fact.side or not (
+                OUTPOST_MIN_RELATIVE_RANK <= rel
+                <= OUTPOST_MIN_RELATIVE_RANK + 2
+                and board.attackers(fact.side, square) & board.pawns):
+            return "bad"
+        # Fix-2 criteria, re-derived from the after-position alone: no enemy
+        # pawn attacks the square now, and none has a clear file-advance
+        # path to its attack square (the path includes the attack square --
+        # the pawn must occupy it to attack); the blocked_by evidence in
+        # the entry must match the re-derived blocker set
+        off = 1 if fact.side == chess.WHITE else -1
+        attack_rank = rank + off
+        blocked = []
+        for sq, p in board.piece_map().items():
+            if p.piece_type != chess.PAWN or p.color == fact.side:
+                continue
+            if abs(chess.square_file(sq) - chess.square_file(square)) != 1:
+                continue
+            pr = chess.square_rank(sq)
+            if pr == attack_rank:
+                return "bad"                 # attacks the square now
+            if (pr - attack_rank) * off <= 0:
+                continue                     # behind: marches away
+            lo, hi = sorted((attack_rank, pr - off))
+            path = [r for r in range(lo, hi + 1)
+                    if board.piece_at(chess.square(chess.square_file(sq), r))]
+            if path:
+                blocked.extend(chess.square_name(r) for r in path)
+            else:
+                return "bad"                 # clear path: can advance
+        if sorted(d.get("blocked_by", [])) != sorted(blocked):
+            return "bad"
+        return "ok"
     if fact.kind == "rook_open_file":
         file = chess.FILE_NAMES.index(d["file"])
         own = any(p.piece_type == chess.PAWN and p.color == fact.side

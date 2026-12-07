@@ -79,11 +79,22 @@ def checker_outpost(board: chess.Board, move: chess.Move) -> bool:
         return False
     for sq, piece in after.piece_map().items():
         if piece.piece_type == chess.PAWN and piece.color != color:
-            if abs(chess.square_file(sq) - tf) != 1:
+            pf, pr = chess.square_file(sq), chess.square_rank(sq)
+            if abs(pf - tf) != 1:
                 continue
-            if color == chess.WHITE and chess.square_rank(sq) > tr:
+            # the enemy pawn attacks `target` from one rank toward its own
+            # side (Fix-2 criteria); it reaches that square only along its
+            # own file, and any piece on the path -- INCLUDING the attack
+            # square, which the pawn must occupy to attack -- blocks it
+            off = 1 if color == chess.WHITE else -1
+            attack_rank = tr + off
+            if pr == attack_rank:
                 return False
-            if color == chess.BLACK and chess.square_rank(sq) < tr:
+            if (pr - attack_rank) * off <= 0:
+                continue          # behind the square: it marches away
+            lo, hi = sorted((attack_rank, pr - off))
+            if all(after.piece_at(chess.square(pf, r)) is None
+                   for r in range(lo, hi + 1)):
                 return False
     return True
 

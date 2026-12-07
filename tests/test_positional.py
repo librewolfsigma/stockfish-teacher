@@ -4,15 +4,19 @@ The expected fact sets below were fixed by the task owner BEFORE the
 detector code existed.  A failing case means the detector is wrong, not
 the expectation; expectations are never edited to make a test pass.
 
-Owner-approved exception (external verdict, remediation item 1, accepted
-by the owner 2026-12-07): mobility_gain's metric changed from
-attacked-squares to LEGAL destination squares.  The owner-case numbers in
+Owner-approved exception (external verdict, remediation items 1-2,
+accepted by the owner 2026-12-07): mobility_gain's metric changed from
+attacked-squares to LEGAL destination squares, and the outpost detector
+now models the enemy pawn's file-advance path.  The owner-case numbers in
 E/I are identical under both metrics (verified by
 scripts/calc_mobility_legal.py, printed output in PROGRESS.md); the only
 expectation edits are the provenance field ``metric: legal`` added to the
-data dicts.  Case L is a NEW post-verdict case, authored to pin the legal
+mobility data dicts and the evidence field ``blocked_by`` added to the
+outpost data dict (case D: same square, no blockers -- numbers unchanged).
+Cases L and O1/O2 are NEW post-verdict cases: L pins the legal-mobility
 semantics (it fires under legal mobility and must NOT fire under the old
-attacked-squares metric).
+attacked-squares metric), O1 pins the blocked-pawn acceptance, O2 the
+clear-path rejection.
 
 Black coverage: one mirrored position per detector.  The mirrored
 expectations are derived mechanically from the owner's case (ranks flip,
@@ -40,7 +44,7 @@ CASES = {
           {"pawn_lever": {"target_squares": ["e5"]}}),
     "D": ("4k3/pp3ppp/8/8/4P3/2N5/PPP2PPP/4K3 w - - 0 1",
           "c3d5",
-          {"outpost": {"square": "d5"}}),
+          {"outpost": {"square": "d5", "blocked_by": []}}),
     "E": ("4k3/pp3ppp/8/8/8/8/PP3PPP/R3K3 w - - 0 1",
           "a1d1",
           {"rook_open_file": {"file": "d", "state": "open"},
@@ -65,6 +69,21 @@ CASES = {
           {"rook_open_file": {"file": "e", "state": "open"},
            "mobility_gain": {"piece": "rook", "before": 1, "after": 6,
                              "metric": "legal"}}),
+    # Post-verdict cases O1/O2 (Fix-2, verdict item 2: outpost reachability).
+    # The detector now models the enemy pawn's file-advance path: a pawn on
+    # an adjacent file beyond the attack rank only rejects the outpost if
+    # its path is clear; pawn CAPTURES are not modeled (documented
+    # limitation, docs/KNOWN_LIMITS.md), and the wording states the
+    # detector's criteria instead of "no enemy pawn can EVER attack".
+    # O1: black pawn d7 wants to reach d6 to attack e5, but d6 is occupied
+    #     (by a black knight, which does not itself attack e5) -> ACCEPT.
+    # O2: same position without the blocker -> the pawn can advance -> the
+    #     outpost is rejected.
+    "O1": ("4k3/3p4/3n4/8/3P2N1/8/8/4K3 w - - 0 1",
+           "g4e5",
+           {"outpost": {"square": "e5", "blocked_by": ["d6"]}}),
+    "O2": ("4k3/3p4/8/8/3P2N1/8/8/4K3 w - - 0 1",
+           "g4e5", {}),
     "N1": ("4k3/pp3ppp/4p3/8/4P3/2N5/PPP2PPP/4K3 w - - 0 1",
            "c3d5", {}),
     "N2": ("4k3/pp3ppp/8/8/8/8/PP1P1PPP/R3K3 w - - 0 1",
@@ -76,7 +95,7 @@ CASES = {
 
 # one owner case per detector, for the black mirror tests (L pins the
 # legal-mobility semantics from the Black side too)
-MIRRORED_CASES = ["A", "B", "C", "D", "E", "G", "H", "I", "L"]
+MIRRORED_CASES = ["A", "B", "C", "D", "E", "G", "H", "I", "L", "O1"]
 _SQUARE_KEYS = {"from_square", "to_square", "square"}
 
 
