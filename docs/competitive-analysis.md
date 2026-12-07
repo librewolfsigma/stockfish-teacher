@@ -5,6 +5,85 @@ retrieved via web search on this date; every claim about OUR tool comes
 from this repository (commits, CI runs, test output).  Nothing below is
 guessed; gaps are stated plainly.
 
+## Update 2026-12-07 (SCREENSHOT EVIDENCE): what Chessigma's review actually is — and the brutal gap
+
+The owner captured **119 screenshots** of one real Chessigma review
+session (17:59-18:15, a guest account reviewing a 648-vs-509 blitz game,
+ply by ply).  The archive is preserved locally (three verified copies,
+sha256 `4e5c4de76bc10fe3124cb624fcf39ac07112bbb543078d9d6274bda97a9dbb43`)
+and deliberately NOT committed to this public repository (competitor
+product captures stay local).  Five screens were studied full-resolution.
+This corrects the 2026-12-04 page-based picture with observed behaviour.
+
+### What their review surface does (observed)
+
+1. **Hosted dark app** with persistent sidebar: Home / Report / Train /
+   Tools / Brain Games / Advent calendar / Pricing (-60%) / daily-streak
+   counter / "1,491 online" — an engagement-looped PRODUCT, not a tool.
+2. **Broadcast-style replay**: player cards with names, ratings (648 vs
+   509) and TICKING CLOCK times above the board (9:56 -> 2:55 as the
+   session steps through); "Next ->" steps one ply.
+3. **Board annotations**: numbered arrows for the played sequence (blue
+   1-2-3), a GREEN arrow for the engine's recommendation, the blundered
+   square highlighted orange with a "?" marker, endangered pieces
+   highlighted red, a comment bubble on the annotated move.
+4. **Per-move coach card** (Froggy avatar): a one-liner per move —
+   "Nf3 is theoretical -- They bring their first minor piece into the
+   game." / "Kf4 is nice -- Your opponent's piece sits ahead of the pawn
+   and halts its advance." / "Kg2 is bad -- A mistake. You had a stronger
+   move than this one." — plus buttons: Show moves / "Best" / and the
+   AI "Explain" gated behind a METERED counter (5:44:25, 5:48:44 —
+   hours of queued AI-credit cost on a free plan).
+5. **Engine PV list** with eval chips (-5.2 / -6.8 / +4.51) and SAN
+   continuations; mate lines carry move-number chips (M3 / M10).
+6. **Human-move statistics per position**: a RATING SLIDER (set to 1400)
+   and popularity bars — Nc6 63%, d6 14%, Nf6 13% ("what a 1400 plays
+   here"); degrades to a skeleton in sparse endgames.
+7. **Move strip** under the board: every move chip with its
+   classification glyph, scrubbable; **eval graph** (area chart) with
+   move markers colored by classification.
+8. Tabs: Report / Analysis / Insights — review is one surface of many.
+
+### The brutal verdict
+
+**The owner is right: as a learning EXPERIENCE we are nowhere near
+Chessigma.**  They ship a hosted, interactive, visual, engagement-looped
+review in the browser; we ship a CLI pipeline plus a static HTML report.
+Concretely missing on our side: the interactive board with arrows, the
+per-position human-move popularity with a rating slider, the broadcast
+replay presentation, the move strip + eval graph, and every engagement
+surface.  That list is the honest gap; no wording change hides it.
+
+**What the screenshots do NOT establish**: that their ANALYSIS CORE is
+better.  Their per-move one-liners are generic AI-flavored sentences
+("is theoretical", "is nice", "is bad") metered behind a five-hour
+credit counter; ours are deterministic, board-derived facts, rendered
+free and offline, each re-derivable from the stored FEN (355k-check
+crosscheck, reviewed case file, claim verifier).  The gap is
+PRESENTATION and DELIVERY, not the explanation engine — and the
+presentation gap is closable with engineering, not with a pivot.
+
+### How we close the experience gap (priority order)
+
+1. **Interactive board report** (the #1 gap closer): upgrade the static
+   `report.html` into a self-contained INTERACTIVE page — embedded board
+   renderer (no external assets, still offline), arrows rendered FROM
+   our verified Facts (green best / orange mistake — we already have
+   every number), classification chips, scrub strip, eval graph with
+   move markers.  Every data field it needs already exists in the
+   report's per-move rows.
+2. **Human-move statistics**: per-position popularity at a chosen
+   rating — via the free Lichess explorer API (no auth, CC-licensed
+   data) online, and via Maia move-probabilities offline (we already
+   run lc0/Maia-1500/1900).  Either gives the "what does a 1400 play
+   here" panel the screenshots show.
+3. **Broadcast replay presentation** in the same board page: player
+   cards + clocks from the PGN headers are trivial once the board
+   exists.
+4. **Deliberately NOT building**: streaks, advent calendars, online
+   counters, paywalls — engagement furniture for a hosted product; our
+   product stays offline-first and free, and says so on the tin.
+
 ## What the competitor is (evidence)
 
 "Coach Froggy" is the AI coach of [Chessigma](https://www.chessigma.com)
@@ -72,7 +151,7 @@ and open-ended chat (deliberately excluded — see the strategy note).
 | Feature | Froggy/Chessigma | stockfish-teacher (verified in repo) |
 | --- | --- | --- |
 | Game review with labels | yes, free | yes: best/good/inaccuracy/mistake/blunder + win% loss numbers, 0.4 s/move, guard re-checks borderline labels at 3 s |
-| Move explanations | "learn each move with Coach Froggy" | every sentence from replay-verified Facts; zero free-form generation |
+| Move explanations | per-move coach card: generic AI one-liners ("is theoretical/nice/bad") + AI "Explain" behind a METERED counter (observed 5h44m credit cost, 2026-12-07 screenshots) | every sentence from replay-verified Facts; zero free-form generation; free and offline, each claim re-derivable from the stored FEN |
 | Follow-up questions | open chat (paid, 200-400 msgs/mo) | fixed commands: `why-not`, `threats`, `hint` (free, offline) |
 | Play/sparring | bot sparring | play vs strength-limited Stockfish or Maia-1500/1900 (human-like neural net) |
 | Cross-game pattern analysis | Supercoach reads 12 months of Chess.com games | YES since 2026-12-04: `teacher patterns` aggregates verified causes across games, each with replayable FEN evidence; `import --since 365` covers a year of games |
@@ -80,7 +159,8 @@ and open-ended chat (deliberately excluded — see the strategy note).
 | Scheduled reminders | "we remind you" | PARTIAL since 2026-12-04, two different things: AUTOMATED DELIVERY is implemented (`.github/workflows/schedule.yml` runs the review daily on GitHub's cron and posts ONE issue; config = repo variables); NATIVE reminders (the app itself pinging you) are still absent — see "What we honestly lack" #2 |
 | Drills from own mistakes | blunder training | YES since 2026-12-04: `teacher drill` replays your own weak positions; `--stats` persists per-position solve rates across sessions with an all-time summary |
 | Game import from chess sites | Chess.com native | YES since 2026-12-04: `teacher import` (lichess + chesscom, `--since` filter; the only online step) |
-| Board/GUI | web UI with arrows | CLI + static HTML report + annotated PGN export since 2026-12-04 (`teacher report` self-contained with per-move lichess deep-links; `teacher export` writes ?!/?? glyphs + verified comments, opens in any GUI); hosted interactive GUI still absent |
+| Board/GUI | interactive hosted board: numbered arrows (blue played / green best), orange "?" mistake squares, red danger highlights, move strip + eval graph, ticking-clock broadcast replay (observed 2026-12-07) | CLI + static HTML report + annotated PGN export since 2026-12-04 (`teacher report` self-contained with per-move lichess deep-links; `teacher export` writes ?!/?? glyphs + verified comments, opens in any GUI); hosted interactive GUI still absent — the #1 gap, see the 2026-12-07 section |
+| Human-move statistics | rating slider (e.g. 1400) + per-position popularity bars (Nc6 63%, d6 14%...) | none today — planned: Lichess explorer API (online) or Maia move probabilities (offline); see the 2026-12-07 section |
 | One-page overview | dashboard | YES since 2026-12-04: `teacher summary` aggregates labels, accuracy, weakest game, top verified causes |
 | Opening detection | unknown | YES since 2026-12-04: `teacher openings` names the opening + ECO code of every game and the exact deviation point (built-in table of ~50 well-known sequences; unknown = "not in table", never guessed) |
 | Progress tracking | "Supercoach tracks your progress" | YES since 2026-12-04: `teacher trends` compares two batches (accuracy, weak/blunder rates, per-cause counts old -> new) |

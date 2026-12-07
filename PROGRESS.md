@@ -1901,3 +1901,48 @@ runner_labels+claims OK).
   exact push/publish commands).  Needs-human: re-provision or reuse a
   PAT, push main + v0.2.0 + v0.2.1, dispatch publish-release for both
   tags, burn both tokens.
+
+## S9: releases PUBLISHED + screenshot-evidence round (2026-12-07, same day)
+
+- The owner re-provisioned the GitHub token (fine-grained PAT, stored in
+  the git-ignored .env, 600 perms, never echoed; read via
+  scripts/git_askpass.sh so it never entered a command line or remote
+  URL).  The RAR of Chessigma screenshots is preserved at upload/ +
+  download/ + .downloads/ with identical sha256
+  4e5c4de76bc10fe3124cb624fcf39ac07112bbb543078d9d6274bda97a9dbb43 and
+  is deliberately NOT committed (competitor product captures stay out of
+  the public repo).
+- PUSHED: main 4a9807d..d06bc44 (release prep + Fix-1..8 + S6 close-out)
+  plus tags v0.2.0 and v0.2.1.
+- release.yml built the DRAFT releases on both tags — runs
+  https://github.com/librewolfsigma/stockfish-teacher/actions/runs/47882479652
+  (v0.2.0) and
+  https://github.com/librewolfsigma/stockfish-teacher/actions/runs/47882479227
+  (v0.2.1), both success, each with wheel + sdist assets.
+- publish_release.yml dispatched for both tags — runs
+  https://github.com/librewolfsigma/stockfish-teacher/actions/runs/47883054512
+  and
+  https://github.com/librewolfsigma/stockfish-teacher/actions/runs/47883059866,
+  both success.  RELEASES PUBLISHED (no stored PAT involved — the
+  workflow used the owner's github.token):
+  https://github.com/librewolfsigma/stockfish-teacher/releases/tag/v0.2.0
+  (published_at 2026-12-07T17:48:06Z) and
+  https://github.com/librewolfsigma/stockfish-teacher/releases/tag/v0.2.1
+  (17:48:10Z).
+- CI on the previous main was success (run
+  https://github.com/librewolfsigma/stockfish-teacher/actions/runs/47804654482);
+  the run for this push (47882479209) was still queued at session close.
+- Screenshot evidence: 119 captures of ONE Chessigma review session
+  (guest account, 648-vs-509 blitz, ply by ply, 17:59-18:15).  Full-res
+  study of five screens + four contact sheets.  docs/competitive-analysis.md
+  gains the 2026-12-07 section: the brutal verdict (the owner is right —
+  as an EXPERIENCE we are nowhere near: hosted interactive board with
+  arrows/mistake marks, per-position human-move popularity with a rating
+  slider, broadcast replay with ticking clocks, move strip + eval graph,
+  engagement loops), what it does NOT establish (their per-move text is
+  metered generic AI one-liners — a 5h44m credit counter on the free
+  plan; ours are deterministic, free, offline, re-derivable), and the
+  prioritized plan: (1) interactive board report rendered FROM our
+  verified Facts, (2) human-move statistics via Lichess explorer or
+  offline Maia probabilities, (3) broadcast replay presentation,
+  (4) deliberately no engagement/paywall furniture.
