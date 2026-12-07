@@ -11,7 +11,7 @@ TEACHER_NO_STRUCTURE=1 python scripts/benchmark_coverage.py --games 60 \
 python scripts/benchmark_coverage.py --games 60 --dump /tmp/fb_after.json
 ```
 
-## AFTER (all eight structure detectors)
+## AFTER (all eight structure detectors) — HISTORICAL RECORD, INVALID for conclusions
 
 | metric | value |
 |---|---|
@@ -27,7 +27,7 @@ python scripts/benchmark_coverage.py --games 60 --dump /tmp/fb_after.json
 | avg seconds per game | 32.2s (at 0.2s/position) |
 | unstable-eval escalations | 167 |
 
-## BEFORE (structure detectors off)
+## BEFORE (structure detectors off) — HISTORICAL RECORD, INVALID for conclusions
 
 | metric | value |
 |---|---|
@@ -45,11 +45,22 @@ python scripts/benchmark_coverage.py --games 60 --dump /tmp/fb_after.json
 
 ## Honest reading
 
-REVISITED: the 60-game before/after pair above is NOISE-CONTAMINATED.
-The engine's search is time-bounded, so labels are not bit-identical
-between runs (weak-move totals moved 780 -> 787 on identical engine
-settings), and single-run rates carry roughly +/-3-4 points.  The clean
-measurement is the SAME-TREE toggle pair (TEACHER_NO_STRUCTURE=1 vs 0,
+RETRACTED as performance evidence (owner-accepted retraction, 2026-12-07)
+— the three distinctions, kept separate:
+
+1. **Observed result:** the 60-game pair WAS measured — generic-fallback
+   rate 29.2% (structure OFF) -> 27.4% (structure ON).  Both tables above
+   stay in the file verbatim as the historical record; the numbers are
+   NOT erased.
+2. **Evidence quality:** the comparison is NOISE-CONTAMINATED.  The
+   engine's search is time-bounded, so labels are not bit-identical
+   between runs (weak-move totals moved 780 -> 787 on identical engine
+   settings), and single-run rates carry roughly +/-3-4 points.
+3. **Conclusion:** NO reliable performance change can be inferred from
+   that pair.  Neither 29.2% nor 27.4% may be quoted anywhere else as
+   evidence of a real change.
+
+The clean measurement is the SAME-TREE toggle pair (TEACHER_NO_STRUCTURE=1 vs 0,
 15 games, identical engine inputs within the pair):
 
 | metric | structure OFF | structure ON |
