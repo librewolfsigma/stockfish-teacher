@@ -2111,3 +2111,42 @@ latest version" + "never stop fast".
   recycle once already; rotation recommended once the owner confirms the
   release, per the owner's own S9 plan.  download/delivery/ is now
   superseded — origin/main carries everything.
+
+## S14 (2026-12-07): the critique round — --review-time everywhere + honest depth lines + docs
+
+Round driven by the owner forwarding an external critique ("shallow
+searches can misclassify moves", REVIEW_TIME_S = 0.4, beta classifier,
+zero stars, dependency range, privacy, engine provenance).  Fact-check
+against the code first: the 0.4 s default and the opt-in experimental
+adaptive mode are real and were already documented, the dependency
+range already has an upper bound (chess>=1.10,<2.0), network behavior
+was already constrained to import + optional explorer.  The critique's
+one actionable gap was real: deeper analysis was NOT reachable from the
+CLI (--review-time did not exist; --adaptive only on review).
+
+- `--review-time SECONDS` on review, report, patterns, drill, accuracy,
+  plan and summary (shared _add_review_time, > 0 validation at parse
+  time); `report` also gains `--adaptive`.  The analysis-cache key
+  already carries the time budget (teacher/cache.py key_for), so deep
+  and shallow entries never mix — asserted end to end: a CLI review at
+  2.0 s stores only |time|2.0| keys (tests/test_review_time.py).
+- Every generated report now states its depth ("Analysis depth: 0.4 s
+  per position · adaptive on.  Labels use Lichess-aligned win%
+  thresholds; shallow searches can misclassify quiet moves — deepen
+  with --review-time."), deterministic from the actual review settings
+  (report.py _depth_note; absent when a direct build_report caller
+  passes no budget).
+- README: "Analysis depth and label agreement" (the recorded
+  calibration numbers — 16/22 exact vs 3.0 s gold on the hardest
+  positions, all 5 blunders held, adjacent-band flips only — plus the
+  assistant-not-authority framing), "Privacy and engine provenance"
+  (exact network inventory; official Stockfish sources + checksum
+  guidance); docs/KNOWN_LIMITS.md "Time budget and label agreement"
+  (incl. the Bd6-at-9 s rerun finding that keeps adaptive opt-in).
+- CHANGELOG: 0.2.3 section added; the stale "draft for v0.1.1" header
+  fixed (0.2.0-0.2.2 shipped while the file claimed otherwise).
+- Version 0.2.3; packaging-test pin bumped with it (the S11 lesson
+  applied: the pin moves IN the release commit this time).
+
+  Evidence: `502 passed, 4 skipped in 635.91s (0:10:35)` full SF19
+  suite on this tree; four gates re-run green before the commit.

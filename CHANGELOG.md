@@ -4,7 +4,37 @@ All notable changes to stockfish-teacher are documented here.  The format
 follows [Keep a Changelog](https://keepachangelog.com/) and the project
 versions [SemVer](https://semver.org/).
 
-## [Unreleased] (draft for v0.1.1)
+## [0.2.3] - 2026-12-07
+
+### Added
+
+- `--review-time SECONDS` on every whole-game command (review, report,
+  patterns, drill, accuracy, plan, summary): the per-position engine
+  budget is user-controlled; the default stays 0.4 s
+  (`teacher/config.py`).  The analysis-cache key carries the budget, so
+  a deep review never silently reuses shallow cached entries
+  (`tests/test_review_time.py` proves it end to end through the CLI).
+- `report --adaptive` (the opt-in experimental time-tripling previously
+  available only on `review`).
+- Every generated report states its analysis depth ("Analysis depth:
+  0.4 s per position · adaptive on …") — the honesty line answering the
+  external critique that shallow searches can misclassify moves.
+- README "Analysis depth and label agreement" (the real calibration
+  numbers: 16/22 exact vs 3.0 s gold on the hardest positions, all 5
+  blunders held, adjacent-band flips only), "Privacy and engine
+  provenance" (exact network inventory, official Stockfish sources,
+  checksum guidance); docs/KNOWN_LIMITS.md "Time budget and label
+  agreement".
+
+### Fixed
+
+- CHANGELOG headers: the 0.2.0-0.2.2 releases shipped while this file
+  still said "draft for v0.1.1".
+
+## [Unreleased]
+
+Content below shipped across v0.2.0-v0.2.2 (see PROGRESS.md for the
+per-commit mapping); retained verbatim per the no-rewrite doctrine.
 
 ### Added
 

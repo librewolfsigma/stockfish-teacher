@@ -241,6 +241,42 @@ further: it replays every printed Fact from its stored FEN and re-derives
 the claim with independent probes — its report ends in "unverifiable
 facts: N" with target 0.
 
+### Analysis depth and label agreement
+
+The default review budget is 0.4 s per position (`teacher/config.py`,
+`REVIEW_TIME_S`) — fast enough to review a game in seconds, shallow
+enough that hard positions deserve caution.  The honest numbers, from
+the calibration benchmark (`scripts/benchmark_calibration.py`): on the
+22 hardest tactical positions of the benchmark set, 0.4 s labels matched
+3.0 s labels exactly in 16/22 cases, **all 5 blunders held**, and every
+disagreement was an adjacent-band flip at the inaccuracy/good boundary —
+no missed blunders, no invented ones.  Borderline weak-move labels are
+additionally re-checked at 3 s by the eval-instability guard.
+
+For deciding moments, raise the budget: every whole-game command accepts
+`--review-time SECONDS` (e.g. `teacher report games.pgn --review-time 2`;
+the cache key carries the budget, so deep and shallow analyses never
+mix), and `review --adaptive` / `report --adaptive` (opt-in,
+experimental) triples the time on tactically loaded positions.  Every
+generated report states the exact depth its labels were computed at.
+Treat the review as a chess-learning assistant, not an unquestionable
+authority — that is a design statement, not modesty.
+
+## Privacy and engine provenance
+
+- **Network**: `teacher import` is the only command that must go online
+  (public Lichess/chess.com game archives, read-only GETs by username);
+  `report --explorer` / `teacher explorer` optionally query the free
+  Lichess explorer for human-move shares and fail open offline.  Nothing
+  else contacts the network: no telemetry, no accounts, no game uploads.
+- **The engine is never bundled.**  Stockfish is an external, unmodified
+  UCI process you install yourself (`teacher doctor` tells you exactly
+  what is missing).  Download it only from the official releases
+  (stockfishchess.org/download or the official-stockfish GitHub releases)
+  and verify the checksum of the binary you unpack; `teacher doctor`
+  prints the engine identity the tool found, so you can compare it
+  against what you installed.
+
 ## Known limitations
 
 - **The weak-move labels are Lichess-aligned; the two tiers below the
@@ -268,7 +304,8 @@ facts: N" with target 0.
 - **Labels depend on the engine and the analysis time.**  Reviews run at
   0.4 s per position; borderline mistake/blunder labels are re-checked at
   3 s (the eval-instability guard), but a different Stockfish version or
-  hardware can shift individual labels.
+  hardware can shift individual labels.  Raise the budget with
+  `--review-time` (see "Analysis depth and label agreement" above).
 - **Maia play on Windows is untested** (lc0 Windows builds exist but the
   CI matrix has no lc0 job outside Ubuntu; the Windows CI job covers the
   pure-logic subset).

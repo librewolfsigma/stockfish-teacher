@@ -27,7 +27,7 @@ logging.getLogger("chess").setLevel(logging.ERROR)
 
 from .accuracy import accuracy_report
 from .bestmove import DEFAULT_DEPTH, bestmove_text
-from .config import find_stockfish
+from .config import find_stockfish, REVIEW_TIME_S
 from .cache import AnalysisCache
 from .doctor import package_version, run as doctor_run
 from .drill import build_drills, queue_report, run_session
@@ -56,14 +56,42 @@ def _read_pgn_arg(path: str) -> str:
         return handle.read()
 
 
+def _positive_seconds(text: str) -> float:
+    """--review-time validator: seconds per position, must be > 0."""
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number: {text!r}") from None
+    if value <= 0:
+        raise argparse.ArgumentTypeError(
+            f"must be > 0 seconds (got {text})")
+    return value
+
+
+def _add_review_time(p: argparse.ArgumentParser) -> None:
+    """Attach the shared --review-time option (all commands that run the
+    engine over a whole PGN).  The cache key carries the time budget, so
+    deep and shallow cache entries never mix (teacher/cache.py key_for)."""
+    p.add_argument("--review-time", type=_positive_seconds, default=None,
+                   metavar="SECONDS",
+                   help="engine time per position (default "
+                        f"{REVIEW_TIME_S:g}s); raise it for a deeper, "
+                        "slower review")
+
+
 def _review_with_cache(args: argparse.Namespace, engine: Engine,
                        adaptive: bool = False):
     """Review the PGN named by args, honoring --cache (a persistent JSON
-    cache: re-reviewing the same games makes zero engine calls)."""
+    cache: re-reviewing the same games makes zero engine calls) and
+    --review-time (per-position engine time; None = config default)."""
     cache = (FileAnalysisCache(args.cache)
              if getattr(args, "cache", None) else None)
+    # None = flag absent -> the config default; review_pgn_all's signature
+    # does not accept None as "no limit" (a limit is REQUIRED).
     reviews = review_pgn_all(_read_pgn_arg(args.pgn), engine,
-                             cache=cache, adaptive=adaptive)
+                             cache=cache, adaptive=adaptive,
+                             time_s=(getattr(args, "review_time", None)
+                                     or REVIEW_TIME_S))
     return reviews, cache
 
 
@@ -77,7 +105,9 @@ def cmd_review(args: argparse.Namespace) -> int:
         cache = (FileAnalysisCache(args.cache)
                  if getattr(args, "cache", None) else None)
         reviews = review_many(_read_pgn_arg(args.pgn), Engine, jobs=jobs,
-                              cache=cache, adaptive=args.adaptive)
+                              cache=cache, adaptive=args.adaptive,
+                              time_s=(getattr(args, "review_time", None)
+                                      or REVIEW_TIME_S))
         if cache is not None:
             cache.save()
         if getattr(args, "format", "text") == "json":
@@ -214,7 +244,8 @@ def _explorer_for_games(reviews, ratings, speeds, limit):
 
 def cmd_report(args: argparse.Namespace) -> int:
     with Engine() as engine:
-        reviews, cache = _review_with_cache(args, engine)
+        reviews, cache = _review_with_cache(
+            args, engine, adaptive=getattr(args, "adaptive", False))
         if cache is not None:
             cache.save()
     # B1: the game sections name the players -- headers come straight from
@@ -247,7 +278,10 @@ def cmd_report(args: argparse.Namespace) -> int:
                           game_headers=headers,
                           interactive=not getattr(args, "no_board", False),
                           humans_per_game=humans_per_game,
-                          clocks_per_game=clocks_per_game)
+                          clocks_per_game=clocks_per_game,
+                          review_time_s=(getattr(args, "review_time", None)
+                                         or REVIEW_TIME_S),
+                          adaptive=getattr(args, "adaptive", False))
     print(f"wrote {args.out} ({size} bytes)")
     return 0
 
@@ -408,6 +442,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache (re-reviews of the "
                         "same games then skip the engine)")
+    _add_review_time(p)
     p.set_defaults(func=cmd_review)
 
     p = sub.add_parser(
@@ -470,6 +505,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache (re-reviews of the "
                         "same games then skip the engine)")
+    _add_review_time(p)
     p.set_defaults(func=cmd_patterns)
 
     p = sub.add_parser("drill",
@@ -486,6 +522,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--stats", default=None, metavar="FILE",
                    help="persist solve rates per position and print an "
                         "all-time summary (e.g. drill_stats.json)")
+    _add_review_time(p)
     p.set_defaults(func=cmd_drill)
 
     p = sub.add_parser("accuracy",
@@ -493,6 +530,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("pgn")
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")
+    _add_review_time(p)
     p.set_defaults(func=cmd_accuracy)
 
     p = sub.add_parser("report",
@@ -517,6 +555,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="explorer time controls (default blitz,rapid)")
     p.add_argument("--limit", type=int, default=6, metavar="N",
                    help="max explorer lookups per game (default 6)")
+    p.add_argument("--adaptive", action="store_true",
+                   help="experimental: spend more time on tactically loaded "
+                        "positions (3x the review time)")
+    _add_review_time(p)
     p.set_defaults(func=cmd_report)
 
     p = sub.add_parser("explorer",
@@ -539,6 +581,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("pgn")
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")
+    _add_review_time(p)
     p.set_defaults(func=cmd_plan)
 
     p = sub.add_parser("summary",
@@ -550,6 +593,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("pgn")
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")
+    _add_review_time(p)
     p.set_defaults(func=cmd_summary)
 
     p = sub.add_parser("export",

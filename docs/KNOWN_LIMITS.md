@@ -112,3 +112,17 @@ python-chess logs as a protocol error.  The oracle audit
 (scripts/oracle_audit.py) restarts the engine on such errors and counts
 the fact as errored; errored facts are reported per-kind and excluded
 from the agreement rate.  They are engine quirks, not detector bugs.
+
+## Time budget and label agreement
+
+Reviews default to 0.4 s per position (spec range 0.3-0.5 s).  The
+calibration benchmark (`scripts/benchmark_calibration.py`) measured 16/22
+exact-label agreement against 3.0 s gold on the hardest positions, with
+all 5 blunders held and every disagreement an adjacent-band flip at the
+inaccuracy/good boundary; borderline weak-move labels are re-checked at
+3 s by the instability guard.  Raise the budget with `--review-time`
+(the cache key carries the budget, so deep and shallow entries never
+mix) or `--adaptive` (opt-in, experimental).  A separate rerun found the
+Immortal Game's Bd6!! does not reach the engine's top-3 even at 9 s —
+more time does not rescue every move, which is why adaptive stays
+opt-in.

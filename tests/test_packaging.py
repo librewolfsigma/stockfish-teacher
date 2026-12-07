@@ -25,7 +25,7 @@ def test_declared_version_matches_teacher_dunder() -> None:
     import sys
     sys.path.insert(0, str(ROOT))
     import teacher
-    assert teacher.__version__ == "0.2.2"
+    assert teacher.__version__ == "0.2.3"
 
 
 def test_packages_list_covers_the_real_modules() -> None:
