@@ -1793,3 +1793,63 @@ nosf `308 passed, 75 skipped in 165.09s` (0 failed); engine-backed
   clusters (corrected dump): quiet_pawn 14, retreat 9, king 6, trade 4,
   repositioning 3
   ```
+
+## Verdict-remediation round (Fix-1..Fix-6, owner-approved 2026-12-07)
+
+The owner forwarded an external verdict accepting the retraction (A3) and
+approving the remediation plan (A4); APPROVALS.md records the decisions.
+All changes are LOCAL so far: the sandbox recycle wiped the owner's token
+from .env (only DATABASE_URL remains), `git push` fails with "could not
+read Username" -- blocked, listed under Needs-human; v0.2.0 is TAGGED
+locally on 3f46ec0 (gates green before tagging: 457 passed, 4 skipped
+with SF19 / 386 passed, 75 skipped nosf; hygiene+file_modes+
+runner_labels+claims OK).
+
+- Fix-1: mobility_gain counts LEGAL destinations, not geometric attack
+  squares (verdict item 1).  Detector, template, crosscheck checker and
+  claim verifier moved together; the after-count flips the turn back to
+  the mover (pins/checks constrain it); new facts carry data.metric=legal
+  while stored entries without the field keep the attack-based rule.
+  Owner cases E/I verified numerically identical under both metrics
+  (scripts/calc_mobility_legal.py, printed output above in this file's
+  history); new case L (in-check block Ra4-e4: legal 1->6 fires, attacked
+  14->13 must not) pins the semantics incl. Black mirror.
+- Fix-2: the outpost detector models the enemy pawn's file-advance path
+  (verdict item 2) -- criteria are "no enemy pawn attacks the square now"
+  and "no clear advance path to its attack square" (the path INCLUDES the
+  attack square; a piece parked there blocks the pawn).  Pawn captures
+  are not modeled -- documented in docs/KNOWN_LIMITS.md; template states
+  the criteria instead of "no enemy pawn can EVER attack"; fact data
+  gains blocked_by, re-derived and compared by the claim verifier; the
+  crosscheck checker reimplements the refined rule; new cases O1 (blocked
+  d7 pawn accepted, blocked_by=[d6]) and O2 (clear path rejected).
+- Fix-3: castling sentence states the count on the king's three files
+  (no "tucking behind" shelter claim); development documented as movement
+  only; Fact != strategic-evaluation rule in templates.py +
+  docs/KNOWN_LIMITS.md (verdict item 3).
+- Fix-4: docs/competitive-analysis.md reminder contradiction resolved --
+  AUTOMATED DELIVERY (GitHub cron posts the daily issue: implemented) vs
+  NATIVE reminders (absent); differentiator rewritten to "auditable by
+  design" with "reproducible != strategically validated" stated
+  (verdict item 7).
+- Fix-5: docs/COVERAGE.md retraction restructured into the owner's three
+  distinctions -- observed result (29.2 -> 27.4, kept verbatim as
+  HISTORICAL RECORD marked INVALID for conclusions), evidence quality
+  (noise-contaminated), conclusion (no reliable change inferable; the
+  numbers may not be quoted elsewhere as real-change evidence).
+- Fix-6: all 15 unreviewed positional cases individually resolved
+  (verdict item 4): 13 approved as-written, 2 approved with the amended
+  expectation including the co-firing mobility fact the case's own
+  reasoning anticipated (cases 6 and 10: legal 2->5 and 3->10), and the
+  outpost disagreement (case 2) resolved by Fix-2 -- the old conservative
+  rule was the false-negative side, superseding the verdict's "incorrect
+  reasoning" reading.  Resolutions live in
+  tests/reviewed_positional_cases.json (generated + validated by
+  scripts/make_reviewed_cases.py) and docs/POSITIONAL_REVIEW.md is marked
+  RESOLVED per case; CI now imports them
+  (tests/test_reviewed_positional_cases.py, with a guard that a
+  non-approved case can never reach CI).
+
+  Evidence: `408 passed, 75 skipped` (nosf, incl. the 300-game crosscheck
+  with the legal-mobility and refined-outpost checkers and the 16
+  reviewed-case tests); SF-suite rerun due before the v0.2.1 tag.

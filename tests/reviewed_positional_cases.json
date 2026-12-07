@@ -1,0 +1,289 @@
+{
+  "status": "REVIEWED -- each of the 15 cases individually resolved 2026-12-07 (Fix-6, external verdict item 4, owner-approved remediation plan); CI imports this file via tests/test_reviewed_positional_cases.py; final wording sign-off remains the maintainer's",
+  "provenance": "tests/unreviewed_positional_cases.json (kept unmodified as the historical record; its 'agrees' flags record the OLD detectors' output, superseded by Fix-1/Fix-2)",
+  "cases": [
+    {
+      "fen": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 6 5",
+      "move": "O-O",
+      "uci": "e1g1",
+      "expected_kinds": [
+        "castling"
+      ],
+      "expected_facts": {
+        "castling": {
+          "side": "kingside",
+          "shield_pawns": 3
+        }
+      },
+      "decision": "APPROVED",
+      "note": "kind agreement; the shield_pawns count is re-derivable from the FEN (3 own pawns on f2/g2/h2 around the king's g1).",
+      "original_expected_kinds": [
+        "castling"
+      ],
+      "original_reasoning": "King goes e1-g1 with the rook h1-f1; the fact records the pawn shield."
+    },
+    {
+      "fen": "rnbq1rk1/ppp2ppp/3b1n2/3p4/3P4/2NBPN2/PPP2PPP/R2Q1RK1 w - - 0 7",
+      "move": "Nf3-e5",
+      "uci": "f3e5",
+      "expected_kinds": [
+        "outpost"
+      ],
+      "expected_facts": {
+        "outpost": {
+          "square": "e5",
+          "blocked_by": [
+            "f6"
+          ]
+        }
+      },
+      "decision": "APPROVED",
+      "note": "resolved by Fix-2: the old conservative rule rejected the outpost because the d5 pawn stands beyond the square, but the pawn marches AWAY (it attacks c4/e4, never e5), and the f7 pawn's path to its attack square f6 is blocked by the f6 knight.  Under the refined criteria the expectation's reasoning is sound -- the external verdict's 'incorrect reasoning' assessment described the old detector's behaviour and is superseded by the refined model.",
+      "original_expected_kinds": [
+        "outpost"
+      ],
+      "original_reasoning": "Knight lands on e5 (relative rank 5), protected by the d4 pawn, and no enemy pawn can ever attack e5 (black's e/f pawns are gone, the d5 pawn marches away from it)."
+    },
+    {
+      "fen": "4r1kr/ppp2ppp/8/8/8/8/8/2K4R w - - 0 1",
+      "move": "Rhe1",
+      "uci": "h1e1",
+      "expected_kinds": [
+        "rook_open_file"
+      ],
+      "expected_facts": {
+        "rook_open_file": {
+          "file": "e",
+          "state": "open"
+        }
+      },
+      "decision": "APPROVED",
+      "note": "kind agreement; the e-file has no pawns of either colour (open) and the rook enters from h1.",
+      "original_expected_kinds": [
+        "rook_open_file"
+      ],
+      "original_reasoning": "Rook enters the e-file it does not occupy; the file has no pawns at all (open)."
+    },
+    {
+      "fen": "8/5k2/8/3P4/8/8/4K3/8 w - - 0 1",
+      "move": "d5-d6",
+      "uci": "d5d6",
+      "expected_kinds": [
+        "passed_pawn_push"
+      ],
+      "expected_facts": {
+        "passed_pawn_push": {
+          "square": "d6",
+          "was_passed": true
+        }
+      },
+      "decision": "APPROVED",
+      "note": "kind agreement; d6 is passed and relative rank 6.",
+      "original_expected_kinds": [
+        "passed_pawn_push"
+      ],
+      "original_reasoning": "d6 is a passed square (no black pawn on d/e/c files ahead) and relative rank 6 >= 5."
+    },
+    {
+      "fen": "rnbqkbnr/ppp1pppp/3p4/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3",
+      "move": "e4-e5",
+      "uci": "e4e5",
+      "expected_kinds": [
+        "pawn_lever"
+      ],
+      "expected_facts": {
+        "pawn_lever": {
+          "target_squares": [
+            "d6"
+          ]
+        }
+      },
+      "decision": "APPROVED",
+      "note": "kind agreement; the e5 push attacks the d6 pawn.",
+      "original_expected_kinds": [
+        "pawn_lever"
+      ],
+      "original_reasoning": "The non-capturing e5 push attacks the black pawn on d6 (and the empty f6)."
+    },
+    {
+      "fen": "rnbqkb1r/pppp1ppp/5n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+      "move": "Nb1-c3",
+      "uci": "b1c3",
+      "expected_kinds": [
+        "development",
+        "mobility_gain"
+      ],
+      "expected_facts": {
+        "development": {
+          "piece": "knight",
+          "from_square": "b1",
+          "to_square": "c3"
+        },
+        "mobility_gain": {
+          "piece": "knight",
+          "before": 2,
+          "after": 5,
+          "metric": "legal"
+        }
+      },
+      "decision": "APPROVED (amended)",
+      "note": "the expectation listed only development, but the case's own reasoning says 'mobility gain may co-fire' -- it does, verifiably: the knight's legal destinations go 2 (a3, c3) -> 5 (b1, a4, b5, d5).  The amended expectation includes it.",
+      "original_expected_kinds": [
+        "development"
+      ],
+      "original_reasoning": "Knight leaves its starting b1 square and does not stay on the back rank (mobility gain may co-fire)."
+    },
+    {
+      "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 4 4",
+      "move": "Bf1-c4",
+      "uci": "f1c4",
+      "expected_kinds": [
+        "development",
+        "mobility_gain"
+      ],
+      "expected_facts": {
+        "development": {
+          "piece": "bishop",
+          "from_square": "f1",
+          "to_square": "c4"
+        },
+        "mobility_gain": {
+          "piece": "bishop",
+          "before": 5,
+          "after": 9,
+          "metric": "legal"
+        }
+      },
+      "decision": "APPROVED",
+      "note": "kind agreement (development + mobility_gain co-fire as expected).",
+      "original_expected_kinds": [
+        "development",
+        "mobility_gain"
+      ],
+      "original_reasoning": "Bishop develops from f1 to the active c4 diagonal and gains well over 3 available squares."
+    },
+    {
+      "fen": "8/4k3/8/8/8/4K3/8/6R1 w - - 0 1",
+      "move": "Ke3-e4",
+      "uci": "e3e4",
+      "expected_kinds": [
+        "king_activity"
+      ],
+      "expected_facts": {
+        "king_activity": {
+          "before": 1,
+          "after": 0,
+          "from_square": "e3"
+        }
+      },
+      "decision": "APPROVED",
+      "note": "kind agreement; queenless position, king approaches the centre squares.",
+      "original_expected_kinds": [
+        "king_activity"
+      ],
+      "original_reasoning": "No queens on the board and the king steps nearer the d4/e4/d5/e5 centre (distance 1 -> 0)."
+    },
+    {
+      "fen": "r3k2r/pppq1ppp/2npbn2/2b1p3/2B1P3/2NPBN2/PPPQ1PPP/R3K2R w KQkq - 6 8",
+      "move": "O-O-O",
+      "uci": "e1c1",
+      "expected_kinds": [
+        "castling"
+      ],
+      "expected_facts": {
+        "castling": {
+          "side": "queenside",
+          "shield_pawns": 2
+        }
+      },
+      "decision": "APPROVED",
+      "note": "kind agreement; queenside castling with the shield count on the c-file neighbourhood.",
+      "original_expected_kinds": [
+        "castling"
+      ],
+      "original_reasoning": "Queenside castling: king e1-c1, rook a1-d1, shield counted after."
+    },
+    {
+      "fen": "3r2k1/ppp2ppp/8/8/8/8/PPP2PPP/R3R1K1 w - - 0 1",
+      "move": "Ra1-d1",
+      "uci": "a1d1",
+      "expected_kinds": [
+        "rook_open_file",
+        "mobility_gain"
+      ],
+      "expected_facts": {
+        "rook_open_file": {
+          "file": "d",
+          "state": "open"
+        },
+        "mobility_gain": {
+          "piece": "rook",
+          "before": 3,
+          "after": 10,
+          "metric": "legal"
+        }
+      },
+      "decision": "APPROVED (amended)",
+      "note": "same pattern as case 6: the reasoning anticipates a co-firing mobility fact, which the detector produces verifiably (legal 3 -> 10 on the open d-file).  The amended expectation includes it.",
+      "original_expected_kinds": [
+        "rook_open_file"
+      ],
+      "original_reasoning": "Rook changes to the d-file, which has no own pawn and no enemy pawn (open; a mobility gain may co-fire)."
+    },
+    {
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "move": "a2-a3",
+      "uci": "a2a3",
+      "expected_kinds": [],
+      "expected_facts": {},
+      "decision": "APPROVED",
+      "note": "negative control: the detector stays silent as expected.",
+      "original_expected_kinds": [],
+      "original_reasoning": "A start-position pawn push attacks nothing, is not passed, develops nothing."
+    },
+    {
+      "fen": "8/4k3/8/8/8/8/4K2q/8 w - - 0 1",
+      "move": "Ke2-e3",
+      "uci": "e2e3",
+      "expected_kinds": [],
+      "expected_facts": {},
+      "decision": "APPROVED",
+      "note": "negative control: the detector stays silent as expected.",
+      "original_expected_kinds": [],
+      "original_reasoning": "A queen is still on the board, so king_activity must not fire even though the king steps towards the centre."
+    },
+    {
+      "fen": "8/4k3/8/8/8/4K3/8/6R1 w - - 0 1",
+      "move": "Ke3-d3",
+      "uci": "e3d3",
+      "expected_kinds": [],
+      "expected_facts": {},
+      "decision": "APPROVED",
+      "note": "negative control: the detector stays silent as expected.",
+      "original_expected_kinds": [],
+      "original_reasoning": "The king moves but its distance to the centre squares does not decrease (1 -> 1), so king_activity stays silent."
+    },
+    {
+      "fen": "rnbqkb1r/pppp1ppp/5n2/4p3/4P3/2N2N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+      "move": "Nc3-b5",
+      "uci": "c3b5",
+      "expected_kinds": [],
+      "expected_facts": {},
+      "decision": "APPROVED",
+      "note": "negative control: the detector stays silent as expected.",
+      "original_expected_kinds": [],
+      "original_reasoning": "The knight already left its starting square, so development must not fire again; b5 is unprotected, so no outpost either."
+    },
+    {
+      "fen": "3r2k1/ppp2ppp/8/8/8/8/PPP2PPP/3R2K1 w - - 0 1",
+      "move": "Rd1-d2",
+      "uci": "d1d2",
+      "expected_kinds": [],
+      "expected_facts": {},
+      "decision": "APPROVED",
+      "note": "negative control: the detector stays silent as expected.",
+      "original_expected_kinds": [],
+      "original_reasoning": "The rook stays on the same file, so rook_open_file must not fire."
+    }
+  ]
+}
