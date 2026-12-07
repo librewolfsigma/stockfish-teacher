@@ -33,3 +33,8 @@ sf/
 download/
 tmp/
 oracle_audit_run.txt
+bench15*.txt
+bench15_*.txt
+fallbacks*.json
+fb_off.json
+fb_on.json
