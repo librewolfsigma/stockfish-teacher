@@ -45,13 +45,33 @@ python scripts/benchmark_coverage.py --games 60 --dump /tmp/fb_after.json
 
 ## Honest reading
 
-The fallback rate dropped 29.2% -> 27.4% (228 -> 216 fallback weak-move
-blocks on the identical corpus) and the verified-cause fraction rose
-92% -> 93%.  That is a REAL but MODEST improvement — the fallback target
-of <= 15% is NOT met yet.  The remaining fallbacks cluster as
-repositioning 36%, quiet pawn moves 28%, trades 11%, rook lifts 10%,
-retreats 10%, king moves 7% (228 before-fallbacks,
-`scripts/cluster_fallbacks.py`); the eight S3 structure detectors cover
-the trade and pawn-structure slices, and explaining general
-repositioning in verified, non-generic terms remains open work (tracked
-in docs/KNOWN_LIMITS.md).
+REVISITED: the 60-game before/after pair above is NOISE-CONTAMINATED.
+The engine's search is time-bounded, so labels are not bit-identical
+between runs (weak-move totals moved 780 -> 787 on identical engine
+settings), and single-run rates carry roughly +/-3-4 points.  The clean
+measurement is the SAME-TREE toggle pair (TEACHER_NO_STRUCTURE=1 vs 0,
+15 games, identical engine inputs within the pair):
+
+| metric | structure OFF | structure ON |
+|---|---|---|
+| weak moves | 128 | 125 |
+| weak moves with >=1 verified cause | 112 (88%) | 113 (90%) |
+| Better generic-fallback rate | 29.7% | **24.0%** |
+
+One paired sample: the structure layer cuts the generic-fallback rate by
+about 6 points and lifts the verified-cause fraction by 2 (directionally
+consistent with the 60-game pair, but treat the magnitude as +/- noise
+until the nightly job averages several pairs).  The <= 15% fallback
+target is still NOT met.
+
+The fallback dump had a second defect, now fixed: it clustered the
+PLAYED move while the generic fallback explains the ENGINE's move
+(`scripts/benchmark_coverage.py` parses best_san out of the rendered
+Better line since this revision).  With the corrected clustering, the
+remaining repositioning fallbacks are the engine's quiet knight/queen
+regrouping moves (Nf6/Be3/Nh5/Qd3/Qb6/Nb4/Ng4 class) — moves to the
+SMALL centre or backward, outside the big-centre/outpost/open-file
+definitions.  The three new static benefit kinds (knight_outpost,
+centralization, rook_to_open_file) plus development/mobility_gain
+already convert the majority; the residual regroup bucket stays open
+work in docs/KNOWN_LIMITS.md.

@@ -141,8 +141,9 @@ def main() -> int:
                         # the fallback explains the ENGINE's move: parse
                         # it out of the rendered Better line ("Better:
                         # {best_san} -- ..."), not the played move
-                        best_san = entry.better.split(BETTER_SPLIT, 1)[1] \
-                            .strip().split(None, 1)[0].rstrip("!?+#")
+                        head = entry.better.split(BETTER_SPLIT, 1)[0]
+                        best_san = head.removeprefix("Better: ").strip() \
+                            .rstrip("!?+#")
                         try:
                             mv = b.parse_san(best_san)
                         except ValueError:
