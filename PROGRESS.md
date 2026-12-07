@@ -2031,3 +2031,49 @@ study (11 labels, improvement chip, depth slider, clock cards):
   DRAFT on the tag push, publish-release.yml dispatch publishes it
   (the maintainer step from S9; needs an authorized gh/API context —
   see the commit message if the sandbox token was rotated away).
+
+## S12 (2026-12-07): A1 moment star in the viewer + release-integrity fixes + fast protocol
+
+Round driven by the owner's "continue the big update and release the
+latest version" + "never stop fast".
+
+- **Scheduler verdict (6th check)**: the scheduled-task tool is still
+  unavailable (`No such tool available: cron` at call time).  The `fast`
+  loop is preserved as a revival spec in scripts/fast_protocol.md (name,
+  hourly schedule, guardrailed payload, revival step, manual fallback:
+  every owner message = one fast round).  Nothing else about the loop
+  failed; the runtime dropped the tool.
+- **A1 in the viewer (new feature)**: the game's most instructive moment
+  now carries a star in the interactive board — strip chip "★ 3... Nf6",
+  coach line "★ The most instructive moment of the game.", start-state
+  legend updated.  Selection is the SAME deterministic
+  `_headline_entry()` rule the report headline uses (missed mate →
+  walked-into mate → largest verified win% drop, earliest ply; no
+  invented moment when nothing qualifies).  Browser-verified on the
+  regenerated artifact (both games starred on the right moves; 375px
+  overflow-free).
+- **JS escape bug caught by the browser check**: the first cut wrote
+  `game\'s` inside the JS template — Python's non-raw string eats the
+  backslash, leaving an unescaped apostrophe that SyntaxError-killed the
+  WHOLE viewer script (nothing rendered; unit tests could not see it).
+  Rephrased without apostrophes, matching the file's existing convention.
+  Lesson recorded: any apostrophe inside _BOARD_JS strings must go
+  through a browser check.
+- **Release-integrity find + fix**: S11's full suite had run BEFORE the
+  version bump, so tests/test_packaging.py (pinned `== "0.2.1"`) missed
+  the bump and 8bb1b03 carried a latent CI failure.  Found this round by
+  the re-run (1 failed, 307 passed before the fix), bumped to 0.2.2.
+  Correction to the S11 record: it added FOUR new tests (492+4=496), not
+  five as its entry/commit say.
+- **Evidence persistence restored post-recycle**: upload/Screenshots.rar
+  (sha256 4e5c4de7…, unchanged) re-copied to download/ + .downloads/ +
+  .teacher-state/chessigma-reference/ and the 119 screenshots extracted
+  to .teacher-state/chessigma-reference/screenshots/ (all valid PNGs,
+  four copies hash-identical).  Competitor captures stay uncommitted.
+- **Delivery refreshed for v0.2.2**: scripts/refresh_delivery.sh updated
+  (BASE fc803d4, bundle carries main + v0.2.0/v0.2.1/v0.2.2, APPLY.md
+  dispatches only tag=v0.2.2 — the earlier two releases are already
+  published); regenerated after the S12 commit lands.
+- Push remains BLOCKED (no credentials in .env after the recycle) — the
+  release completes via download/delivery/APPLY.md Option A, or by
+  re-provisioning GH_TOKEN in .env and asking for one round.

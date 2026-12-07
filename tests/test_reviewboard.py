@@ -217,3 +217,37 @@ def test_viewer_clock_cards_render_from_pgn_clocks() -> None:
     # clock values travel in the payload
     plain = build_report(games, title="t")
     assert '"clk"' not in plain
+
+
+# --- S12: the A1 headline moment, inside the viewer ---------------------
+
+
+def test_viewer_marks_exactly_the_headline_move() -> None:
+    from teacher.explain import _headline_entry, headline_text
+    from teacher.reviewboard import game_payload
+
+    games = _review_two_games()
+    for entries in games:
+        payload = game_payload(entries, None)
+        moments = [m for m in payload["moves"] if m.get("moment")]
+        assert len(moments) <= 1  # at most one star per game
+        if headline_text(entries) is None:
+            assert not moments  # no invented moment
+        else:
+            assert len(moments) == 1
+            entry = _headline_entry(entries)
+            assert moments[0]["san"] == entry.san
+            assert moments[0]["n"] == entry.move_number
+
+
+def test_viewer_moment_star_is_deterministic_and_rendered() -> None:
+    from teacher.report import build_report
+
+    games = _review_two_games()
+    first = build_report(games, title="t")
+    second = build_report(games, title="t")
+    assert first == second  # byte-for-byte determinism keeps holding
+    starred = [seg for seg in first.split('textContent')
+               if '\u2605' in seg]
+    assert starred  # the star travels in the payload + JS (strip/coach)
+    assert "The most instructive moment of the game." in first

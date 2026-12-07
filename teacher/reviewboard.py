@@ -135,7 +135,15 @@ def game_payload(entries: list[ReviewEntry], headers: dict | None,
     (optional) carries the PGN's per-ply %clk values -- embedded only
     when the PGN really has them; the viewer never fabricates clocks."""
     from .accuracy import game_accuracy
+    from .explain import _headline_entry
     moves = [_move_payload(e) for e in entries]
+    # A1 in the viewer: the game's most instructive moment carries the
+    # star -- the SAME deterministic selection rule the report headline
+    # uses; no moment exists when the game has no major verified event.
+    headline = _headline_entry(entries)
+    for entry, move in zip(entries, moves):
+        if headline is not None and entry is headline:
+            move["moment"] = True
     if humans:
         for entry, move in zip(entries, moves):
             got = humans.get(entry.fen_before)
@@ -192,6 +200,8 @@ _BOARD_CSS = """
 .brv .coach p { margin: .3rem 0; font-size: .92rem; }
 .brv .coach .why { color: var(--muted); }
 .brv .coach .better { color: #167d3c; }
+.brv .coach .moment { color: #8a6d00; font-weight: 600;
+                      margin-top: .25rem; }
 .brv .coach .humans { color: var(--muted); font-size: .85rem;
                       margin-top: .35rem; }
 .brv .gain { font-size: .92rem; }
@@ -337,10 +347,11 @@ _BOARD_JS = """
     strip.textContent = '';
     MOVES.forEach(function (m, i) {
       var b = document.createElement('button');
-      b.textContent = chipText(m);
+      b.textContent = (m.moment ? '\u2605 ' : '') + chipText(m);
       if (i === cur) b.className = 'cur';
       b.style.borderColor = LBL_COLOR(m.label);
-      b.title = m.label + ' · win ' + m.wb + '% -> ' + m.wa + '%';
+      b.title = m.label + ' · win ' + m.wb + '% -> ' + m.wa + '%' +
+        (m.moment ? ' · the most instructive moment of the game' : '');
       b.addEventListener('click', function () { goto(i); });
       strip.appendChild(b);
     });
@@ -359,7 +370,8 @@ _BOARD_JS = """
       var p0 = document.createElement('p');
       p0.textContent = 'Start position -- step through with the buttons ' +
         '(or the keyboard arrows). Green arrow = engine best, orange = ' +
-        'the weak move you played, orange squares = verified fact squares.';
+        'the weak move you played, orange squares = verified fact squares, ' +
+        '\u2605 marks the most instructive moment of the game.';
       box.appendChild(p0);
       return;
     }
@@ -375,6 +387,12 @@ _BOARD_JS = """
       (m.mate ? ' · ' + m.mate : '');
     head.appendChild(ev);
     box.appendChild(head);
+    if (m.moment) {
+      var pm = document.createElement('p');
+      pm.className = 'moment';
+      pm.textContent = '\u2605 The most instructive moment of the game.';
+      box.appendChild(pm);
+    }
     if (m.what) {
       var p1 = document.createElement('p');
       p1.textContent = m.what;
