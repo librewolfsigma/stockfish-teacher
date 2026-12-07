@@ -18,8 +18,11 @@ Definitions are the spec's, exactly ("mover" = side making the move;
                       attackable by no enemy pawn ever
  5. rook_open_file    rook to a file it does not already occupy, that is
                       open (no pawns) or semi-open (only enemy pawns)
- 6. mobility_gain     piece attacks >= MOBILITY_GAIN_MIN more (non-own)
-                      squares from its new square than its old one
+ 6. mobility_gain     piece gains >= MOBILITY_GAIN_MIN legal destination
+                      squares from its new square compared with its old one
+                      (verdict remediation item 1: LEGAL moves for the
+                      mover, not geometric attack squares; the after-count
+                      is generated with the turn flipped back to the mover)
  7. passed_pawn_push  pawn to a passed square on relative rank >= 5
  8. king_activity     king moves nearer the centre when no queens are left
 
@@ -204,15 +207,31 @@ def _development(before: chess.Board, after: chess.Board, move: chess.Move,
     )
 
 
+def _legal_destinations(board: chess.Board, square: chess.Square,
+                        color: chess.Color) -> int:
+    """Legal destinations of the piece standing on `square` for `color`.
+
+    When `color` is not the side to move (the after-position), the turn is
+    flipped back to `color` first: the count is the mobility the piece
+    would have on the mover's next turn, pins and checks included.  This
+    mirrors scripts/verify_claims.py and the crosscheck checker -- the two
+    independent re-derivations of the same definition.
+    """
+    if board.piece_at(square) is None or board.piece_at(square).color != color:
+        return 0
+    if board.turn != color:
+        board = board.copy(stack=False)
+        board.turn = color
+    return sum(1 for m in board.legal_moves if m.from_square == square)
+
+
 def _mobility_gain(before: chess.Board, after: chess.Board, move: chess.Move,
                    color: chess.Color) -> Fact | None:
     piece = before.piece_type_at(move.from_square)
     if piece not in (chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN):
         return None
-    before_count = chess.popcount(
-        before.attacks_mask(move.from_square) & ~before.occupied_co[color])
-    after_count = chess.popcount(
-        after.attacks_mask(move.to_square) & ~after.occupied_co[color])
+    before_count = _legal_destinations(before, move.from_square, color)
+    after_count = _legal_destinations(after, move.to_square, color)
     if after_count - before_count < MOBILITY_GAIN_MIN:
         return None
     return Fact(
@@ -220,7 +239,11 @@ def _mobility_gain(before: chess.Board, after: chess.Board, move: chess.Move,
         squares=[move.from_square, move.to_square],
         pieces=[before.piece_at(move.from_square).symbol()],
         data={"piece": chess.piece_name(piece),
-              "before": before_count, "after": after_count},
+              "before": before_count, "after": after_count,
+              # provenance: the counts are LEGAL destinations, so a stored
+              # entry is re-derived under this rule (entries without the
+              # field predate the change and keep the attacked-squares rule)
+              "metric": "legal"},
     )
 
 

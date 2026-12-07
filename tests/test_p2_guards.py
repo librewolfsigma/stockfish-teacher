@@ -9,17 +9,21 @@ import pytest
 from teacher.types import Fact
 
 
-# --- item 4: mobility says "attacked squares", never "available squares" ----
+# --- item 4: mobility wording names its metric, never "available squares" ---
+# (the metric itself changed from attacked squares to LEGAL destinations by
+# owner-approved verdict remediation item 1, 2026-12-07; the guard's point
+# stands: the rendered wording must name the metric actually counted)
 
-def test_mobility_wording_names_attacked_squares() -> None:
+def test_mobility_wording_names_legal_squares() -> None:
     # positional facts render through render_positional_reason, not
     # render_fact (they are quiet-move reasons, not weak-move facts)
     from teacher.explain import render_positional_reason
     fact = Fact(kind="mobility_gain", side=chess.WHITE,
                 data={"piece": "knight", "before": 3, "after": 7})
     text = render_positional_reason(fact)
-    assert "attacked squares" in text
+    assert "legal squares" in text
     assert "available" not in text
+    assert "attacked squares" not in text
 
 
 # --- item 11: a failed configure() terminates the child and re-raises -------

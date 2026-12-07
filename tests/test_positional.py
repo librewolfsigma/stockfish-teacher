@@ -4,6 +4,16 @@ The expected fact sets below were fixed by the task owner BEFORE the
 detector code existed.  A failing case means the detector is wrong, not
 the expectation; expectations are never edited to make a test pass.
 
+Owner-approved exception (external verdict, remediation item 1, accepted
+by the owner 2026-12-07): mobility_gain's metric changed from
+attacked-squares to LEGAL destination squares.  The owner-case numbers in
+E/I are identical under both metrics (verified by
+scripts/calc_mobility_legal.py, printed output in PROGRESS.md); the only
+expectation edits are the provenance field ``metric: legal`` added to the
+data dicts.  Case L is a NEW post-verdict case, authored to pin the legal
+semantics (it fires under legal mobility and must NOT fire under the old
+attacked-squares metric).
+
 Black coverage: one mirrored position per detector.  The mirrored
 expectations are derived mechanically from the owner's case (ranks flip,
 colours swap; files, counts and distances are rank-symmetric) rather than
@@ -34,7 +44,8 @@ CASES = {
     "E": ("4k3/pp3ppp/8/8/8/8/PP3PPP/R3K3 w - - 0 1",
           "a1d1",
           {"rook_open_file": {"file": "d", "state": "open"},
-           "mobility_gain": {"piece": "rook", "before": 3, "after": 10}}),
+           "mobility_gain": {"piece": "rook", "before": 3, "after": 10,
+                             "metric": "legal"}}),
     "G": ("8/5k2/8/3P4/8/8/4K3/8 w - - 0 1",
           "d5d6",
           {"passed_pawn_push": {"square": "d6", "was_passed": True}}),
@@ -43,7 +54,17 @@ CASES = {
           {"king_activity": {"before": 2, "after": 1, "from_square": "g2"}}),
     "I": ("4k3/pp3ppp/8/8/8/N7/PPP2PPP/4K3 w - - 0 1",
           "a3c4",
-          {"mobility_gain": {"piece": "knight", "before": 3, "after": 7}}),
+          {"mobility_gain": {"piece": "knight", "before": 3, "after": 7,
+                             "metric": "legal"}}),
+    # Post-verdict case L (Fix-1, legal mobility): Ra4 blocks the e-file
+    # check, then stands pinned.  In check: 1 legal move (the block); after:
+    # 6 legal moves along the pin line.  The old attacked-squares metric
+    # gives 14 -> 13 (gain 1 < MOBILITY_GAIN_MIN) and must NOT fire.
+    "L": ("3kr3/8/8/8/R7/8/8/4K3 w - - 0 1",
+          "a4e4",
+          {"rook_open_file": {"file": "e", "state": "open"},
+           "mobility_gain": {"piece": "rook", "before": 1, "after": 6,
+                             "metric": "legal"}}),
     "N1": ("4k3/pp3ppp/4p3/8/4P3/2N5/PPP2PPP/4K3 w - - 0 1",
            "c3d5", {}),
     "N2": ("4k3/pp3ppp/8/8/8/8/PP1P1PPP/R3K3 w - - 0 1",
@@ -53,8 +74,9 @@ CASES = {
           {"promotion": {"square": "a8", "piece": "queen"}}),
 }
 
-# one owner case per detector, for the black mirror tests
-MIRRORED_CASES = ["A", "B", "C", "D", "E", "G", "H", "I"]
+# one owner case per detector, for the black mirror tests (L pins the
+# legal-mobility semantics from the Black side too)
+MIRRORED_CASES = ["A", "B", "C", "D", "E", "G", "H", "I", "L"]
 _SQUARE_KEYS = {"from_square", "to_square", "square"}
 
 

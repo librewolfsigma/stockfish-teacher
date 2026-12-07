@@ -33,6 +33,25 @@ def test_mobility_gain_fully_rederived() -> None:
     assert vc.verify(fact, after, pre_board=pre) == "bad"
 
 
+def test_mobility_gain_legal_metric_fully_rederived() -> None:
+    # Fix-1 (verdict item 1): entries with data["metric"] == "legal" are
+    # re-derived under legal destination squares; entries WITHOUT the field
+    # keep the legacy attack-based rule.  Same position, both paths.
+    pre = chess.Board("3kr3/8/8/8/R7/8/8/4K3 w - - 0 1")  # white in check
+    after = pre.copy()
+    after.push_san("Re4")                    # the legal block; then pinned
+    legal = Fact(kind="mobility_gain", side=chess.WHITE,
+                 squares=[chess.A4, chess.E4],
+                 data={"piece": "rook", "before": 1, "after": 6,
+                       "metric": "legal"})
+    assert vc.verify(legal, after, pre_board=pre) == "ok"
+    legacy = Fact(kind="mobility_gain", side=chess.WHITE,
+                  squares=[chess.A4, chess.E4],
+                  data={"piece": "rook", "before": 14, "after": 13})
+    # legacy numbers on the same entry: the attack-based rule rejects them
+    assert vc.verify(legacy, after, pre_board=pre) == "bad"
+
+
 def test_king_activity_fully_rederived() -> None:
     pre = chess.Board()
     pre.remove_piece_at(chess.E2)            # so Ke2 is legal

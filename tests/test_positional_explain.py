@@ -47,13 +47,13 @@ PIPELINE_CASES = {
     "E": ("4k3/pp3ppp/8/8/8/8/PP3PPP/R3K3 w - - 0 1",
           "a1d1",
           "it puts the rook on the open d-file and it improves the rook: "
-          "from 3 to 10 attacked squares"),
+          "from 3 to 10 legal squares"),
     "G": ("8/5k2/8/3P4/8/8/4K3/8 w - - 0 1",
           "d5d6", "it advances your passed pawn to d6"),
     "H": ("8/5pk1/6p1/8/8/6P1/5PK1/8 w - - 0 1",
           "g2f3", "it brings the king closer to the centre (from 2 to 1 squares away)"),
     "I": ("4k3/pp3ppp/8/8/8/N7/PPP2PPP/4K3 w - - 0 1",
-          "a3c4", "it improves the knight: from 3 to 7 attacked squares"),
+          "a3c4", "it improves the knight: from 3 to 7 legal squares"),
 }
 
 # tactical priority preserved: these quiet best moves hit an existing

@@ -301,10 +301,11 @@ POSITIONAL_TEMPLATES: dict[str, str] = {
     "pawn_lever_one": "it attacks the pawn on {targets} with a pawn",
     "pawn_lever_many": "it attacks the pawns on {targets} with a pawn",
     "development": "it develops the {piece} from {from_square}",
-    # the number is ATTACKED squares (attacks_mask minus own pieces), never
-    # legal mobility — the wording must not say "available squares" (audit
-    # item 4)
-    "mobility_gain": "it improves the {piece}: from {before} to {after} attacked squares",
+    # the numbers are LEGAL destination squares for the mover (after-count
+    # generated with the turn flipped back to the mover) — verdict
+    # remediation item 1 replaced the attack-based metric; entries stored
+    # before the change carry no "metric" field and keep the old rule
+    "mobility_gain": "it improves the {piece}: from {before} to {after} legal squares",
     "king_activity": ("it brings the king closer to the centre "
                       "(from {before} to {after} squares away)"),
 }

@@ -160,11 +160,20 @@ def checker_mobility_gain(board: chess.Board, move: chess.Move) -> bool:
             chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN):
         return False
     color = board.turn
-    before_count = chess.popcount(
-        board.attacks_mask(move.from_square) & ~board.occupied_co[color])
-    after = _after(board, move)
-    after_count = chess.popcount(
-        after.attacks_mask(move.to_square) & ~after.occupied_co[color])
+
+    def legal_from(board_: chess.Board, square: chess.Square) -> int:
+        # legal destinations of the piece on `square`, for the mover --
+        # when the mover is not on turn (the after-position), the turn is
+        # flipped back first: pins and checks keep constraining the count
+        # (verdict remediation item 1: LEGAL moves, not attack squares)
+        if board_.turn != color:
+            flipped = board_.copy(stack=False)
+            flipped.turn = color
+            board_ = flipped
+        return sum(1 for m in board_.legal_moves if m.from_square == square)
+
+    before_count = legal_from(board, move.from_square)
+    after_count = legal_from(_after(board, move), move.to_square)
     return after_count - before_count >= MOBILITY_GAIN_MIN
 
 

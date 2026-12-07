@@ -209,11 +209,29 @@ def verify(fact, board: chess.Board, pre_board: chess.Board | None = None) -> st
         piece = board.piece_at(to_sq)
         if piece is None or piece.color != fact.side:
             return "bad"
-        before_count = chess.popcount(
-            pre_board.attacks_mask(from_sq)
-            & ~pre_board.occupied_co[fact.side])
-        after_count = chess.popcount(
-            board.attacks_mask(to_sq) & ~board.occupied_co[fact.side])
+        if d.get("metric") == "legal":
+            # current metric (verdict remediation item 1): LEGAL destination
+            # squares for the mover; the after-count needs the turn flipped
+            # back to the mover so pins and checks keep constraining it
+            def _legal(board_, square):
+                p = board_.piece_at(square)
+                if p is None or p.color != fact.side:
+                    return 0
+                if board_.turn != fact.side:
+                    board_ = board_.copy(stack=False)
+                    board_.turn = fact.side
+                return sum(1 for m in board_.legal_moves
+                           if m.from_square == square)
+            before_count = _legal(pre_board, from_sq)
+            after_count = _legal(board, to_sq)
+        else:
+            # legacy entries (no metric field): the original attack-based
+            # metric, kept verbatim so stored history stays verifiable
+            before_count = chess.popcount(
+                pre_board.attacks_mask(from_sq)
+                & ~pre_board.occupied_co[fact.side])
+            after_count = chess.popcount(
+                board.attacks_mask(to_sq) & ~board.occupied_co[fact.side])
         from teacher.config import MOBILITY_GAIN_MIN
         return ("ok" if before_count == d["before"]
                 and after_count == d["after"]
