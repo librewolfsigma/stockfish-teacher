@@ -32,3 +32,4 @@ sf/
 # sandbox output dirs (P0.1 hygiene gate also bans tracked files here)
 download/
 tmp/
+oracle_audit_run.txt
