@@ -29,6 +29,18 @@ mover, so pins and checks constrain it.  Entries stored before the change
 carry no `metric` field in the fact data and keep the attack-based
 re-derivation in the claim verifier.
 
+## Cross-checks prove consistency, not correctness
+
+The independent cross-checks (355k+ move checks, 0 disagreements) prove
+that the production detectors and their independent re-implementations
+agree on the SAME documented definitions (verdict item, 2026-12-07).
+They do not prove the definitions are strategically correct chess, that
+the explanations are useful, that a detected feature CAUSED the engine's
+choice, or that every edge case is covered — both implementations could
+share the same blind spot (they even share python-chess primitives).
+Correctness comes from targeted tests, the reviewed case file
+(tests/reviewed_positional_cases.json) and human review.
+
 ## Positional facts describe, they do not evaluate
 
 Every positional detector sentence states a reproducible count or

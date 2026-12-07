@@ -1,12 +1,27 @@
-"""Independent brute-force cross-check of the 8 positional detectors.
+"""Independent brute-force cross-check of the positional detectors.
 
 Rule (task 7): every detector gets a checker on a DIFFERENT code path -- the
 checker copies the board, iterates squares with plain loops and re-derives
 the geometry itself.  It shares NO helper with
 teacher/features/positional.py (no _rel_rank, no _is_passed, no bitboard
 masks, no attackers_mask).  python-chess primitives (is_castling,
-piece_map, attacks_mask, is_capture) are the single shared ground truth,
+piece_map, legal_moves, is_capture) are the single shared ground truth,
 the same primitives the detectors themselves must rely on.
+
+WHAT the agreement over ~355k move checks proves: the independent
+re-implementations and the production detectors behave consistently over
+a large randomized sample, and no detector drifts from its documented
+definition.  WHAT it does NOT prove (external verdict, 2026-12-07):
+ - that the definitions are strategically CORRECT chess (both sides could
+   share the same wrong definition);
+ - that the explanations are USEFUL to a player;
+ - that a detected feature is the reason a move is objectively best
+   (co-firing facts are correlated, not causal);
+ - that every chess edge case is covered (the random corpus is broad, not
+   adversarial).
+Those need targeted tests, the reviewed case file
+(tests/reviewed_positional_cases.json) and human review -- see
+docs/KNOWN_LIMITS.md.
 
 On 300 seeded random games, EVERY legal move of every position is run
 through both paths.  The fired KIND SETS must agree exactly; per-detector
