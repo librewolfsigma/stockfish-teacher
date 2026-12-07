@@ -1732,3 +1732,36 @@ nosf `308 passed, 75 skipped in 165.09s` (0 failed); engine-backed
   disagreed / 8 reported / 0 errors; the one remaining disagreement is
   documented eval noise at depth 10 in a razor-sharp position
   (docs/ORACLE_AUDIT.md). No detector bug found in the sample.
+
+  Evidence (pasted output, scripts/oracle_audit.py --games 0 --sample 14
+  --watchdog 120, STOCKFISH_PATH=sf/stockfish/stockfish-ubuntu-x86-64):
+
+      1/14 hanging reported
+      2/14 hanging agreed
+      3/14 mate_in_1 reported
+      4/14 hanging reported
+      5/14 mate_in_1 agreed
+      6/14 hanging reported
+      7/14 hanging disagreed
+      8/14 fork reported
+      9/14 mate_threat agreed
+      10/14 hanging reported
+      11/14 hanging agreed
+      12/14 hanging reported
+      13/14 hanging agreed
+      14/14 mate_in_1 reported
+
+  kind          agreed  disagreed  reported  error
+  hanging       3       1          5         0
+  mate_in_1     1       0          2         0
+  mate_threat   1       0          0         0
+  fork          0       0          1         0
+
+  The single disagreement detail (pasted):
+
+      detail: swing -10 < expected 580 - 150 (attacker=B) | fen_after
+      rnb1kb1r/ppp2ppp/3p1n2/6B1/8/3P1N2/PPP1qPPP/RN2KB1R w KQkq - 0 8
+
+  triaged as documented eval noise: Bxe2 is legal and the queen is
+  undefended (rules), while the depth-10 eval sees black compensation
+  (before +6 / after +16 from White's view, fresh-process eval).
