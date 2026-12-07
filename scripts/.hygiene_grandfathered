@@ -4,3 +4,11 @@
 # fba3c40: sandbox checkpoint commit (added the engagement-analysis
 # download/ artifacts); subject kept verbatim below.
 cd1812ee-8142-4179-bf2e-372fd3f5b2b7
+
+# Discovered during the S10 CI run (2026-12-07): commit 73ec65f was pushed
+# between sessions with a bare-UUID subject (an auto-generated commit of
+# scripts/make_contact_sheets.py).  History must not be rewritten
+# (project rule), so it is recorded here exactly as the gate's doctrine
+# prescribes for subjects already in published history; every NEW commit
+# stays enforced.
+5d2041c7-e171-4c6e-bebc-04628e451b64
