@@ -1765,3 +1765,24 @@ nosf `308 passed, 75 skipped in 165.09s` (0 failed); engine-backed
   triaged as documented eval noise: Bxe2 is legal and the queen is
   undefended (rules), while the depth-10 eval sees black compensation
   (before +6 / after +16 from White's view, fresh-process eval).
+
+- S7 (repositioning cluster, post-report session): three static benefit
+  detectors — knight_outpost, centralization, rook_to_open_file — with
+  registry/templates/verifier branches and 11 tests incl. Black mirrors
+  (386 nosf green, CI 8/8 green on 519b1a6 and 2802719).  The Better path
+  renders them for the ENGINE's own quiet move.  Measurement honesty:
+  the earlier 60-game before/after pair was noise-contaminated
+  (time-bounded engine search => labels drift); the clean same-tree
+  toggle pair gives fallback 29.7% -> 24.0% (one paired sample), and the
+  corrected fallback dump (now clustering the ENGINE's move, not the
+  played one — a real S2.3 dump bug) shows repositioning fall from 36%
+  of the fallback mix to 3/36 blocks (~8%).  Evidence: bench15_off.txt /
+  bench15_on.txt / bench15_on3.txt tables pasted in this file's history;
+  fb_on3.json dump.
+
+  Evidence (pasted, scripts/benchmark_coverage.py --games 15 --time-s 0.2):
+  OFF: weak 128, causes 112 (88%), fallback 29.7%, escalations 25
+  ON:  weak 125, causes 113 (90%), fallback 24.0%, escalations 26
+  ON (rerun): weak n/a, causes 112 (90%), fallback 29.0%
+  clusters (corrected dump): quiet_pawn 14, retreat 9, king 6, trade 4,
+  repositioning 3

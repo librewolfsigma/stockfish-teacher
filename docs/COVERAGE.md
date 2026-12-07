@@ -68,10 +68,12 @@ The fallback dump had a second defect, now fixed: it clustered the
 PLAYED move while the generic fallback explains the ENGINE's move
 (`scripts/benchmark_coverage.py` parses best_san out of the rendered
 Better line since this revision).  With the corrected clustering, the
-remaining repositioning fallbacks are the engine's quiet knight/queen
-regrouping moves (Nf6/Be3/Nh5/Qd3/Qb6/Nb4/Ng4 class) — moves to the
-SMALL centre or backward, outside the big-centre/outpost/open-file
-definitions.  The three new static benefit kinds (knight_outpost,
-centralization, rook_to_open_file) plus development/mobility_gain
-already convert the majority; the residual regroup bucket stays open
-work in docs/KNOWN_LIMITS.md.
+fallback MIX changed shape (36 fallback blocks, one ON run):
+quiet_pawn_move 14, retreat 9, king_move 6, trade_capture 4,
+repositioning 3 (was 36% of the mix before the S7 work — now the
+SMALLEST bucket at ~8%; the residual is rook-to-flank/queen-regroup
+moves like Ra4/R3c4/Qd7).  The three new static benefit kinds
+(knight_outpost, centralization, rook_to_open_file) plus
+development/mobility_gain convert the majority of quiet piece
+maneuvers; the remaining buckets (quiet pawn moves, retreats) are the
+new top of the fallback mix and stay open work in docs/KNOWN_LIMITS.md.
