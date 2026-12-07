@@ -29,6 +29,17 @@ mover, so pins and checks constrain it.  Entries stored before the change
 carry no `metric` field in the fact data and keep the attack-based
 re-derivation in the claim verifier.
 
+## Positional facts describe, they do not evaluate
+
+Every positional detector sentence states a reproducible count or
+movement only (verdict remediation item 3, 2026-12-07): castling quotes
+the pawn count on the king's three files — it is not a king-safety
+evaluation; development names the piece leaving its home square — it does
+not judge the destination; mobility counts legal destinations — it does
+not say the move is strategically good.  The strategic claim ("this is
+the better move") comes solely from the engine's choice quoted by the
+Better line, never from a detector sentence.
+
 ## Outpost criteria are static
 
 The outpost detector's "no enemy pawn attacks it now or can advance to

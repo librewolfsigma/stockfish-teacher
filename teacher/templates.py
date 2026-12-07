@@ -291,7 +291,12 @@ MISSED_HANGING = "You missed that you could win the {piece} on {square}, which i
 # The Better line shows at most two, joined with " and ", in the detector's
 # fixed priority order (castling .. king_activity).
 POSITIONAL_TEMPLATES: dict[str, str] = {
-    "castling": "it castles {side}, tucking the king behind {shield_pawns} pawns",
+    # Fact != strategic evaluation (verdict remediation item 3): every
+    # sentence states a reproducible count or movement only.  The strategic
+    # value comes from the CONTEXT (the move is the engine's best choice),
+    # never from the detector sentence itself.
+    "castling": ("it castles {side} -- {shield_pawns} of your pawns stand "
+                 "on the three files around the king"),
     "promotion": "it promotes your pawn to a {piece} on {square}",
     # verdict remediation item 2: the wording states the detector's criteria
     # ("attacks now" / "clear file-advance path") instead of claiming the
@@ -305,6 +310,9 @@ POSITIONAL_TEMPLATES: dict[str, str] = {
     "passed_pawn_push_created": "it creates a passed pawn on {square}",
     "pawn_lever_one": "it attacks the pawn on {targets} with a pawn",
     "pawn_lever_many": "it attacks the pawns on {targets} with a pawn",
+    # "develops" names the movement itself (minor piece off its home
+    # square, not staying on the back rank); it carries no judgement about
+    # the destination square's quality
     "development": "it develops the {piece} from {from_square}",
     # the numbers are LEGAL destination squares for the mover (after-count
     # generated with the turn flipped back to the mover) — verdict

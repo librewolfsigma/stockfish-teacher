@@ -39,7 +39,9 @@ PIPELINE_CASES = {
     "A": ("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
           "f1b5", "it develops the bishop from f1"),
     "B": ("r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
-          "e1g1", "it castles kingside, tucking the king behind 3 pawns"),
+          "e1g1",
+          "it castles kingside -- 3 of your pawns stand on the three files "
+          "around the king"),
     "D": ("4k3/pp3ppp/8/8/4P3/2N5/PPP2PPP/4K3 w - - 0 1",
           "c3d5",
           "it puts the knight on d5, an outpost: protected by a pawn, and "
@@ -102,7 +104,9 @@ def test_render_each_positional_kind() -> None:
 
     board = chess.Board("r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4")
     (fact,) = positional_reasons(board, chess.Move.from_uci("e1g1"))
-    assert render_positional_reason(fact) == "it castles kingside, tucking the king behind 3 pawns"
+    assert render_positional_reason(fact) == (
+        "it castles kingside -- 3 of your pawns stand on the three files "
+        "around the king")
 
     board = chess.Board("4k3/pp3ppp/8/8/8/8/PP3PPP/R3K3 w - - 0 1")
     reasons = positional_reasons(board, chess.Move.from_uci("a1d1"))
