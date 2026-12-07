@@ -24,6 +24,8 @@ from .classify import MoveClassification, classify_move, line_win_percent
 from .engine import Engine
 from .features import DANGER_KINDS, collect_facts, is_danger_for, sort_facts
 from .features.positional import positional_reasons
+from .features.structure import detect as structure_detect
+from .templates import KIND_TEMPLATES
 from .guard import escalate_if_needed, near_boundary
 from .templates import (
     _join,
@@ -231,6 +233,13 @@ def _best_move_reason(
     reasons = positional_reasons(board, best_move)[:2]
     if reasons:
         return " and ".join(render_positional_reason(f) for f in reasons)
+    # 8b) verified structure facts about the engine's move itself (static
+    # detectors on the already-pushed move -- no engine calls); the
+    # benefit kinds double as Better-reasons for quiet engine moves
+    for fact in structure_detect(after_board, best_move):
+        if fact.kind in ("knight_outpost", "centralization",
+                         "rook_to_open_file"):
+            return KIND_TEMPLATES[fact.kind].format(**fact.data)
     # 9) fallback: the engine's own evaluation (a verified number)
     pct = line_win_percent(best_line, color)
     return f"it is the engine's top choice (win chance {pct:.0f}%)"

@@ -181,3 +181,18 @@ def test_review_you_missed_regression(engine: Engine) -> None:
     assert "pawn shield" not in d6.what_happened[0]
     assert len(d6.what_happened) <= 2
     assert d6.better is not None and d6.better.startswith("Better: Nxe4 because")
+
+def test_structure_facts_double_as_better_reasons() -> None:
+    # the engine's own quiet move gets a verified structure reason (the
+    # static benefit kinds) when the mobility gain is under the
+    # improvement threshold -- not the generic fallback
+    reason = _pipeline_reason(
+        "rnbqkb1r/pppppppp/8/8/8/8/PPPPNPPP/RNBQKB1R w KQkq - 0 1",
+        "e2d4")
+    assert reason == "it brings the knight from e2 to the centre (d4)", reason
+
+
+def test_structure_better_rook_open_file() -> None:
+    reason = _pipeline_reason(
+        "4k2r/8/8/8/8/8/PPP5/3RK3 w - - 0 1", "d1d2")
+    assert reason == "it stations the rook on the open d-file (d1 to d2)", reason

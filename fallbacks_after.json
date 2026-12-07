@@ -1,0 +1,260 @@
+[
+ {
+  "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "san": "b4",
+  "label": "inaccuracy",
+  "cluster": "quiet_pawn_move"
+ },
+ {
+  "fen": "8/1p3p1p/6p1/8/2P1k1P1/4P2P/2N4K/3n4 w - - 0 37",
+  "san": "Kg3",
+  "label": "inaccuracy",
+  "cluster": "king_move"
+ },
+ {
+  "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "san": "b3",
+  "label": "inaccuracy",
+  "cluster": "quiet_pawn_move"
+ },
+ {
+  "fen": "2kr1bnr/pppq1ppp/3p4/3P4/8/1P1B4/PBQ2PPP/2KR2NR b - - 4 11",
+  "san": "Nf6",
+  "label": "inaccuracy",
+  "cluster": "repositioning"
+ },
+ {
+  "fen": "rnbqkb1r/1p3ppp/p2ppn2/2p5/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 6",
+  "san": "Be3",
+  "label": "mistake",
+  "cluster": "repositioning"
+ },
+ {
+  "fen": "8/8/p7/1p2k3/1P2pp1p/P1K2P1P/6P1/8 w - - 1 45",
+  "san": "fxe4",
+  "label": "inaccuracy",
+  "cluster": "trade_capture"
+ },
+ {
+  "fen": "r3k2r/1bpnn2p/p2ppqp1/8/B2PP3/2N2N2/1PP1QPP1/R3K2R b KQkq - 2 14",
+  "san": "O-O",
+  "label": "blunder",
+  "cluster": "king_move"
+ },
+ {
+  "fen": "rn1qkb1r/pbpppppp/1p3n2/8/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 3 4",
+  "san": "g6",
+  "label": "inaccuracy",
+  "cluster": "quiet_pawn_move"
+ },
+ {
+  "fen": "1rb2rk1/2p1q1bp/np1p2p1/1B1Ppp1n/1PP1P3/2N1BN1P/5PP1/1R1QR1K1 w - - 0 20",
+  "san": "Qd3",
+  "label": "inaccuracy",
+  "cluster": "repositioning"
+ },
+ {
+  "fen": "5rk1/2p3bp/1p1p2p1/1B1Pp2n/2P1N3/3QBP2/4KPbq/1R4R1 w - - 3 28",
+  "san": "Nd2",
+  "label": "blunder",
+  "cluster": "retreat"
+ },
+ {
+  "fen": "r5k1/2p3bp/1p1p2p1/1B1P4/2P2q2/2NQ1b2/2K2P2/1R4R1 b - - 1 33",
+  "san": "Bxc3",
+  "label": "mistake",
+  "cluster": "trade_capture"
+ },
+ {
+  "fen": "r1bqkb1r/1p3ppp/p1n1pn2/3pN3/3P1B1P/2N5/PPP2PP1/R2QKB1R b KQkq - 0 8",
+  "san": "Qb6",
+  "label": "inaccuracy",
+  "cluster": "repositioning"
+ },
+ {
+  "fen": "r1b1kb1r/1p3ppp/pqn1pn2/3pN3/3P1B1P/2N5/PPP2PP1/R2QKB1R w KQkq - 1 9",
+  "san": "Rb1",
+  "label": "inaccuracy",
+  "cluster": "rook_lift"
+ },
+ {
+  "fen": "r1bqk1nr/pp1pppbp/2n3p1/2p5/8/P1N2N1P/1PPPPPP1/R1BQKB1R w KQkq - 2 5",
+  "san": "Na2",
+  "label": "inaccuracy",
+  "cluster": "retreat"
+ },
+ {
+  "fen": "r3k2r/pp2q1bp/2n1b1p1/2Pppp2/3Pn3/P3P2P/N1P2PPN/1RBQKB1R w Kkq - 1 12",
+  "san": "Nf3",
+  "label": "inaccuracy",
+  "cluster": "repositioning"
+ },
+ {
+  "fen": "r4rk1/pp2q1bp/2n1b1p1/2Pppp2/3Pn3/P3PN1P/N1P2PP1/1RBQKB1R w K - 3 13",
+  "san": "Nb4",
+  "label": "blunder",
+  "cluster": "repositioning"
+ },
+ {
+  "fen": "3r2k1/7p/8/6p1/1B3b2/P3rN1P/5KP1/1R6 w - - 4 41",
+  "san": "g3",
+  "label": "mistake",
+  "cluster": "quiet_pawn_move"
+ },
+ {
+  "fen": "2r1k1n1/1b2pp2/p2p2p1/qp6/4PN1P/3Q1P2/nKP5/3R1BNR b - - 1 20",
+  "san": "Rc3",
+  "label": "inaccuracy",
+  "cluster": "repositioning"
+ },
+ {
+  "fen": "4k3/4pp2/p5p1/1pqb2N1/3R3P/2nR1P2/2B5/2K5 w - - 5 42",
+  "san": "Rxc3",
+  "label": "inaccuracy",
+  "cluster": "trade_capture"
+ },
+ {
+  "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+  "san": "Nf6",
+  "label": "inaccuracy",
+  "cluster": "repositioning"
+ },
+ {
+  "fen": "r1bqkb1r/2p1pppp/p1pp4/4P3/8/2P2N2/PPP2PPP/R1BQ1RK1 b kq - 1 8",
+  "san": "f6",
+  "label": "inaccuracy",
+  "cluster": "quiet_pawn_move"
+ },
+ {
+  "fen": "r7/7p/2PR2p1/5pk1/4p3/P5P1/1Pr2P1P/4R1K1 b - - 0 35",
+  "san": "Rxb2",
+  "label": "inaccuracy",
+  "cluster": "retreat"
+ },
+ {
+  "fen": "2r5/r1P4p/8/2R3p1/4pk2/P1R5/5PKP/8 w - - 4 45",
+  "san": "f3",
+  "label": "inaccuracy",
+  "cluster": "quiet_pawn_move"
+ },
+ {
+  "fen": "2r5/r1P4p/8/2R3p1/4k3/P1R2p2/5K1P/8 w - - 2 47",
+  "san": "R5c4+",
+  "label": "blunder",
+  "cluster": "repositioning"
+ },
+ {
+  "fen": "2r5/r1P4p/8/6p1/2R1k3/P1R2p2/5K1P/8 b - - 3 47",
+  "san": "Kf5",
+  "label": "blunder",
+  "cluster": "retreat"
+ },
+ {
+  "fen": "2r5/r1Pk4/2R5/6pp/4K3/P1R5/7P/8 b - - 5 51",
+  "san": "g4",
+  "label": "blunder",
+  "cluster": "quiet_pawn_move"
+ },
+ {
+  "fen": "8/8/5k2/7p/4K1p1/r7/3R3P/8 w - - 0 60",
+  "san": "Kf4",
+  "label": "mistake",
+  "cluster": "king_move"
+ },
+ {
+  "fen": "5r2/8/8/8/6pp/4K2k/3R3P/8 b - - 3 66",
+  "san": "g3",
+  "label": "inaccuracy",
+  "cluster": "quiet_pawn_move"
+ },
+ {
+  "fen": "r3qrk1/2pb2bp/1p1p2p1/p1nPpp1n/2P1P3/2N1B1PP/PPBNQP2/R3K2R w KQ - 0 15",
+  "san": "a4",
+  "label": "mistake",
+  "cluster": "quiet_pawn_move"
+ },
+ {
+  "fen": "r3qrk1/2pb2bp/3p1np1/p1pPp3/P1P1PpP1/2N2P1P/1PBNQ3/R3K2R b KQ - 0 18",
+  "san": "Rb8",
+  "label": "inaccuracy",
+  "cluster": "rook_lift"
+ },
+ {
+  "fen": "r1q2rk1/2pb2bp/3p1np1/pNpPp3/P1P1PpP1/1N3P1P/1PBQ4/R3K2R b KQ - 6 21",
+  "san": "Bxb5",
+  "label": "blunder",
+  "cluster": "trade_capture"
+ },
+ {
+  "fen": "r4r1k/2pq2b1/2Np2pp/PPpPp3/4PpPP/2QBnP2/1P2K3/6RR w - - 0 31",
+  "san": "b4",
+  "label": "inaccuracy",
+  "cluster": "quiet_pawn_move"
+ },
+ {
+  "fen": "r1r4k/2p2qb1/2Np2pp/PP1Pp3/4PpPP/2QBnP2/4K3/2R4R w - - 5 35",
+  "san": "Nb4",
+  "label": "inaccuracy",
+  "cluster": "retreat"
+ },
+ {
+  "fen": "2r4k/2p2qb1/3p2pp/1P1Pp3/4PpPP/2QBnP2/2N1K3/R7 b - - 0 38",
+  "san": "Ng2",
+  "label": "blunder",
+  "cluster": "retreat"
+ },
+ {
+  "fen": "5rk1/pp4pp/1q3np1/3p4/7Q/2P2P2/PP1N2PP/4R1K1 w - - 1 21",
+  "san": "Qf2",
+  "label": "inaccuracy",
+  "cluster": "retreat"
+ },
+ {
+  "fen": "8/pp4pp/6p1/2nk4/8/2K2P2/P5PP/3N4 b - - 6 34",
+  "san": "b5",
+  "label": "inaccuracy",
+  "cluster": "quiet_pawn_move"
+ },
+ {
+  "fen": "8/6pp/8/2n2P2/pk2K2P/4N3/8/8 w - - 1 45",
+  "san": "Ke5",
+  "label": "inaccuracy",
+  "cluster": "king_move"
+ },
+ {
+  "fen": "8/5Kpp/8/2n1qP2/7P/8/2k5/8 w - - 0 53",
+  "san": "f6",
+  "label": "inaccuracy",
+  "cluster": "quiet_pawn_move"
+ },
+ {
+  "fen": "r2q1rk1/pp2bppp/2n2n2/2pp4/3P2b1/2N1BNP1/PP2PPBP/R2Q1RK1 b - - 4 10",
+  "san": "Re8",
+  "label": "mistake",
+  "cluster": "rook_lift"
+ },
+ {
+  "fen": "r2qr1k1/pp2bppp/2n2n2/2Pp4/6b1/2N1BNP1/PP2PPBP/R2Q1RK1 b - - 0 11",
+  "san": "Bxf3",
+  "label": "inaccuracy",
+  "cluster": "trade_capture"
+ },
+ {
+  "fen": "2kr3r/pbp1qppp/1p2pb2/3Pn3/8/P1N1B3/BPPQ1PPP/2KR3R b - - 4 14",
+  "san": "Ng4",
+  "label": "mistake",
+  "cluster": "repositioning"
+ },
+ {
+  "fen": "2kr3r/pbp1qppp/1p2p3/3P2b1/8/P1N1R3/BPPQ1PPP/2K1R3 b - - 2 17",
+  "san": "Kb8",
+  "label": "inaccuracy",
+  "cluster": "king_move"
+ },
+ {
+  "fen": "1k1r3r/pbp1qppp/1p2p3/3P2b1/8/P1N1R3/BPPQ1PPP/2K1R3 w - - 3 18",
+  "san": "Kb1",
+  "label": "inaccuracy",
+  "cluster": "king_move"
+ }
+]

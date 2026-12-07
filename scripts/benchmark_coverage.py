@@ -34,6 +34,7 @@ from teacher.features import DANGER_KINDS, is_danger_for  # noqa: E402
 
 CORPUS = ROOT / "tests" / "data" / "real_games.pgn"
 FALLBACK_MARK = "engine's top choice"
+BETTER_SPLIT = " because "
 WEAK = ("inaccuracy", "mistake", "blunder")
 CLUSTERS = [
     ("quiet_pawn_move", lambda b, m: b.piece_type_at(m.from_square)
@@ -137,10 +138,19 @@ def main() -> int:
                     if entry.better and FALLBACK_MARK in entry.better:
                         fallback_blocks += 1
                         b = chess.Board(entry.fen_before)
-                        mv = b.parse_san(entry.san)
+                        # the fallback explains the ENGINE's move: parse
+                        # it out of the rendered Better line ("Better:
+                        # {best_san} -- ..."), not the played move
+                        best_san = entry.better.split(BETTER_SPLIT, 1)[1] \
+                            .strip().split(None, 1)[0].rstrip("!?+#")
+                        try:
+                            mv = b.parse_san(best_san)
+                        except ValueError:
+                            mv = b.parse_san(entry.san)
                         fallbacks.append({
                             "fen": entry.fen_before,
-                            "san": entry.san,
+                            "san": best_san,
+                            "played": entry.san,
                             "label": label,
                             "cluster": _cluster(b, mv),
                         })

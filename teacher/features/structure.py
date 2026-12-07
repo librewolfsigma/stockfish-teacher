@@ -341,13 +341,113 @@ def edge_retreat(board: chess.Board, move: chess.Move) -> Fact | None:
     )
 
 
+def outpost(board: chess.Board, move: chess.Move) -> Fact | None:
+    """outpost (exact definition): a NON-capturing KNIGHT move that lands
+    on a square in the enemy half (from the mover's side: ranks 5-6 for
+    White, ranks 3-4 for Black) where the square is attacked by at least
+    one own pawn and by NO enemy pawn (an enemy pawn can never kick the
+    knight away).  side is the mover: a permanent home for the piece."""
+    before = _reconstruct(board, move)
+    color = before.turn
+    if before.is_capture(move):
+        return None
+    piece = board.piece_at(move.to_square)
+    if (piece is None or piece.piece_type != chess.KNIGHT
+            or piece.color != color):
+        return None
+    rank = chess.square_rank(move.to_square)
+    if color == chess.WHITE and rank not in (4, 5):
+        return None
+    if color == chess.BLACK and rank not in (2, 3):
+        return None
+    shielded = any(p.piece_type == chess.PAWN and p.color == color
+                   and move.to_square in board.attacks(s)
+                   for s, p in board.piece_map().items())
+    if not shielded:
+        return None
+    kicked = any(p.piece_type == chess.PAWN and p.color != color
+                 and move.to_square in board.attacks(s)
+                 for s, p in board.piece_map().items())
+    if kicked:
+        return None
+    return Fact(
+        kind="knight_outpost", side=color,
+        squares=[move.from_square, move.to_square],
+        data={"piece": "knight",
+              "from": chess.square_name(move.from_square),
+              "to": chess.square_name(move.to_square)},
+    )
+
+
+_BIG_CENTER = (chess.D4, chess.E4, chess.D5, chess.E5)
+
+
+def centralization(board: chess.Board, move: chess.Move) -> Fact | None:
+    """centralization (exact definition): a NON-capturing move of a piece
+    (not king, not pawn) from a square OUTSIDE the central 4x4 block
+    (files c..f, ranks 3..6) to one of the four big-centre squares
+    (d4, e4, d5, e5).  side is the mover: the piece reaches the centre."""
+    before = _reconstruct(board, move)
+    color = before.turn
+    if before.is_capture(move):
+        return None
+    piece = board.piece_at(move.to_square)
+    if (piece is None or piece.color != color
+            or piece.piece_type in (chess.KING, chess.PAWN)):
+        return None
+    if move.to_square not in _BIG_CENTER:
+        return None
+    f_from = chess.square_file(move.from_square)
+    r_from = chess.square_rank(move.from_square)
+    if 2 <= f_from <= 5 and 2 <= r_from <= 5:
+        return None  # already in the central block
+    if before.piece_type_at(move.from_square) != piece.piece_type:
+        return None
+    return Fact(
+        kind="centralization", side=color,
+        squares=[move.from_square, move.to_square],
+        data={"piece": chess.piece_name(piece.piece_type),
+              "from": chess.square_name(move.from_square),
+              "to": chess.square_name(move.to_square)},
+    )
+
+
+def rook_to_open_file(board: chess.Board, move: chess.Move) -> Fact | None:
+    """rook_to_open_file (exact definition): a NON-capturing ROOK move
+    along its own file (same file, different rank) to an empty square on
+    a file that holds NO pawns of either colour after the move (a fully
+    open file).  side is the mover: the rook owns the open file."""
+    before = _reconstruct(board, move)
+    color = before.turn
+    if before.is_capture(move):
+        return None
+    piece = board.piece_at(move.to_square)
+    if (piece is None or piece.piece_type != chess.ROOK
+            or piece.color != color):
+        return None
+    if chess.square_file(move.from_square) != chess.square_file(move.to_square):
+        return None
+    for s, p in board.piece_map().items():
+        if (p.piece_type == chess.PAWN
+                and chess.square_file(s) == chess.square_file(move.to_square)):
+            return None  # the file is not open
+    return Fact(
+        kind="rook_to_open_file", side=color,
+        squares=[move.from_square, move.to_square],
+        data={"from": chess.square_name(move.from_square),
+              "to": chess.square_name(move.to_square),
+              "file": chess.FILE_NAMES[chess.square_file(move.to_square)]},
+    )
+
+
 def detect(board: chess.Board, move: chess.Move,
            reply: chess.Move | None = None) -> list[Fact]:
     """All structure facts for the played move (deterministic order)."""
     out: list[Fact] = []
     for fn in (trade_quality, pawn_structure_change, pin_change,
                rook_on_seventh, doubled_rooks, long_diagonal_bishop,
-               blocked_own_bishop, edge_retreat):
+               blocked_own_bishop, edge_retreat, outpost, centralization,
+               rook_to_open_file):
         fact = fn(board, move) if fn is not trade_quality \
             else fn(board, move, reply)
         if fact is not None:

@@ -377,6 +377,64 @@ def verify(fact, board: chess.Board, pre_board: chess.Board | None = None) -> st
         return ("ok" if landed is not None
                 and landed.piece_type == piece
                 and landed.color == fact.side else "bad")
+    if fact.kind == "knight_outpost":
+        if pre_board is None or len(fact.squares) < 2:
+            return "partial"
+        from_sq, to_sq = fact.squares[0], fact.squares[1]
+        mover = pre_board.turn
+        piece = board.piece_at(to_sq)
+        if (piece is None or piece.piece_type != chess.KNIGHT
+                or piece.color != fact.side):
+            return "bad"
+        if pre_board.is_capture(chess.Move(from_sq, to_sq)):
+            return "bad"
+        rank = chess.square_rank(to_sq)
+        if fact.side == chess.WHITE and rank not in (4, 5):
+            return "bad"
+        if fact.side == chess.BLACK and rank not in (2, 3):
+            return "bad"
+        shielded = any(p.piece_type == chess.PAWN and p.color == fact.side
+                       and to_sq in board.attacks(s)
+                       for s, p in board.piece_map().items())
+        kicked = any(p.piece_type == chess.PAWN and p.color != fact.side
+                     and to_sq in board.attacks(s)
+                     for s, p in board.piece_map().items())
+        return "ok" if (shielded and not kicked) else "bad"
+    if fact.kind == "centralization":
+        if pre_board is None or len(fact.squares) < 2:
+            return "partial"
+        from_sq, to_sq = fact.squares[0], fact.squares[1]
+        piece = board.piece_at(to_sq)
+        if (piece is None or piece.color != fact.side
+                or piece.piece_type in (chess.KING, chess.PAWN)):
+            return "bad"
+        if to_sq not in (chess.D4, chess.E4, chess.D5, chess.E5):
+            return "bad"
+        if pre_board.is_capture(chess.Move(from_sq, to_sq)):
+            return "bad"
+        if (2 <= chess.square_file(from_sq) <= 5
+                and 2 <= chess.square_rank(from_sq) <= 5):
+            return "bad"  # already in the central block
+        if pre_board.piece_type_at(from_sq) != piece.piece_type:
+            return "bad"
+        return "ok"
+    if fact.kind == "rook_to_open_file":
+        if pre_board is None or len(fact.squares) < 2:
+            return "partial"
+        from_sq, to_sq = fact.squares[0], fact.squares[1]
+        piece = board.piece_at(to_sq)
+        if (piece is None or piece.piece_type != chess.ROOK
+                or piece.color != fact.side):
+            return "bad"
+        if pre_board.is_capture(chess.Move(from_sq, to_sq)):
+            return "bad"
+        if chess.square_file(from_sq) != chess.square_file(to_sq):
+            return "bad"
+        if any(p.piece_type == chess.PAWN
+               and chess.square_file(s) == chess.square_file(to_sq)
+               for s, p in board.piece_map().items()):
+            return "bad"
+        return "ok"
     return "partial"
 
 

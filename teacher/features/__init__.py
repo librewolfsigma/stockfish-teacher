@@ -42,6 +42,9 @@ FACT_ORDER = {
     "long_diagonal_bishop": 25,
     "blocked_own_bishop": 26,
     "edge_retreat": 27,
+    "knight_outpost": 28,
+    "centralization": 29,
+    "rook_to_open_file": 30,
 }
 
 # Fact kinds that describe a DANGER for the side they are about (as opposed
@@ -69,6 +72,9 @@ DANGER_KINDS = {
     "long_diagonal_bishop",
     "blocked_own_bishop",
     "edge_retreat",
+    "knight_outpost",
+    "centralization",
+    "rook_to_open_file",
 }
 
 

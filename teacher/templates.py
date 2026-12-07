@@ -142,6 +142,12 @@ KIND_TEMPLATES: dict[str, str] = {
                            "pawn on {pawn}."),
     "edge_retreat": ("it retreats the {piece} from {from} to the rim ({to}) "
                      "although it was not attacked."),
+    "knight_outpost": ("it plants the {piece} on the {to} outpost - shielded by "
+                "an own pawn and beyond any enemy pawn's reach"),
+    "centralization": ("it brings the {piece} from {from} to the centre "
+                       "({to})"),
+    "rook_to_open_file": ("it stations the rook on the open {file}-file "
+                          "({from} to {to})"),
     "fork": "{side_name} has a fork: the {piece} on {square} attacks {targets}.",
     "pin_absolute": "{side_poss} {pinned} is pinned against the king by the piece on {pinner}.",
     "pin_relative": "{side_poss} {pinned} is pinned to the {shield} by the piece on {pinner}.",
