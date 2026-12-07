@@ -51,3 +51,5 @@ any machine.
 - 2026-12-07 (S12 round): scheduler recheck — `No such tool available:
   cron` (6th consecutive verdict across rounds 5, 6 and S12).  Protocol
   documented; manual fallback in force; v0.2.2 release pending push.
+- 2026-12-07 (S13 round): v0.2.2 push + publish completed (see PROGRESS
+  S13); manual fallback remains in force, scheduler tool still absent.

@@ -2082,3 +2082,32 @@ latest version" + "never stop fast".
   full SF19 suite on the committed tree; push `fc803d4..57c61b5` + tag v0.2.2 verified by the
   push output; claims-gate gap acknowledged — the S12 commit went out before the
   gates were re-run, which the S13 commit corrects on main.
+
+## S13 (2026-12-07, same day as S12): v0.2.2 RELEASED — the token round
+
+- The owner re-provisioned the fine-grained PAT in chat; stored in the
+  git-ignored .env (600 perms) plus a second ignored copy at
+  .teacher-state/credentials.env; never echoed, never in a command line
+  or a remote URL — read through the recreated askpass bridge.  The
+  bridge stays uncommitted by the existing .gitignore rule (a credential
+  helper must not live in the public repo; the S9 original was untracked
+  and died with a recycle — recreated locally, in scripts/git_askpass.sh).
+- PUSHED: main fc803d4..57c61b5 (S12 + tag v0.2.2) and then
+  57c61b5..05d8e3a (S13a gate correction + scripts/watch_v022.sh).
+- Claims-gate miss owned: the S12 commit was made before the four gates
+  were re-run, so CI on 57c61b5 failed the claims gate —
+  https://github.com/librewolfsigma/stockfish-teacher/actions/runs/47933601452 .
+  The 05d8e3a correction added the S12 evidence line; all four gates
+  re-run locally BEFORE the correction was pushed.
+- CI success on 05d8e3a (8 jobs):
+  https://github.com/librewolfsigma/stockfish-teacher/actions/runs/47934114652 ;
+  release.yml built the v0.2.2 draft:
+  https://github.com/librewolfsigma/stockfish-teacher/actions/runs/47933601103 .
+- PUBLISHED: https://github.com/librewolfsigma/stockfish-teacher/releases/tag/v0.2.2
+  (publish run 47936891232; wheel + sdist attached; v0.2.0/v0.2.1
+  confirmed still published with their assets).
+- Scheduler verdict (7th): still `No such tool available: cron`.
+- Token lifecycle: the PAT transited chat in plaintext and was lost to a
+  recycle once already; rotation recommended once the owner confirms the
+  release, per the owner's own S9 plan.  download/delivery/ is now
+  superseded — origin/main carries everything.
