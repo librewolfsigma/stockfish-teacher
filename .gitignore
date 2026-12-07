@@ -38,3 +38,6 @@ bench15_*.txt
 fallbacks*.json
 fb_off.json
 fb_on*.json
+
+# local credential helper (reads the git-ignored .env; never committed)
+/scripts/git_askpass.sh
