@@ -77,7 +77,7 @@ and open-ended chat (deliberately excluded — see the strategy note).
 | Play/sparring | bot sparring | play vs strength-limited Stockfish or Maia-1500/1900 (human-like neural net) |
 | Cross-game pattern analysis | Supercoach reads 12 months of Chess.com games | YES since 2026-12-04: `teacher patterns` aggregates verified causes across games, each with replayable FEN evidence; `import --since 365` covers a year of games |
 | Personalized training plan | 15-minute daily plan | YES since 2026-12-04: `teacher plan` sequences baseline + top patterns + drill queue + focused game; scheduled delivery since 2026-12-04 via the repo's GitHub Actions cron (daily issue with summary/patterns/trends) |
-| Scheduled reminders | "we remind you" | YES since 2026-12-04: `.github/workflows/schedule.yml` runs the review daily on GitHub's cron and posts ONE issue; no third-party service, config = repo variables |
+| Scheduled reminders | "we remind you" | PARTIAL since 2026-12-04, two different things: AUTOMATED DELIVERY is implemented (`.github/workflows/schedule.yml` runs the review daily on GitHub's cron and posts ONE issue; config = repo variables); NATIVE reminders (the app itself pinging you) are still absent — see "What we honestly lack" #2 |
 | Drills from own mistakes | blunder training | YES since 2026-12-04: `teacher drill` replays your own weak positions; `--stats` persists per-position solve rates across sessions with an all-time summary |
 | Game import from chess sites | Chess.com native | YES since 2026-12-04: `teacher import` (lichess + chesscom, `--since` filter; the only online step) |
 | Board/GUI | web UI with arrows | CLI + static HTML report + annotated PGN export since 2026-12-04 (`teacher report` self-contained with per-move lichess deep-links; `teacher export` writes ?!/?? glyphs + verified comments, opens in any GUI); hosted interactive GUI still absent |
@@ -86,7 +86,7 @@ and open-ended chat (deliberately excluded — see the strategy note).
 | Progress tracking | "Supercoach tracks your progress" | YES since 2026-12-04: `teacher trends` compares two batches (accuracy, weak/blunder rates, per-cause counts old -> new) |
 | Accuracy score | yes | YES since 2026-12-04: `teacher accuracy` uses Lichess's exact formula |
 | Offline / privacy | unknown (web service) | fully offline except the optional import; no account; no data leaves the machine; `--cache` keeps re-reviews at zero engine cost |
-| Explanation verifiability | LLM chat (no replayable proof) | every claim carries replayable evidence; detectors cross-checked vs independent re-implementations (355,279 checks, 0 disagreements) |
+| Explanation verifiability | LLM chat (no replayable proof) | deterministic, board-derived facts with replayable evidence — auditable by design, not generated coaching text; detector correctness is validated SEPARATELY (targeted tests, independent cross-checks 355,279 moves / 0 disagreements, human case review in progress) — reproducible does not mean strategically validated |
 | Price | free reports; coach behind $14/mo / $97/yr / lifetime | free (this repo), MIT-style openness, no server |
 
 ## What we honestly lack (ranked by user impact)
@@ -95,18 +95,21 @@ and open-ended chat (deliberately excluded — see the strategy note).
    HTML file (responsive, self-contained), but there is no hosted web
    app with arrows/moves like Froggy's site.  Deliberate trade: no
    server, no accounts, no data leaves the machine.
-2. **No reminder scheduling** — the plan exists; nothing pings you to do
-   it (the platform scheduler is unavailable to the agent; the CLI
-   prints the plan on demand).
+2. **No native reminders** — automated DELIVERY exists (GitHub Actions
+   posts the daily review issue), but the application itself never pings
+   you: no push/e-mail/app notification, nothing resurfaces the plan
+   inside a training session (the CLI prints the plan on demand).
 3. **No free-form Q&A** — "why not Nf3?" works, "what should my plan be?"
    does not (deliberate: no unprovable text).
 
 ## How to close the gaps — and outperform by margins
 
 The honest strategy is NOT to clone an LLM chat coach.  Our structural
-advantage is that **every claim we print is provable on the board**, while
-chat-coach answers are unprovable text.  Build the missing surfaces on top
-of that invariant:
+advantage is that **every claim we print is reproducible from the board**
+(reproducible is not the same as strategically validated: each detector's
+accuracy and usefulness are validated separately — targeted tests,
+independent cross-checks, human case review), while chat-coach answers
+are unprovable text.  Build the missing surfaces on top of that invariant:
 
 1. **Site import (small, do first).**  Lichess offers free PGN export APIs;
    Chess.com has a public games endpoint.  A `teacher import --site
