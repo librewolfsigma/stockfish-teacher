@@ -4,6 +4,28 @@ All notable changes to stockfish-teacher are documented here.  The format
 follows [Keep a Changelog](https://keepachangelog.com/) and the project
 versions [SemVer](https://semver.org/).
 
+## [0.6.0] - 2026-12-08
+
+### Added
+
+- **branch/variation labeling (the designed sidelines semantics)**:
+  `review --variations` reviews up to `--variations-limit` (default 8)
+  PGN sideline lines per game (earliest branches first) with the same
+  verified-explanation machinery as the mainline, via synthetic
+  header-FEN games — escalation guard, mate guards and verified
+  sentences all apply.  A sideline label describes the CANDIDATE move's
+  quality in that position, never the player's record: summary,
+  patterns, drill, accuracy, plan and trends stay mainline-only by
+  contract.  Shared prefixes hit the analysis cache; unreviewable lines
+  (impossible boards from malformed PGNs) are skipped with a printed
+  reason.  `--format json` and `--jobs>1` honestly refuse
+  `--variations`.
+- `export --variations`: candidate labels as `(variation)` comments and
+  NAG glyphs on the variation nodes (deduplicated per node; mainline
+  comments unchanged).
+- In-memory `AnalysisCache` gained a no-op `save()` so callers can hold
+  one cache object across mainline + variation reviews.
+
 ## [0.5.0] - 2026-12-08
 
 ### Added

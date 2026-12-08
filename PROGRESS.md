@@ -2336,3 +2336,51 @@ pipeline, deliberately honest about its scope:
   (verified by download).  Lesson pinned: after a tag force-move, check
   WHICH draft the publish picks, and verify released assets by
   downloading them, never by trusting the workflow badge.
+
+## S18 (2026-12-08): branch/variation labeling — the designed sidelines semantics (v0.6.0)
+
+The last honest open item after the second critique round: review kept
+walking `game.mainline()` only, and the KNOWN_LIMITS entry said
+"mainline-only is inherent until branch-labeling semantics are
+designed".  This round designs and ships those semantics:
+
+- SEMANTICS FIRST: a PGN sideline is a HYPOTHETICAL move — nobody
+  played it.  Its label describes the quality of the CANDIDATE move in
+  that position (same thresholds, same verified machinery), never the
+  player's record.  Sideline plies are excluded from accuracy, summary,
+  patterns, drill, plan and trends BY CONTRACT; only `review
+  --variations` text output and `export --variations` comments carry
+  them.
+- MECHANICS: each sideline root-to-leaf path (earliest branches first,
+  capped at --variations-limit, default 8) is replayed as a synthetic
+  header-FEN game (`SetUp`/`FEN` headers + `add_line`), so
+  `_review_game`'s whole machinery — escalation guard, mate guards,
+  verified sentences, the S16 invalid-position refusal — runs
+  unmodified.  Shared prefixes and transpositions hit the analysis
+  cache (one engine call per unique position; the CLI now holds one
+  cache object across mainline + variations — in-memory AnalysisCache
+  grew a no-op save() for that).
+- HONEST EDGES: `--format json` and `--jobs>1` REFUSE --variations
+  (silently ignoring the flag would be a lie; the versioned JSON schema
+  does not carry variation entries yet); malformed PGNs that parse with
+  errors can produce impossible variation boards — those lines are
+  skipped with a printed reason instead of crashing the review (the S16
+  ValueError guard caught them, the skip keeps the mainline report
+  alive).
+- EXPORT: candidate labels ride as `(variation)` comments + NAG glyphs
+  on the variation NODES only (from the branch point on), deduplicated
+  per node — lines share prefix nodes, and the first draft double-
+  commented 3.Bc4; caught by the round's own test.
+- Version 0.6.0 (new user-facing capability = minor bump).
+
+  Evidence: `545 passed, 4 skipped in 632.63s (0:10:32)` full SF19
+  suite on this exact tree (545 = 537 + 8 new variations tests); four
+  gates re-run green before the commit.
+
+  RELEASE NOTE (honest): the sandbox recycle scrubbed GH_TOKEN from
+  .env and deleted the git-ignored scripts/git_askpass.sh; no local
+  credential source remains (git history carries mentions, never
+  values; no ~/.git-credentials, no gh CLI, no env var).  This commit
+  and the v0.6.0 tag are therefore LOCAL ONLY until the token is
+  restored into .env and scripts/git_askpass.sh — push, CI, release
+  and publish follow the standard S-round procedure then.

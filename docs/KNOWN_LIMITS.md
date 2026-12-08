@@ -138,16 +138,29 @@ draw).  Mate lines stay exact 100/0; lines without wdl (old cache
 entries — the schema bump to 3 restarts caches once, deliberately — or
 engines without the option) fall back to the Lichess sigmoid unchanged.
 
-## PGN sidelines: preserved on export, not reviewed
+## PGN sidelines: hypothetical moves, labeled but never the player's record
 
 `export` re-serializes the full game tree, so annotated sidelines a
 player saved during the game survive annotation (pinned by a test; the
-second critique's StringExporter claim was false).  Review/accuracy
-still walk the mainline only (`game.mainline()`): labeling every
-branch would multiply engine time and make accuracy undefined.  Drill
-grading evaluates alternative candidate moves (win% band check), and
-hints 1-2 describe the engine's best move's verified consequences, but
-both also run inside the mainline.
+second critique's StringExporter claim was false).  Since v0.6.0 the
+sideline semantics are DESIGNED, not just absent: `review --variations`
+walks up to `--variations-limit` (default 8) sideline lines per game
+(earliest branches first) and labels every ply with the same verified
+machinery as the mainline — a sideline label describes the quality of
+the CANDIDATE move in that position, never the player's record.
+Shared prefixes and transpositions hit the analysis cache, so a branch
+point costs one extra engine call, not a re-analysis.  Honest
+boundaries: sideline plies are excluded from accuracy, summary,
+patterns, drill, plan and trends BY CONTRACT (a move nobody played
+must not change anyone's blunder rate); `--format json` and `--jobs`
+honestly refuse `--variations` (the JSON schema is versioned and does
+not carry variation entries yet); malformed PGNs that parse with
+errors can produce impossible variation boards — those lines are
+skipped with a printed reason instead of taking the review down.
+`export --variations` writes candidate labels as `(variation)`
+comments (and NAG glyphs) on the variation nodes only, deduplicated
+per node.  Drill grading still evaluates alternative candidate moves
+inside the mainline (win% band check).
 
 ## Invalid FENs are refused before the engine sees them
 

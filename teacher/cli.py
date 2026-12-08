@@ -89,8 +89,12 @@ def _review_with_cache(args: argparse.Namespace, engine: Engine,
     side filters and header consumers, and a second stdin read would not
     work."""
     pgn_text = _read_pgn_arg(args.pgn)
+    # always a real cache object (FileAnalysisCache persists to disk; an
+    # in-memory one just lives for this call): the caller reuses it for
+    # --variations, so positions shared with the mainline (branch points,
+    # transpositions) cost ONE engine call, not a re-analysis
     cache = (FileAnalysisCache(args.cache)
-             if getattr(args, "cache", None) else None)
+             if getattr(args, "cache", None) else AnalysisCache())
     # None = flag absent -> the config default; review_pgn_all's signature
     # does not accept None as "no limit" (a limit is REQUIRED).
     reviews = review_pgn_all(pgn_text, engine,
@@ -99,6 +103,31 @@ def _review_with_cache(args: argparse.Namespace, engine: Engine,
                                      or REVIEW_TIME_S),
                              depth=getattr(args, "depth", None))
     return reviews, cache, pgn_text
+
+
+def _variation_reviews(args: argparse.Namespace, pgn_text: str,
+                       engine: Engine, cache):
+    """Sideline reviews for every parsed game (only called when
+    --variations is on).  Same engine knobs as the mainline review;
+    positions shared with the mainline hit the same cache."""
+    import io
+    import chess.pgn
+
+    from .variations import review_variations
+    stream = io.StringIO(pgn_text)
+    out = []
+    while True:
+        game = chess.pgn.read_game(stream)
+        if game is None:
+            break
+        out.append(review_variations(game, engine, cache,
+                                     time_s=(getattr(args, "review_time",
+                                                     None) or REVIEW_TIME_S),
+                                     adaptive=getattr(args, "adaptive", False),
+                                     guard_on=True,
+                                     depth=getattr(args, "depth", None),
+                                     cap=getattr(args, "variations_limit", 8)))
+    return out
 
 
 def _filter_sides(reviews, args, pgn_text):
@@ -176,6 +205,20 @@ def _positive_int(text: str) -> int:
 
 def cmd_review(args: argparse.Namespace) -> int:
     from .jsonout import dumps, review_json
+    from .variations import format_variation_reviews
+
+    if getattr(args, "variations", False):
+        # honest refusals BEFORE any engine work: silently ignoring the
+        # flag (in json mode or parallel mode) would be a lie
+        if getattr(args, "format", "text") == "json":
+            print("teacher review: --variations is not part of the JSON "
+                  "schema yet; use the text report", file=sys.stderr)
+            return 1
+        jobs = getattr(args, "jobs", 1) or 1
+        if jobs > 1:
+            print("teacher review: --variations is not supported with "
+                  "--jobs yet; run without --jobs", file=sys.stderr)
+            return 1
 
     jobs = getattr(args, "jobs", 1) or 1
     if jobs > 1:
@@ -206,10 +249,14 @@ def cmd_review(args: argparse.Namespace) -> int:
         if getattr(args, "format", "text") == "json":
             print(dumps(review_json(reviews)))
             return 0
+        vrs = (_variation_reviews(args, pgn_text, engine, cache)
+               if getattr(args, "variations", False) else None)
         for i, entries in enumerate(reviews):
             if len(reviews) > 1:
                 print(f"=== Game {i + 1} of {len(reviews)} ===")
             print(format_report(entries))
+            if vrs is not None:
+                print(format_variation_reviews(vrs[i]))
     return 0
 
 
@@ -437,10 +484,13 @@ def cmd_summary(args: argparse.Namespace) -> int:
 def cmd_export(args: argparse.Namespace) -> int:
     with Engine() as engine:
         reviews, cache, pgn_text = _review_with_cache(args, engine)
+        vrs = (_variation_reviews(args, pgn_text, engine, cache)
+               if getattr(args, "variations", False) else None)
         if cache is not None:
             cache.save()
     reviews = _filter_sides(reviews, args, pgn_text)
-    size = export_to_file(reviews, pgn_text, args.out)
+    size = export_to_file(reviews, pgn_text, args.out,
+                          variation_reviews=vrs)
     print(f"wrote {args.out} ({size} bytes)")
     return 0
 
@@ -564,6 +614,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache (re-reviews of the "
                         "same games then skip the engine)")
+    p.add_argument("--variations", action="store_true",
+                   help="also review PGN sidelines: hypothetical moves "
+                        "labeled as candidate quality (never the player's "
+                        "record; summary/drill stay mainline-only)")
+    p.add_argument("--variations-limit", type=_positive_int, default=8,
+                   metavar="N",
+                   help="max sideline lines reviewed per game "
+                        "(default 8; earliest branches first)")
     _add_review_time(p)
     _add_engine_opts(p)
     p.set_defaults(func=cmd_review)
@@ -735,6 +793,13 @@ def build_parser() -> argparse.ArgumentParser:
                    help="output PGN path (default annotated.pgn)")
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")
+    p.add_argument("--variations", action="store_true",
+                   help="also annotate PGN sidelines (candidate-move "
+                        "labels as '(variation)' comments on the "
+                        "variation nodes)")
+    p.add_argument("--variations-limit", type=_positive_int, default=8,
+                   metavar="N",
+                   help="max sideline lines per game (default 8)")
     p.set_defaults(func=cmd_export)
 
     p = sub.add_parser("openings",

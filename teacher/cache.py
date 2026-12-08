@@ -43,6 +43,13 @@ class AnalysisCache:
         self.hits = 0
         self.misses = 0
 
+    def save(self) -> int:
+        """No-op: the in-memory cache has nothing to persist.  Callers
+        save whatever cache object they hold (FileAnalysisCache overrides
+        this with a real dump); the v0.6.0 --variations sharing made
+        holding an in-memory cache past one review normal."""
+        return 0
+
     @staticmethod
     def key_for(
         fen: str,

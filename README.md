@@ -128,6 +128,7 @@ cache lines and engines without the option keep the Lichess sigmoid.)
 
 ```bash
 teacher review game.pgn          # label every move, explain mistakes
+teacher review game.pgn --variations # + PGN sidelines as candidate-quality labels
 teacher review game.pgn --adaptive   # experimental: more time on tactical positions
 teacher why-not <fen> <move>     # "why is Nf3 not best here?"
 teacher threats <fen>            # what does the opponent threaten?
