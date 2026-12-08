@@ -108,8 +108,12 @@ def test_http_smoke_startpos_and_errors(engine) -> None:
         assert code == 200 and data["legal"] is False
         code, data = _get(base + "/api/nope")
         assert code == 404
-        # the engine is untouched by all of the above
-        assert engine.identity() == "Stockfish 19"
+        # the engine is untouched by all of the above: still identified,
+        # still answering (CI runs 17.1, the sandbox 19 — the contract is
+        # "survived", not "is a particular build")
+        assert engine.identity() not in ("", "unstarted-engine")
+        move = engine.best_move(chess.Board(), time_s=0.3)
+        assert move in chess.Board().legal_moves
     finally:
         httpd.shutdown()
         httpd.server_close()
