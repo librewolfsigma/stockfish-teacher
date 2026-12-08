@@ -7,7 +7,7 @@ from teacher.engine import Engine
 from teacher.hints import hint
 
 SCHOLAR_FEN = "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4"
-PINNED_FEN = "2r5/8/8/8/8/2N5/1P6/2K5 w - - 0 1"  # Nc3 pinned to Kc1 by Rc8 (b2 defends it)
+PINNED_FEN = "2r1k3/8/8/8/8/2N5/1P6/2K5 w - - 0 1"  # Nc3 pinned to Kc1 by Rc8 (b2 defends it); black king f8 -- a kingless FEN crashed the engine once hints went engine-backed (v0.3.0 lesson)
 
 
 def test_level1_names_the_theme(engine: Engine) -> None:
@@ -18,7 +18,11 @@ def test_level1_pin_theme(engine: Engine) -> None:
     board = chess.Board(PINNED_FEN)
     assert board.is_pinned(chess.WHITE, chess.C3)
     answer = hint(PINNED_FEN, 1, engine)
-    assert answer == "Theme: a pin."
+    # v0.3.0: hints are causal -- the engine's best move (Kd2) is about
+    # the pawn-shield gap, not about the static pin, so the hint names
+    # what the best move actually uses (the old hint named the pin from
+    # static board facts alone, engine-blind)
+    assert answer == "Theme: the pawn shield."
 
 
 def test_level2_names_the_area(engine: Engine) -> None:

@@ -20,7 +20,11 @@ import os
 import chess
 from dataclasses import dataclass
 
-from .explain import ReviewEntry
+from .classify import line_win_percent
+from .config import DRILL_CHECK_TIME_S, WIN_PCT_THRESHOLDS
+from .engine import Engine
+from .cache import AnalysisCache
+from .explain import ReviewEntry, analyse_cached
 
 QUIT_WORDS = {"q", "quit", "exit"}
 SKIP_WORDS = {"s", "skip"}
@@ -38,6 +42,7 @@ class Drill:
     explanation: str
     move_number: int
     is_black: bool
+    best_win_pct: float | None = None  # the best line's win% for the mover
 
 
 # --labels accepts these two special values: they select by the review's
@@ -92,6 +97,7 @@ def build_drills(
             explanation=entry.what_happened[0] if entry.what_happened else "",
             move_number=entry.move_number,
             is_black=entry.is_black,
+            best_win_pct=entry.classification.win_pct_before,
         ))
     return drills
 
@@ -117,9 +123,12 @@ def queue_report(games: list[list[ReviewEntry]],
     return "\n".join(lines)
 
 
-def ask_once(drill: Drill, reply_text: str) -> tuple[bool, str]:
+def ask_once(drill: Drill, reply_text: str,
+             engine: Engine | None = None,
+             cache: AnalysisCache | None = None) -> tuple[bool, str]:
     """Check one answer; (correct, feedback).  Unparsable input is a retry,
-    not a verdict."""
+    not a verdict.  With an engine, a non-best answer is graded by its own
+    quick evaluation: an alternative winning move counts as correct."""
     board = chess.Board(drill.fen_before)
     move: chess.Move | None = None
     try:
@@ -138,6 +147,26 @@ def ask_once(drill: Drill, reply_text: str) -> tuple[bool, str]:
         return False, "no engine best move was stored for this drill"
     if move.uci() == drill.best_uci:
         return True, f"Correct -- {drill.best_san} is what the engine prefers."
+    if engine is not None and drill.best_win_pct is not None:
+        # the candidate differs from the stored best move: a quick eval of
+        # the position AFTER it decides (exact-string grading wrongly
+        # failed equally winning alternatives -- a second mate in 2, an
+        # equally winning trade)
+        mover = board.turn
+        candidate_san = board.san(move)
+        board.push(move)
+        after = analyse_cached(engine, cache, board,
+                               time_s=DRILL_CHECK_TIME_S)
+        try:
+            candidate_pct = line_win_percent(after.lines[0], mover)
+        except (ZeroDivisionError, ValueError):
+            candidate_pct = None
+        if candidate_pct is not None \
+                and drill.best_win_pct - candidate_pct < WIN_PCT_THRESHOLDS["good"]:
+            return True, (f"Correct -- {candidate_san} also stays "
+                          f"winning (win chance {candidate_pct:.0f}% vs "
+                          f"the best line's {drill.best_win_pct:.0f}%), "
+                          "accepted.")
     return False, (f"Not this one. Better: {drill.best_san} -- "
                    f"{drill.explanation}".rstrip())
 
@@ -197,6 +226,8 @@ def run_session(
     reply=input,
     say=print,
     stats_path: str | None = None,
+    engine: Engine | None = None,
+    cache: AnalysisCache | None = None,
 ) -> str:
     """Run the drills interactively; returns "correct/asked".  With
     stats_path, per-position results are merged into that file and an
@@ -238,7 +269,8 @@ def run_session(
                 break
             drill_asked += 1
             asked += 1
-            is_correct, feedback = ask_once(drill, text)
+            is_correct, feedback = ask_once(drill, text, engine=engine,
+                                            cache=cache)
             say(feedback)
             if is_correct:
                 correct += 1

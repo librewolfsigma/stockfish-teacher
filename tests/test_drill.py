@@ -66,6 +66,8 @@ def test_build_drills_filters_by_label_and_drops_engineless() -> None:
     class FakeCls:
         def __init__(self, label):
             self.label = label
+            self.win_pct_before = 80.0  # v0.3.0: drills store the best
+            # line's win% so alternative winning answers can grade
 
     class FakeEntry:
         def __init__(self, label, fen, best):

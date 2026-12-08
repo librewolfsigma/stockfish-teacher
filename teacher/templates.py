@@ -32,9 +32,12 @@ def _side_words(fact: Fact, perspective: chess.Color) -> tuple[str, str]:
 
 def _hanging_extra(fact: Fact, perspective: chess.Color) -> dict:
     n = fact.data["defender_count"]
-    defended = "undefended" if n == 0 else f"defended by only {n} piece(s)"
+    defended = ("undefended" if n == 0
+                else f"defended by only {n} piece{'s' if n != 1 else ''}")
+    attackers = fact.data["attacker_squares"]
     return {
-        "attackers": _join(fact.data["attacker_squares"]),
+        "attackers": _join(attackers),
+        "piece_word": "piece" if len(attackers) == 1 else "pieces",
         "defended_state": defended,
     }
 
@@ -95,10 +98,15 @@ def _material_balance_extra(fact: Fact, perspective: chess.Color) -> dict:
     if perspective == chess.BLACK:
         diff = -diff
     points = abs(diff) / 100
+    unit = "point" if points == 1 else "points"
     # the balance fact is about the reviewing side, whoever that is
-    return {"verb": "up" if diff > 0 else "down", "points": f"{points:g}",
-            "unit": "point" if points == 1 else "points",
-            "side_name": COLOR_NAMES[perspective]}
+    if diff == 0:
+        # "down 0 points of material" on an equal board was nonsense
+        return {"side_name": COLOR_NAMES[perspective],
+                "material_clause": "level in material"}
+    verb = "up" if diff > 0 else "down"
+    return {"side_name": COLOR_NAMES[perspective],
+            "material_clause": f"{verb} {points:g} {unit} of material"}
 
 
 def _open_file_extra(fact: Fact, perspective: chess.Color) -> dict:
@@ -126,7 +134,7 @@ def _pawn_shield_extra(fact: Fact, perspective: chess.Color) -> dict:
 
 
 KIND_TEMPLATES: dict[str, str] = {
-    "hanging": "{side_poss} {piece} on {square} is attacked by the piece(s) on {attackers} and is {defended_state}.",
+    "hanging": "{side_poss} {piece} on {square} is attacked by the {piece_word} on {attackers} and is {defended_state}.",
     # --- S3 structure facts (teacher.features.structure) ---------------------
     "trade_quality": ("it trades the {attacker} for the {victim} "
                       "({reply_san})."),
@@ -158,7 +166,7 @@ KIND_TEMPLATES: dict[str, str] = {
     "trapped": "{side_poss} {piece} on {square} is trapped: {escape_count} legal move(s) and none of them is safe.",
     "material_change": "{side_name} {verb} {points} {unit} of material{detail}.",
     "material_change_equal": "It is an equal trade{detail} - no material changes hands overall.",
-    "material_balance": "{side_name} is {verb} {points} {unit} of material.",
+    "material_balance": "{side_name} is {material_clause}.",
     "back_rank_weakness": "{side_poss} king has no safe square to escape to while the enemy rook or queen on {enemy_heavy} eyes the back rank.",
     "missing_pawn_shield": "{side_poss} king is missing its pawn shield on {missing}.",
     "open_file_near_king": "The {file}-file is {openness} near {side_poss} king, and the enemy rook or queen on {heavy} is on it.",
@@ -284,7 +292,7 @@ REVIEW_TAIL = ("Next step: run `teacher drill imported_games.pgn --labels "
 # hanging material (both verified by facts the detectors already produce).
 # This sentence leads "What happened", before any structural fact.
 MISSED_BEST_MATE = "You missed that you had mate in one ({san})"
-MISSED_HANGING = "You missed that you could win the {piece} on {square}, which is hanging"
+MISSED_HANGING = "You missed that you could win the {piece} on {square}, which is hanging."
 
 # --- positional reasons for quiet best moves ------------------------------
 # Fact kinds produced by features.positional; sentences are spec-fixed.

@@ -2,8 +2,9 @@
 
 Everything a user may want to tune lives here: how to find the Stockfish
 binary, default engine limits, and the win%-loss thresholds used to label
-moves.  The thresholds below are PLACEHOLDERS chosen as a starting point
-(5 / 10 / 20 / 30 win%-points); tune them after looking at real reviews.
+moves.  Since round 1 (item B3) the weak-move thresholds are Lichess-
+aligned (3 / 5 / 10 / 15 win%-points); the split inside the "best/good"
+band (3 vs 5) is the one remaining arbitrary boundary.
 """
 from __future__ import annotations
 
@@ -40,6 +41,9 @@ DEEP_MULTI_PV = 3
 REVIEW_MULTI_PV = 1
 PLAY_TIME_S = 0.5     # opponent thinking time in play mode
 HINT_TIME_S = 1.5     # level-3 hint reveals the engine's move
+DRILL_CHECK_TIME_S = 1.0  # quick eval of a drill answer that is not the
+                      # stored best move: accepts alternatives that stay
+                      # inside the "good" band (drop < LABELS["good"])
 
 # --- adaptive analysis time (opt-in, experimental) ---------------------------
 # When enabled (review_pgn(..., adaptive=True) or `review --adaptive`),
@@ -88,9 +92,10 @@ PIECE_VALUES: dict[int, int] = {
 
 # --- positional reasons for quiet moves -------------------------------------
 # MOBILITY_GAIN_MIN is a PLACEHOLDER chosen as a starting point: a piece is
-# quoted as "improving" only when it gains this many ATTACKED squares
-# (attacks_mask minus own pieces — not legal mobility; the wording must
-# match, see templates.py "mobility_gain").
+# quoted as "improving" only when it gains this many LEGAL destination
+# squares (pins and checks constrain the count; features/positional.py
+# _legal_destinations is the single implementation, KNOWN_LIMITS.md
+# documents the rule).
 # The rank constants are the spec-fixed detector definitions (outposts live
 # on relative rank 5-7; passed-pawn pushes are quoted from relative rank 5)
 # and are kept here so they are easy to find and tune later.

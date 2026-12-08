@@ -21,7 +21,7 @@ from .config import PLAY_TIME_S, REVIEW_TIME_S
 from .cache import AnalysisCache
 from .engine import Engine
 from .explain import analyse_cached, classify_move
-from .features import DANGER_KINDS, collect_facts, sort_facts
+from .features import DANGER_KINDS, collect_facts, is_danger_for, sort_facts
 from .maia import DEFAULT_MAIA_ELO, MaiaEngine
 from .templates import render_fact
 
@@ -67,7 +67,7 @@ def comment_on_move(
     relevant = [
         f for f in facts
         if (f.side == color)  # opponent's chances (hanging opponent pieces, their forks...)
-        or (f.kind in DANGER_KINDS and f.side == player)  # the player's dangers
+        or is_danger_for(f, player)  # the player's dangers, per-kind side rules
     ]
     ordered = sort_facts(relevant)
     parts = [f"{san} ({classification.label})"]

@@ -27,7 +27,7 @@ logging.getLogger("chess").setLevel(logging.ERROR)
 
 from .accuracy import accuracy_report
 from .bestmove import DEFAULT_DEPTH, bestmove_text
-from .config import find_stockfish, REVIEW_TIME_S
+from .config import find_stockfish, DEFAULT_HASH_MB, REVIEW_TIME_S
 from .cache import AnalysisCache
 from .doctor import package_version, run as doctor_run
 from .drill import build_drills, queue_report, run_session
@@ -83,16 +83,94 @@ def _review_with_cache(args: argparse.Namespace, engine: Engine,
                        adaptive: bool = False):
     """Review the PGN named by args, honoring --cache (a persistent JSON
     cache: re-reviewing the same games makes zero engine calls) and
-    --review-time (per-position engine time; None = config default)."""
+    --review-time (per-position engine time; None = config default).
+    Returns (reviews, cache, pgn_text) -- the text is needed again by the
+    side filters and header consumers, and a second stdin read would not
+    work."""
+    pgn_text = _read_pgn_arg(args.pgn)
     cache = (FileAnalysisCache(args.cache)
              if getattr(args, "cache", None) else None)
     # None = flag absent -> the config default; review_pgn_all's signature
     # does not accept None as "no limit" (a limit is REQUIRED).
-    reviews = review_pgn_all(_read_pgn_arg(args.pgn), engine,
+    reviews = review_pgn_all(pgn_text, engine,
                              cache=cache, adaptive=adaptive,
                              time_s=(getattr(args, "review_time", None)
-                                     or REVIEW_TIME_S))
-    return reviews, cache
+                                     or REVIEW_TIME_S),
+                             depth=getattr(args, "depth", None))
+    return reviews, cache, pgn_text
+
+
+def _filter_sides(reviews, args, pgn_text):
+    """--player NAME keeps only the games NAME played (header match,
+    case-insensitive); --color white|black keeps only that side's
+    reviewed moves.  Without the flags both sides are kept -- the
+    historical default, which mixes the two players' accuracies and can
+    put the OPPONENT's weak moves into drill queues (fixed in v0.3.0)."""
+    player = getattr(args, "player", None)
+    color_arg = getattr(args, "color", None)
+    if player:
+        wanted = player.strip().lower()
+        try:
+            headers = read_game_headers_from_text(pgn_text)
+        except (OSError, ValueError):
+            headers = []
+        keep = [i for i, h in enumerate(headers)
+                if wanted in (str(h.get("White", "")).lower(),
+                              str(h.get("Black", "")).lower())]
+        if not keep:
+            raise SystemExit(f"--player {player!r} matches no game in "
+                             "this PGN (headers carry the names)")
+        if len(keep) < len(reviews):
+            reviews = [reviews[i] for i in keep if i < len(reviews)]
+    if color_arg:
+        want = chess.WHITE if color_arg.lower() in ("w", "white") \
+            else chess.BLACK
+        reviews = [[e for e in game if e.color == want] for game in reviews]
+    return reviews
+
+
+def _add_side_filters(p: argparse.ArgumentParser) -> None:
+    """Attach --player/--color (whose mistakes are analyzed?)."""
+    p.add_argument("--player", default=None, metavar="NAME",
+                   help="analyze only the games this player took part in "
+                        "(matched against the PGN's White/Black headers)")
+    p.add_argument("--color", default=None,
+                   choices=("white", "black", "w", "b"),
+                   help="analyze only this side's moves (default: both "
+                        "sides are mixed together)")
+
+
+def _add_engine_opts(p: argparse.ArgumentParser) -> None:
+    """Attach --threads/--hash/--depth: direct control of the engine
+    hardware budget (the wall-clock default stays 0.4 s x 2 threads)."""
+    p.add_argument("--threads", type=_positive_int, default=None, metavar="N",
+                   help="Stockfish threads (default 2)")
+    p.add_argument("--hash", type=_positive_int, default=None, metavar="MB",
+                   help="Stockfish hash size in MB (default "
+                        f"{DEFAULT_HASH_MB})")
+    p.add_argument("--depth", type=_positive_int, default=None, metavar="D",
+                   help="fixed depth per position instead of a wall-clock "
+                        "budget (hardware-independent labels; the cache "
+                        "key carries the depth)")
+
+
+def _engine_kwargs(args: argparse.Namespace) -> dict:
+    kwargs: dict = {}
+    if getattr(args, "threads", None):
+        kwargs["threads"] = args.threads
+    if getattr(args, "hash", None):
+        kwargs["hash_mb"] = args.hash
+    return kwargs
+
+
+def _positive_int(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not an integer: {text!r}") from None
+    if value <= 0:
+        raise argparse.ArgumentTypeError(f"must be > 0 (got {text})")
+    return value
 
 
 def cmd_review(args: argparse.Namespace) -> int:
@@ -107,7 +185,8 @@ def cmd_review(args: argparse.Namespace) -> int:
         reviews = review_many(_read_pgn_arg(args.pgn), Engine, jobs=jobs,
                               cache=cache, adaptive=args.adaptive,
                               time_s=(getattr(args, "review_time", None)
-                                      or REVIEW_TIME_S))
+                                      or REVIEW_TIME_S),
+                              depth=getattr(args, "depth", None))
         if cache is not None:
             cache.save()
         if getattr(args, "format", "text") == "json":
@@ -118,9 +197,9 @@ def cmd_review(args: argparse.Namespace) -> int:
                 print(f"=== Game {i + 1} of {len(reviews)} ===")
             print(format_report(entries))
         return 0
-    with Engine() as engine:
-        reviews, cache = _review_with_cache(args, engine,
-                                            adaptive=args.adaptive)
+    with Engine(**_engine_kwargs(args)) as engine:
+        reviews, cache, pgn_text = _review_with_cache(args, engine,
+                                                      adaptive=args.adaptive)
         if cache is not None:
             cache.save()
         if getattr(args, "format", "text") == "json":
@@ -179,9 +258,10 @@ def cmd_import(args: argparse.Namespace) -> int:
 
 def cmd_patterns(args: argparse.Namespace) -> int:
     with Engine() as engine:
-        reviews, cache = _review_with_cache(args, engine)
+        reviews, cache, pgn_text = _review_with_cache(args, engine)
         if cache is not None:
             cache.save()
+    reviews = _filter_sides(reviews, args, pgn_text)
     print(pattern_report(reviews))
     return 0
 
@@ -189,19 +269,25 @@ def cmd_patterns(args: argparse.Namespace) -> int:
 def cmd_drill(args: argparse.Namespace) -> int:
     labels = tuple(x.strip() for x in args.labels.split(",") if x.strip())
     with Engine() as engine:
-        reviews, cache = _review_with_cache(args, engine)
+        reviews, cache, pgn_text = _review_with_cache(args, engine)
         if cache is not None:
             cache.save()
-    drills = [d for entries in reviews for d in build_drills(entries, labels)]
-    run_session(drills, stats_path=args.stats)
+        reviews = _filter_sides(reviews, args, pgn_text)
+        drills = [d for entries in reviews
+                  for d in build_drills(entries, labels)]
+        # the session runs INSIDE the engine context: alternative-answer
+        # grading evaluates the candidate with this engine
+        run_session(drills, stats_path=args.stats, engine=engine,
+                    cache=cache)
     return 0
 
 
 def cmd_accuracy(args: argparse.Namespace) -> int:
     with Engine() as engine:
-        reviews, cache = _review_with_cache(args, engine)
+        reviews, cache, pgn_text = _review_with_cache(args, engine)
         if cache is not None:
             cache.save()
+    reviews = _filter_sides(reviews, args, pgn_text)
     print(accuracy_report(reviews))
     return 0
 
@@ -243,8 +329,8 @@ def _explorer_for_games(reviews, ratings, speeds, limit):
 
 
 def cmd_report(args: argparse.Namespace) -> int:
-    with Engine() as engine:
-        reviews, cache = _review_with_cache(
+    with Engine(**_engine_kwargs(args)) as engine:
+        reviews, cache, pgn_text = _review_with_cache(
             args, engine, adaptive=getattr(args, "adaptive", False))
         if cache is not None:
             cache.save()
@@ -253,12 +339,12 @@ def cmd_report(args: argparse.Namespace) -> int:
     # same text is walked once for %clk comments (clock cards are embedded
     # only when the PGN really carries them).
     try:
-        pgn_text = _read_pgn_arg(args.pgn)
         headers = read_game_headers_from_text(pgn_text)
         clocks_per_game = read_game_clocks_from_text(pgn_text)
     except (OSError, ValueError):
         headers = None
         clocks_per_game = None
+    reviews = _filter_sides(reviews, args, pgn_text)
     humans_per_game = None
     if getattr(args, "explorer", False):
         ratings = _parse_ratings(getattr(args, "ratings", "1400"))
@@ -290,9 +376,10 @@ def cmd_explorer(args: argparse.Namespace) -> int:
     """CLI table of what humans at a chosen rating play in the reviewed
     weak-move positions (Lichess explorer; offline prints an honest note)."""
     with Engine() as engine:
-        reviews, cache = _review_with_cache(args, engine)
+        reviews, cache, pgn_text = _review_with_cache(args, engine)
         if cache is not None:
             cache.save()
+    reviews = _filter_sides(reviews, args, pgn_text)
     ratings = _parse_ratings(args.ratings)
     speeds = tuple(s.strip() for s in args.speeds.split(","))
     fens: list[str] = []
@@ -308,9 +395,10 @@ def cmd_explorer(args: argparse.Namespace) -> int:
 
 def cmd_plan(args: argparse.Namespace) -> int:
     with Engine() as engine:
-        reviews, cache = _review_with_cache(args, engine)
+        reviews, cache, pgn_text = _review_with_cache(args, engine)
         if cache is not None:
             cache.save()
+    reviews = _filter_sides(reviews, args, pgn_text)
     print(plan_text(reviews))
     return 0
 
@@ -319,9 +407,10 @@ def cmd_summary(args: argparse.Namespace) -> int:
     from .jsonout import dumps, summary_json
 
     with Engine() as engine:
-        reviews, cache = _review_with_cache(args, engine)
+        reviews, cache, pgn_text = _review_with_cache(args, engine)
         if cache is not None:
             cache.save()
+    reviews = _filter_sides(reviews, args, pgn_text)
     if getattr(args, "format", "text") == "json":
         print(dumps(summary_json(reviews)))
         return 0
@@ -331,10 +420,10 @@ def cmd_summary(args: argparse.Namespace) -> int:
 
 def cmd_export(args: argparse.Namespace) -> int:
     with Engine() as engine:
-        reviews, cache = _review_with_cache(args, engine)
+        reviews, cache, pgn_text = _review_with_cache(args, engine)
         if cache is not None:
             cache.save()
-    pgn_text = _read_pgn_arg(args.pgn)
+    reviews = _filter_sides(reviews, args, pgn_text)
     size = export_to_file(reviews, pgn_text, args.out)
     print(f"wrote {args.out} ({size} bytes)")
     return 0
@@ -443,6 +532,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="persistent JSON analysis cache (re-reviews of the "
                         "same games then skip the engine)")
     _add_review_time(p)
+    _add_engine_opts(p)
     p.set_defaults(func=cmd_review)
 
     p = sub.add_parser(
@@ -506,6 +596,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="persistent JSON analysis cache (re-reviews of the "
                         "same games then skip the engine)")
     _add_review_time(p)
+    _add_side_filters(p)
     p.set_defaults(func=cmd_patterns)
 
     p = sub.add_parser("drill",
@@ -523,6 +614,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="persist solve rates per position and print an "
                         "all-time summary (e.g. drill_stats.json)")
     _add_review_time(p)
+    _add_side_filters(p)
     p.set_defaults(func=cmd_drill)
 
     p = sub.add_parser("accuracy",
@@ -531,6 +623,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")
     _add_review_time(p)
+    _add_side_filters(p)
     p.set_defaults(func=cmd_accuracy)
 
     p = sub.add_parser("report",
@@ -559,6 +652,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="experimental: spend more time on tactically loaded "
                         "positions (3x the review time)")
     _add_review_time(p)
+    _add_engine_opts(p)
+    _add_side_filters(p)
     p.set_defaults(func=cmd_report)
 
     p = sub.add_parser("explorer",
@@ -574,6 +669,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="explorer time controls (default blitz,rapid)")
     p.add_argument("--limit", type=int, default=12, metavar="N",
                    help="max positions per game (default 12)")
+    _add_side_filters(p)
     p.set_defaults(func=cmd_explorer)
 
     p = sub.add_parser("plan",
@@ -582,6 +678,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")
     _add_review_time(p)
+    _add_side_filters(p)
     p.set_defaults(func=cmd_plan)
 
     p = sub.add_parser("summary",
@@ -594,6 +691,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")
     _add_review_time(p)
+    _add_side_filters(p)
     p.set_defaults(func=cmd_summary)
 
     p = sub.add_parser("export",

@@ -140,7 +140,7 @@ teacher accuracy games.pgn       # Lichess-formula accuracy score
 teacher plan games.pgn           # 15-minute training plan from the review data
 teacher summary games.pgn        # one-page overview: labels, accuracy, weakest game
 teacher export games.pgn -o annotated.pgn  # reviewed games as annotated PGN (?!/?? + comments)
-teacher openings games.pgn       # opening of every game from a built-in ECO table (no engine)
+teacher openings games.pgn       # opening of every game from the bundled ECO tables (~3.7k lines, CC0; no engine)
 teacher trends last_month.pgn this_month.pgn  # are you improving? accuracy/rates/causes
 teacher report games.pgn -o out.html  # self-contained HTML report with an interactive step-through board
 teacher report games.pgn -o out.html --explorer  # + baked-in human-move shares (Lichess explorer; fails open offline)
@@ -202,7 +202,19 @@ Follow-up questions work too — real output of
 (Scholar's setup, black to move, asking about Nf3):
 
 ```text
-Nf3 would be a blunder: your win chance falls from 100% to 3%. Nf3: it develops the knight from g1. Stockfish answers 4...Nxh5 5. Nc3 Nf4 6. d4. White threatens mate in one with Qxf7# (if you do nothing). Your pawn on e4 is attacked by the piece(s) on f6 and is undefended. You lose 9 points of material (a queen). You had a forced mate in 1 and would let it slip. Better: Qxf7# because it mates in one (Qxf7#)
+Nf3 would be a blunder: your win chance falls from 100% to 3%. Nf3: it develops the knight from g1. Stockfish answers 4...Nxh5 5. Nc3 Nf4 6. d4. White threatens mate in one with Qxf7# (if you do nothing). Your pawn on e4 is attacked by the piece on f6 and is undefended. You lose 9 points of material (a queen). You had a forced mate in 1 and would let it slip. Better: Qxf7# because it mates in one (Qxf7#)
+```
+
+Whose mistakes, how deep, whose hardware — three groups of flags every
+stats-bearing command accepts:
+
+```bash
+teacher accuracy games.pgn --player you --color white   # YOUR moves only
+teacher drill games.pgn --color black                   # never drill the opponent's blunders
+teacher report games.pgn --player you -o mine.html      # filter games by header name
+teacher review games.pgn --threads 4 --hash 512         # engine hardware budget
+teacher review games.pgn --depth 18                     # fixed depth instead of wall-clock (hardware-independent labels; deeper = slower)
+teacher report games.pgn --review-time 2                # deeper wall-clock budget (see "Analysis depth")
 ```
 
 ## Play against Maia (optional, human-like opponent)

@@ -278,10 +278,12 @@ def review_pgn(
     time_s: float = REVIEW_TIME_S,
     adaptive: bool = False,
     guard_on: bool = True,
+    depth: int | None = None,
 ) -> list[ReviewEntry]:
     """Label every move of the first game in `pgn_text` and explain mistakes."""
     return review_pgn_all(pgn_text, engine, cache=cache, time_s=time_s,
-                          adaptive=adaptive, guard_on=guard_on)[0]
+                          adaptive=adaptive, guard_on=guard_on,
+                          depth=depth)[0]
 
 
 def review_pgn_all(
@@ -291,6 +293,7 @@ def review_pgn_all(
     time_s: float = REVIEW_TIME_S,
     adaptive: bool = False,
     guard_on: bool = True,
+    depth: int | None = None,
 ) -> list[list[ReviewEntry]]:
     """Label every move of EVERY game in `pgn_text`, one entry list per game
     (a PGN file may contain many games).  Raises ValueError when the text
@@ -303,7 +306,8 @@ def review_pgn_all(
         if game is None:
             break
         reviews.append(_review_game(game, engine, cache, time_s=time_s,
-                                    adaptive=adaptive, guard_on=guard_on))
+                                    adaptive=adaptive, guard_on=guard_on,
+                                    depth=depth))
     if not reviews:
         raise ValueError("no game found in PGN text")
     if not any(reviews):
@@ -322,6 +326,7 @@ def _review_game(
     time_s: float,
     adaptive: bool = False,
     guard_on: bool = True,
+    depth: int | None = None,
 ) -> list[ReviewEntry]:
     """Label every move of one already-parsed game and explain mistakes."""
     board = game.board()
@@ -332,7 +337,8 @@ def _review_game(
         board_before = board.copy(stack=False)
         facts_before = collect_facts(board)
         before = analyse_cached(engine, cache, board,
-                                time_s=_analysis_time(facts_before, time_s, adaptive))
+                                time_s=_analysis_time(facts_before, time_s, adaptive),
+                                depth=depth)
         san = board.san(move)
         color = board.turn
         move_number = board.fullmove_number
@@ -354,7 +360,8 @@ def _review_game(
         # matches and each position costs exactly ONE engine call
         after = analyse_cached(
             engine, cache, board,
-            time_s=_analysis_time(collect_facts(board), time_s, adaptive))
+            time_s=_analysis_time(collect_facts(board), time_s, adaptive),
+            depth=depth)
         classification = classify_move(move, best_line, after.lines[0], color,
                                        board_after=board)
         escalated = False
@@ -453,7 +460,6 @@ def _fill_block(
     if entry.classification.label in FULL_BLOCK_LABELS:
         shown = refutation.moves[:6]
         if shown:
-            shown = refutation.moves[:6]
             line_san = board_after.variation_san(shown)
             before_pct = entry.classification.win_pct_before
             after_pct = entry.classification.win_pct_after

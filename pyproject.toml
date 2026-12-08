@@ -40,8 +40,13 @@ testpaths = ["tests"]
 [tool.setuptools]
 packages = ["teacher", "teacher.features"]
 
+[tool.setuptools.package-data]
+# the bundled CC0 ECO tables ship inside the wheel and the sdist
+# (teacher/openings.py falls back to its built-in BOOK when absent)
+teacher = ["data/openings/*.tsv", "data/openings/README.md"]
+
 [tool.setuptools.dynamic]
-# resolves statically from teacher/__init__.py -> __version__ (0.2.1);
+# resolves statically from teacher/__init__.py (the single version source);
 # without this mapping setuptools silently builds as 0.0.0 (release blocker
 # caught by the round-4 build+twine pass, regression-tested in test_packaging)
 version = { attr = "teacher.__version__" }

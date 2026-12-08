@@ -12,7 +12,8 @@ from .config import DEEP_MULTI_PV, DEEP_TIME_S
 from .cache import AnalysisCache
 from .classify import classify_move
 from .engine import Engine
-from .explain import _best_move_reason, analyse_cached
+from .explain import (_best_move_reason, analyse_cached, causal_squares,
+                      fact_is_causal)
 from .features import DANGER_KINDS, collect_facts, sort_facts
 from .features.positional import positional_reasons
 from .templates import BETTER, render_fact, render_positional_reason
@@ -69,9 +70,25 @@ def _analyse_position(engine: Engine, cache: AnalysisCache | None, board: chess.
     return analyse_cached(engine, cache, board, time_s=DEEP_TIME_S, depth=None, multipv=DEEP_MULTI_PV)
 
 
-def _danger_sentences(facts: list[Fact], perspective: chess.Color, limit: int = 2) -> list[str]:
-    dangers = sort_facts(f for f in facts if f.kind in DANGER_KINDS and f.side == perspective)
-    return [render_fact(f, perspective) for f in dangers[:limit]]
+def _article(word: str) -> str:
+    """"an" before a vowel sound (an inaccuracy), "a" otherwise."""
+    return "an " if word[:1].lower() in "aeiou" else "a "
+
+
+def _danger_sentences(facts: list[Fact], perspective: chess.Color,
+                      limit: int = 2,
+                      relevant: set[int] | None = None) -> list[str]:
+    """Danger sentences for `perspective`.  When `relevant` is given (the
+    why-not flow), only causally relevant dangers are quoted — the shared
+    fact_is_causal rule, so a danger the asked move neither caused nor
+    touched does not masquerade as a reason against the move.  The
+    threats flow passes None: board-wide dangers ARE the answer there."""
+    dangers = [f for f in facts if f.kind in DANGER_KINDS
+               and f.side == perspective]
+    if relevant is not None:
+        dangers = [f for f in dangers if fact_is_causal(f, relevant)]
+    ordered = sort_facts(dangers)
+    return [render_fact(f, perspective) for f in ordered[:limit]]
 
 
 def _asked_move_sentence(board: chess.Board, san: str, move: chess.Move) -> str | None:
@@ -111,7 +128,8 @@ def why_not(fen: str, move_str: str, engine: Engine, cache: AnalysisCache | None
                                    board_after=board)
     facts_after = collect_facts(board, line=after.lines[0])
 
-    parts = [f"{san} would be a {classification.label}: "
+    parts = [f"{san} would be {_article(classification.label)}"
+             f"{classification.label}: "
              f"your win chance falls from {classification.win_pct_before:.0f}% "
              f"to {classification.win_pct_after:.0f}%."]
     if asked_sentence is not None:
@@ -119,7 +137,9 @@ def why_not(fen: str, move_str: str, engine: Engine, cache: AnalysisCache | None
     refutation = after.lines[0]
     if refutation.moves:
         parts.append(f"Stockfish answers {board.variation_san(refutation.moves[:4])}.")
-    parts += _danger_sentences(facts_after, color)
+    relevant = causal_squares(move, refutation.moves[0]
+                              if refutation.moves else None)
+    parts += _danger_sentences(facts_after, color, relevant=relevant)
     losing = [f for f in facts_after if f.kind == "material_change" and f.side != color]
     if losing:
         parts.append(render_fact(losing[0], color))
@@ -149,6 +169,13 @@ def threats(fen: str, engine: Engine, cache: AnalysisCache | None = None) -> str
     color = board.turn
     if board.is_game_over():
         return "The game is over in this position."
+    if board.is_check():
+        # The null-move pass below is meaningless from a check: the only
+        # "threat" is the reply to the check itself, and features/tactics
+        # guards the same way.  The engine tolerates a null move out of
+        # check, but the answer would describe a fantasy position.
+        return ("You are in check: address the check first.  The "
+                "threats question assumes a quiet position.")
     passed = board.copy()
     passed.push(chess.Move.null())
     analysis = _analyse_position(engine, cache, passed)

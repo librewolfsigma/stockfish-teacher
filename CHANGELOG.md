@@ -4,6 +4,53 @@ All notable changes to stockfish-teacher are documented here.  The format
 follows [Keep a Changelog](https://keepachangelog.com/) and the project
 versions [SemVer](https://semver.org/).
 
+## [0.3.0] - 2026-12-08
+
+### Added
+
+- `--player NAME` / `--color white|black` on accuracy, patterns, drill,
+  plan, summary, export, explorer and report: analyze one player's games
+  (header match) and one side's moves only.  Before this, both sides'
+  moves were averaged into every number and the OPPONENT's blunders
+  could land in your drill queue.
+- `--threads N`, `--hash MB`, `--depth D` on review and report: direct
+  control of the engine hardware budget; `--depth` gives
+  hardware-independent labels (the cache key carries the depth).
+- Drill grading evaluates a non-best answer by its own quick eval
+  (DRILL_CHECK_TIME_S) and accepts alternatives that stay inside the
+  "good" win% band — a second mate-in-2 or an equally winning trade is
+  no longer "wrong".
+- Hints 1 and 2 are now derived from the engine's best move via the
+  shared causality rule (they describe the motif the engine would
+  exploit, with the static pick as honest fallback); one engine call
+  backs all three levels.
+- Bundled CC0 Lichess chess-openings tables (~3.7k named lines,
+  teacher/data/openings/) with longest-prefix matching; the built-in
+  52-line BOOK remains the fallback when the data files are absent.
+- `threats` says "You are in check: address the check first" instead of
+  null-moving out of a check.
+
+### Fixed
+
+- `review --jobs N` on a single-game PGN crashed ("engine not started")
+  — the sequential path now enters the engine context like the workers
+  do; worker caches are returned from tasks instead of mutated through
+  a shared list.
+- play-mode comments misused `f.side == player` for dangers (a player's
+  own mating threat was reported as a danger to them) — now the
+  documented `is_danger_for()` per-kind rule.
+- why-not quotes only causally relevant dangers (the shared
+  fact_is_causal rule) instead of the top static dangers on the board.
+- Grammar: "a inaccuracy" → "an inaccuracy"; the hanging template
+  pluralizes ("1 piece" / "2 pieces", both defender and attacker
+  slots); MISSED_HANGING carries its period (no more run-on sentences);
+  material_balance on an equal board reads "level in material" instead
+  of "down 0 points of material".
+- explain.py copy-paste stutter (`shown = refutation.moves[:6]` twice).
+- Stale comments: config.py claimed placeholder 5/10/20/30 thresholds
+  (they are Lichess-aligned 3/5/10/15) and described mobility_gain as
+  attacked squares (the comment, not the code, was wrong).
+
 ## [0.2.3] - 2026-12-07
 
 ### Added

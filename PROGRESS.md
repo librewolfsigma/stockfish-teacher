@@ -2161,3 +2161,71 @@ CLI (--review-time did not exist; --adaptive only on review).
   https://github.com/librewolfsigma/stockfish-teacher/releases/tag/v0.2.3
   (CI green on d9af0a9 incl. nosf; wheel + sdist assets attached; tag
   d066ed1 carries the feature code, d9af0a9 only the nosf test fix).
+
+## S15 (2026-12-08): the second critique round — v0.3.0 (side filters, engine
+## control, causal hints, drill alt-grading, bundled ECO)
+
+A second external critique scored the project 74/100 with ~19 specific
+claims.  Fact-check verdicts against the code (and empirically, where a
+crash was alleged): 13 claims REAL, 3 FALSE, 2 already honest.
+
+- REAL, fixed: `review --jobs N` on a single-game PGN crashed
+  ("engine not started" — the <=1-chunk path never entered the engine
+  context; reproduced, then fixed with the same entered-context logic
+  the workers use); play-mode dangers used `f.side == player` despite
+  the features/__init__.py docstring warning exactly against it
+  (mate_threat side conventions) — now is_danger_for(); why-not quoted
+  the top static dangers with no causality (Ng5?? while the danger is a
+  distant pawn shield) — now filtered through the shared
+  fact_is_causal rule; "a inaccuracy"; "1 piece(s)"/"the piece(s) on";
+  MISSED_HANGING missing period (run-on sentences); "down 0 points of
+  material" on equal boards (material_balance fires unconditionally at
+  diff 0 — now "level in material"); explain.py copy-paste stutter;
+  config.py's stale "PLACEHOLDERS 5/10/20/30" header and its
+  attacked-squares description of mobility_gain (the detector counts
+  LEGAL destinations; the comment was the lie, KNOWN_LIMITS.md was
+  right); hints 1-2 were engine-blind static picks (the critique's
+  example: hanging-d5 hint while the engine plays elsewhere) — now
+  derived from the best move via causal_squares with the static pick as
+  fallback, one engine call for all three levels; drill graded by exact
+  best_uci string (a second mate-in-2 graded "wrong") — now a quick
+  eval of the candidate (DRILL_CHECK_TIME_S = 1.0 s) accepts anything
+  staying inside the "good" win% band; accuracy/patterns/drill/
+  summary/plan/report mixed BOTH sides' moves into every number (the
+  opponent's blunders could land in your drill queue) — new
+  `--player NAME` (header match) and `--color white|black` filters on
+  eight commands; review/report exposed zero engine-hardware control —
+  new `--threads/--hash/--depth` (depth gives hardware-independent
+  labels; the cache key already carried depth via limit_kind); openings
+  table had 52 lines — now the bundled CC0 Lichess chess-openings TSVs
+  (~3.7k named lines, teacher/data/openings/, wheel-verified via
+  package-data + local wheel build) with the BOOK as fallback.
+- FALSE, pinned as behavior: filecache writes were claimed non-atomic —
+  save() already used tmp + os.replace (test_filecache_writes_are_still_
+  atomic pins it); the critique cited a check in "tactics.py:165" — the
+  file is features/tactics.py and the guard exists at line 179;
+  `threats` was claimed to CRASH when in check — empirically the engine
+  tolerates the null move (exit 0), but the answer described a fantasy,
+  so threats now returns "You are in check: address the check first."
+- The critique's example FENs were also broken: its Trompowsky is 2.Bf4
+  (the real Trompowsky is 2.Bg5; the tool's "Indian Game, left book at
+  2.Bf4" is chess-correct) and its hint-demo FEN claims black queenside
+  castling with no a8 rook (invalid; the a8 rook is restored in the
+  regression test).
+- NEW bug found by this round's own change: hint() now reaches the
+  engine at levels 1-2, and the OLD test_hints PINNED_FEN had no black
+  king — Stockfish exited (code 1) on the kingless board and poisoned
+  the session engine (13 suite failures).  Fixed the FEN AND hardened
+  hint() with a validity guard ("Invalid position..." instead of an
+  engine crash), both regression-tested.
+- KNOWN_LIMITS.md gains the two open-work items the critique named that
+  were NOT fixed in v0.3.0: WDL-based win% (the sigmoid overstates
+  fortress draws) and mainline-only PGN parsing.  The 27.4% generic
+  fallback rate stands as documented.
+- Version 0.3.0 (minor: new user-facing controls); packaging pin moved
+  with it; pyproject gained [tool.setuptools.package-data] for the ECO
+  tables and lost its stale "0.2.1" comment.
+
+  Evidence: `521 passed, 4 skipped in 659.21s (0:10:59)` full SF19
+  suite on this exact tree (521 = 502 + 19 new); four gates re-run
+  green before the commit.

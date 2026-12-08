@@ -1,14 +1,18 @@
-"""Opening detection from a small built-in ECO table.
+"""Opening detection from an ECO table.
 
-No engine, no network: the first moves of a game are matched against a
-compact table of WELL-KNOWN opening sequences (standard ECO codes and
-names).  The longest matching prefix wins; the move right after it is
-the deviation point ("left book at 3...Nf6").  Sequences that match no
-table entry are reported as not detected rather than guessed at.
+No engine, no network: the first moves of a game are matched against the
+BUNDLED Lichess chess-openings tables (teacher/data/openings/*.tsv, CC0
+public domain, ~3.8k named lines) plus the small built-in fallback table
+below (used when the data files are absent, e.g. a stripped install).
+The longest matching prefix wins; the move right after it is the
+deviation point ("left book at 3...Nf6").  Sequences that match no table
+entry are reported as not detected rather than guessed at.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from pathlib import Path
 
 # (SAN moves of the prefix, ECO code, name) -- longest match wins.
 # Only unambiguous, widely known sequences are listed on purpose: a
@@ -71,6 +75,34 @@ BOOK: tuple[tuple[str, str, str], ...] = (
 
 _BOOK_LIST = [(moves.split(), eco, name) for moves, eco, name in BOOK]
 
+_TSV_DIR = Path(__file__).resolve().parent / "data" / "openings"
+_NUM_PREFIX_RE = re.compile(r"\d+\.*")
+
+
+def _tsv_index() -> dict[tuple[str, ...], tuple[str, str]]:
+    """SAN-prefix index from the bundled TSVs (lazy, deterministic: files
+    in sorted order, first occurrence wins on transposition duplicates).
+    Empty when the data files are missing -- BOOK remains the fallback."""
+    global _TSV_INDEX
+    if _TSV_INDEX is None:
+        index: dict[tuple[str, ...], tuple[str, str]] = {}
+        if _TSV_DIR.is_dir():
+            for path in sorted(_TSV_DIR.glob("*.tsv")):
+                for line in path.read_text(encoding="utf-8").splitlines():
+                    parts = line.split("\t")
+                    if len(parts) != 3 or parts[0] == "eco":
+                        continue
+                    eco, name, pgn = parts
+                    sans = tuple(_clean(s) for s in
+                                 _NUM_PREFIX_RE.sub(" ", pgn).split())
+                    if sans and sans not in index:
+                        index[sans] = (eco.strip(), name.strip())
+        _TSV_INDEX = index
+    return _TSV_INDEX
+
+
+_TSV_INDEX: dict[tuple[str, ...], tuple[str, str]] | None = None
+
 
 @dataclass
 class OpeningInfo:
@@ -87,8 +119,17 @@ def _clean(san: str) -> str:
 
 
 def opening_for(sans: list[str]) -> OpeningInfo | None:
-    """Longest-prefix match of the cleaned SAN sequence against BOOK."""
+    """Longest-prefix match of the cleaned SAN sequence: the bundled ECO
+    tables first (longest full named line), then the built-in BOOK."""
     cleaned = [_clean(san) for san in sans]
+    index = _tsv_index()
+    for size in range(len(cleaned), 0, -1):
+        hit = index.get(tuple(cleaned[:size]))
+        if hit is not None:
+            eco, name = hit
+            deviation = cleaned[size] if size < len(cleaned) else None
+            return OpeningInfo(eco=eco, name=name, book_plies=size,
+                               deviation_san=deviation)
     best: tuple[int, str, str] | None = None
     for moves, eco, name in _BOOK_LIST:
         if len(moves) > len(cleaned):
@@ -117,12 +158,14 @@ def _plural_name(info: OpeningInfo, sans: list[str]) -> str:
 
 def openings_report(sans_per_game: list[list[str]]) -> str:
     """One line per game: the detected opening and the deviation point."""
+    source = ("bundled ECO tables"
+              if _tsv_index() else "built-in table")
     lines = [f"openings over {len(sans_per_game)} game(s) "
-             f"(built-in table, longest prefix match):"]
+             f"({source}, longest prefix match):"]
     for index, sans in enumerate(sans_per_game, start=1):
         info = opening_for(sans)
         if info is None:
-            lines.append(f"- game {index}: not in the built-in table")
+            lines.append(f"- game {index}: not in the opening table")
         else:
             lines.append(f"- game {index}: {_plural_name(info, sans)}")
     return "\n".join(lines)

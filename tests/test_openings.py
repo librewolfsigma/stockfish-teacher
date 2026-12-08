@@ -75,4 +75,4 @@ def test_openings_report_over_a_pgn() -> None:
         sans_per_game.append(sans)
     text = openings_report(sans_per_game)
     assert "game 1: Ruy Lopez (C60), left book at 3...a6" in text
-    assert "game 2: not in the built-in table" in text
+    assert "game 2: not in the opening table" in text

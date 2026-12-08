@@ -126,3 +126,16 @@ mix) or `--adaptive` (opt-in, experimental).  A separate rerun found the
 Immortal Game's Bd6!! does not reach the engine's top-3 even at 9 s —
 more time does not rescue every move, which is why adaptive stays
 opt-in.
+
+## Open work: WDL and PGN sidelines
+
+- Win percentages come from centipawns through the Lichess sigmoid
+  (`classify.py cp_to_win_percent`).  Stockfish's own `UCI_ShowWDL`
+  knows the practical draw rate in fortress/opposite-colored-bishop
+  endgames, where the sigmoid overstates winning chances; wiring WDL
+  into the labeller is open work (v0.3.0).
+- PGN parsing walks the mainline only (`game.mainline()`); annotated
+  sidelines a player saved during the game are ignored by review/export
+  (v0.3.0).  Drill grading now evaluates alternative candidate moves
+  (win% band check), and hints 1-2 describe the engine's best move's
+  verified consequences, but both still run inside the mainline.

@@ -129,7 +129,7 @@ def test_missed_hanging_capture_sentence() -> None:
     played = chess.Move.from_uci("d7d6")
     best = chess.Move.from_uci("f6e4")
     sentence = _missed_opportunity(board, played, best, chess.BLACK, facts)
-    assert sentence == "You missed that you could win the pawn on e4, which is hanging"
+    assert sentence == "You missed that you could win the pawn on e4, which is hanging."
 
 
 def test_no_missed_sentence_when_played_is_best() -> None:

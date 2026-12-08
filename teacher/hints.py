@@ -11,7 +11,7 @@ import chess
 from .config import HINT_TIME_S
 from .cache import AnalysisCache
 from .engine import Engine
-from .explain import analyse_cached
+from .explain import analyse_cached, causal_squares, fact_is_causal
 from .features import DANGER_KINDS, collect_facts, sort_facts
 from .types import Fact
 
@@ -53,14 +53,52 @@ def _choose_fact(board: chess.Board) -> Fact | None:
     return sort_facts(relevant)[0] if relevant else None
 
 
+def _fact_for_best_move(board: chess.Board, line) -> Fact | None:
+    """The most instructive fact the ENGINE'S best move actually uses.
+
+    Levels 1-2 once named whatever the static detectors saw first, which
+    can point at a square the engine's move never touches (hanging d5
+    while the engine plays h5).  Here the same selection runs over facts
+    that pass the shared causality rule for the best move and its reply,
+    so the hint describes the motif the engine would exploit.  None when
+    no causal fact qualifies (the caller falls back to the static pick)."""
+    if not line.moves:
+        return None
+    best = line.moves[0]
+    reply = line.moves[1] if len(line.moves) > 1 else None
+    relevant = causal_squares(best, reply)
+    mover = board.turn
+    candidates: list[Fact] = []
+    for fact in collect_facts(board):
+        if not fact_is_causal(fact, relevant):
+            continue
+        if fact.side == mover:
+            if fact.kind in DANGER_KINDS or fact.kind in OWN_INTERESTING:
+                candidates.append(fact)
+        elif fact.kind == "hanging":
+            candidates.append(fact)
+    return sort_facts(candidates)[0] if candidates else None
+
+
 def hint(fen: str, level: int, engine: Engine, cache: AnalysisCache | None = None) -> str:
-    """Return hint level 1 (theme), 2 (piece or area) or 3 (the move)."""
+    """Return hint level 1 (theme), 2 (piece or area) or 3 (the move).
+
+    One engine call backs all three levels; 1 and 2 describe the best
+    move's verified consequences, not static board noise."""
     if level not in (1, 2, 3):
         raise ValueError("hint level must be 1, 2 or 3")
     board = chess.Board(fen)
     if board.is_game_over():
         return "The game is over in this position."
-    fact = _choose_fact(board)
+    if not board.is_valid():
+        # levels 1-2 now reach the engine; a kingless/impossible FEN made
+        # Stockfish die (exit 1) instead of answering -- fail honestly
+        return "Invalid position (missing king or impossible material)."
+    analysis = analyse_cached(engine, cache, board, time_s=HINT_TIME_S)
+    line = analysis.lines[0]
+    if not line.moves:
+        return "The engine has no move to suggest."
+    fact = _fact_for_best_move(board, line) or _choose_fact(board)
     if level == 1:
         theme = THEME_WORDS.get(fact.kind, fact.kind) if fact else "general technique"
         return f"Theme: {theme}."
@@ -74,11 +112,7 @@ def hint(fen: str, level: int, engine: Engine, cache: AnalysisCache | None = Non
             names = [fact.data["square"]]
         area = ", ".join(names) or "?"
         return f"It involves {THEME_WORDS.get(fact.kind, fact.kind)} on squares {area}."
-    # level 3: the move itself
-    analysis = analyse_cached(engine, cache, board, time_s=HINT_TIME_S)
-    line = analysis.lines[0]
-    if not line.moves:
-        return "The engine has no move to suggest."
+    # level 3: the move itself (reuses the same analysis object)
     san = board.san(line.moves[0])
     if line.mate is not None:
         return f"Play {san} — it forces mate."
