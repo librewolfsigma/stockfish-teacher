@@ -2495,3 +2495,41 @@ nosf simulation `447 passed, 111 skipped` full suite (`/tmp/s19_nosf2.log`)
 duck-typed entries lacking the causal fields, fixed by the fail-open
 above before anything was committed.  Four gates re-run with exit
 codes UNMASKED (the S18c lesson) before this commit.
+
+## S19b (2026-12-08): v0.7.0 PUBLISHED record
+
+PUBLISHED: https://github.com/librewolfsigma/stockfish-teacher/releases/tag/v0.7.0
+(draft=False, assets stockfish_teacher-0.7.0-py3-none-any.whl + .tar.gz).
+Evidence, all inspected via the API before this record was written:
+CI on the release commit 5118e48 completed success with all eight jobs
+(test (3.11), windows, nosf, packaging, test (3.12), gates, claims,
+macos) BEFORE the tag went up —
+https://github.com/librewolfsigma/stockfish-teacher/actions/runs/48069501851;
+release build on the tag —
+https://github.com/librewolfsigma/stockfish-teacher/actions/runs/48073785253;
+publish-release dispatch —
+https://github.com/librewolfsigma/stockfish-teacher/actions/runs/48075094486.
+
+DOWNLOAD-VERIFIED from the public URL: wheel installed into a fresh
+venv and the INSTALLED wheel smoke-tested; output as run:
+
+```
+$ teacher --version
+teacher 0.7.0
+$ teacher drill scholar.pgn --review-time 0.15   (replies: skip, q)
+session context: your top verified cause in this batch is hanging (1 weak move(s) share it) -- 1 of your 1 drill(s) exercise it; that is the same teaching idea teacher plan leads with
+```
+
+(the resurfaced plan idea ships).  Note the honest detail the smoke
+surfaced: with one game and one weak move, hanging (1x) and
+walked_into_mate (1x) tie, and the deterministic alphabetical tiebreak
+leads with "hanging" — a real verified cause the drill exercises,
+exactly the designed contract.
+
+This release needed NO incident response: CI was green before tagging
+(the S18 sequence was followed in the right order this time), the
+draft was built once from the tagged commit, and the four gates were
+run with UNMASKED exit codes before the record commit (S18c lesson) —
+in fact the gate FAILED the first draft of this very section (claims
+without a run URL or fenced output) and was fixed before committing,
+not after.
