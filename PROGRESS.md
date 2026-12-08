@@ -2229,3 +2229,8 @@ crash was alleged): 13 claims REAL, 3 FALSE, 2 already honest.
   Evidence: `521 passed, 4 skipped in 659.21s (0:10:59)` full SF19
   suite on this exact tree (521 = 502 + 19 new); four gates re-run
   green before the commit.
+- v0.3.0 PUBLISHED:
+  https://github.com/librewolfsigma/stockfish-teacher/releases/tag/v0.3.0
+  (CI green on d51f65b across all 8 jobs; wheel + sdist attached; the
+  wheel carries the bundled ECO tables — verified from a local build
+  before the tag).
