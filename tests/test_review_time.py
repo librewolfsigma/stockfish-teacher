@@ -47,6 +47,9 @@ def test_cli_rejects_non_positive_review_time() -> None:
 
 
 def test_cli_review_time_reaches_the_engine_and_the_cache(tmp_path) -> None:
+    from tests.conftest import require_stockfish
+
+    require_stockfish()  # nosf CI: skip like every other product-path test
     pgn = tmp_path / "t.pgn"
     pgn.write_text(TINY_PGN, encoding="utf-8")
     cache_path = tmp_path / "c.json"

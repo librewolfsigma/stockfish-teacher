@@ -2150,3 +2150,10 @@ CLI (--review-time did not exist; --adaptive only on review).
 
   Evidence: `502 passed, 4 skipped in 635.91s (0:10:35)` full SF19
   suite on this tree; four gates re-run green before the commit.
+
+  CI correction (same round): the first v0.2.3 CI run failed ONLY nosf —
+  https://github.com/librewolfsigma/stockfish-teacher/actions/runs/47947813229
+  — because the new product-path CLI test did not call require_stockfish()
+  (the existing convention for tests that spawn engines through product
+  functions); added, and the file proven both ways locally: nosf-style
+  `3 passed, 1 skipped`, with-SF `4 passed`.
