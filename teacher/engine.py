@@ -71,6 +71,16 @@ class Engine:
         self._spawn_count += 1
         self._id_name = self._se.id.get("name") or "unknown-engine"
         options: dict = {"Threads": self._threads, "Hash": self._hash_mb}
+        # WDL estimates (v0.4.0): engines that publish UCI_ShowWDL get it
+        # enabled so every line carries the engine's own win/draw/loss
+        # view; engines without the option silently fall back to cp.
+        # getattr: test fakes (and exotic UCI wrappers) may not expose
+        # an options table at all.
+        _wdl_opt = getattr(self._se, "options", None)
+        self._wdl_available = bool(_wdl_opt and _wdl_opt.get("UCI_ShowWDL")
+                                   is not None)
+        if self._wdl_available:
+            options["UCI_ShowWDL"] = True
         try:
             if self._limit_strength:
                 lo, hi = self.elo_range()
@@ -123,6 +133,13 @@ class Engine:
                 "this engine instance is strength-limited for play only; "
                 "never use it for analysis"
             )
+        if not board.is_valid():
+            # Invalid input (kingless, impossible material or castling
+            # rights...) makes Stockfish exit(1) mid-suite: refuse it
+            # BEFORE the engine sees it, with the reason on record.
+            raise ValueError(
+                f"invalid position ({board.status()!r}): {board.fen()}"
+            )
         infos = self._se.analyse(board, _build_limit(depth, time_s), multipv=multipv)
         if isinstance(infos, dict):  # multipv=1 returns a single InfoDict
             infos = [infos]
@@ -134,12 +151,19 @@ class Engine:
                 cp, mate = None, score.mate()
             else:
                 cp, mate = score.score(), None
+            wdl_info = info.get("wdl")
+            if wdl_info is not None:
+                w = wdl_info.white()  # PovWdl -> WHITE's perspective
+                wdl = (int(w.wins), int(w.draws), int(w.losses))
+            else:
+                wdl = None
             lines.append(
                 LineEval(
                     moves=list(info.get("pv", [])),
                     cp=cp,
                     mate=mate,
                     depth=int(info.get("depth", 0)),
+                    wdl=wdl,
                 )
             )
         return Analysis(fen=board.fen(), lines=lines)
@@ -154,4 +178,9 @@ class Engine:
         """The engine's choice in `board` (cheap `go` rather than full analysis)."""
         if self._se is None:
             raise RuntimeError("engine not started; use it as a context manager")
+        if not board.is_valid():
+            # same guard as analyse(): Stockfish exits(1) on invalid input
+            raise ValueError(
+                f"invalid position ({board.status()!r}): {board.fen()}"
+            )
         return self._se.play(board, _build_limit(depth, time_s)).move

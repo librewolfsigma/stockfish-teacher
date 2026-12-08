@@ -127,15 +127,34 @@ Immortal Game's Bd6!! does not reach the engine's top-3 even at 9 s —
 more time does not rescue every move, which is why adaptive stays
 opt-in.
 
-## Open work: WDL and PGN sidelines
+## Win% now comes from the engine's own WDL (with a sigmoid fallback)
 
-- Win percentages come from centipawns through the Lichess sigmoid
-  (`classify.py cp_to_win_percent`).  Stockfish's own `UCI_ShowWDL`
-  knows the practical draw rate in fortress/opposite-colored-bishop
-  endgames, where the sigmoid overstates winning chances; wiring WDL
-  into the labeller is open work (v0.3.0).
-- PGN parsing walks the mainline only (`game.mainline()`); annotated
-  sidelines a player saved during the game are ignored by review/export
-  (v0.3.0).  Drill grading now evaluates alternative candidate moves
-  (win% band check), and hints 1-2 describe the engine's best move's
-  verified consequences, but both still run inside the mainline.
+Since v0.4.0 every analysis enables `UCI_ShowWDL` when the engine
+supports it, and `line_win_percent` reads the engine's own
+(win, draw, loss) estimate — the practical draw rate in fortress and
+opposite-colored-bishop endings is no longer hidden by the cp sigmoid
+(probe: opposite bishops with one pawn each, cp +12, engine says 99.2%
+draw).  Mate lines stay exact 100/0; lines without wdl (old cache
+entries — the schema bump to 3 restarts caches once, deliberately — or
+engines without the option) fall back to the Lichess sigmoid unchanged.
+
+## PGN sidelines: preserved on export, not reviewed
+
+`export` re-serializes the full game tree, so annotated sidelines a
+player saved during the game survive annotation (pinned by a test; the
+second critique's StringExporter claim was false).  Review/accuracy
+still walk the mainline only (`game.mainline()`): labeling every
+branch would multiply engine time and make accuracy undefined.  Drill
+grading evaluates alternative candidate moves (win% band check), and
+hints 1-2 describe the engine's best move's verified consequences, but
+both also run inside the mainline.
+
+## Invalid FENs are refused before the engine sees them
+
+A probe for the WDL work found that Stockfish exits(1) on invalid
+positions (kingless boards, impossible material or castling rights) —
+with or without UCI_ShowWDL — and a shared engine dies mid-suite with
+it.  `Engine.analyse` and `Engine.best_move` now raise ValueError with
+the status before the engine sees such a position, and the
+single-question CLI commands print "cannot answer: ..." instead of
+crashing (v0.4.0).

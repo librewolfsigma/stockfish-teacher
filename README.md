@@ -118,7 +118,11 @@ any Stockfish build.  The quiet moves sit from best to inaccuracy: since
 the Lichess-aligned thresholds (round 1, item B3) an inaccuracy starts at
 a 5 win%-point loss, so quiet developments near that line flip by engine
 build; the block above is one captured run, engine and time noted in the
-repo's capture script.)
+repo's capture script.  Since v0.4.0 the win chances come from the
+engine's own WDL estimate where the build offers it (UCI_ShowWDL), so
+fortress and opposite-bishop endings no longer look "70% winning" on a
++2 cp line — the engine's draw rate is on the record instead; older
+cache lines and engines without the option keep the Lichess sigmoid.)
 
 ## Usage
 

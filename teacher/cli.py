@@ -214,19 +214,34 @@ def cmd_review(args: argparse.Namespace) -> int:
 
 def cmd_why_not(args: argparse.Namespace) -> int:
     with Engine() as engine:
-        print(why_not(args.fen, args.move, engine, AnalysisCache()))
+        try:
+            print(why_not(args.fen, args.move, engine, AnalysisCache()))
+        except ValueError as exc:
+            # invalid FENs used to reach Stockfish and kill the process
+            # mid-answer (S16 probe); the guard in Engine.analyse now
+            # refuses them with a reason before that can happen
+            print(f"cannot answer: {exc}")
+            return 1
     return 0
 
 
 def cmd_threats(args: argparse.Namespace) -> int:
     with Engine() as engine:
-        print(threats(args.fen, engine, AnalysisCache()))
+        try:
+            print(threats(args.fen, engine, AnalysisCache()))
+        except ValueError as exc:
+            print(f"cannot answer: {exc}")
+            return 1
     return 0
 
 
 def cmd_hint(args: argparse.Namespace) -> int:
     with Engine() as engine:
-        print(hint(args.fen, args.level, engine, AnalysisCache()))
+        try:
+            print(hint(args.fen, args.level, engine, AnalysisCache()))
+        except ValueError as exc:
+            print(f"cannot answer: {exc}")
+            return 1
     return 0
 
 
@@ -466,7 +481,11 @@ def cmd_trends(args: argparse.Namespace) -> int:
 
 def cmd_bestmove(args: argparse.Namespace) -> int:
     with Engine() as engine:
-        print(bestmove_text(engine, args.fen, depth=args.depth))
+        try:
+            print(bestmove_text(engine, args.fen, depth=args.depth))
+        except ValueError as exc:
+            print(f"cannot answer: {exc}")
+            return 1
     return 0
 
 

@@ -16,8 +16,10 @@ from .types import Analysis
 
 # Bumped whenever the Analysis payload shape or the key semantics change.
 # Version 2: key gained engine identity + schema (pre-schema caches are
-# ignored).  FileAnalysisCache refuses to load files with any other value.
-CACHE_SCHEMA_VERSION = 2
+# ignored).  Version 3: lines carry the engine's own wdl estimate; old
+# entries (cp-only) would mix sigmoid labels with WDL labels in one
+# review, so the whole file restarts empty instead.
+CACHE_SCHEMA_VERSION = 3
 
 
 @dataclass(frozen=True)

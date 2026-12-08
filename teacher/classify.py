@@ -37,7 +37,18 @@ def cp_to_win_percent(cp: float) -> float:
 
 
 def line_win_percent(line: LineEval, color: chess.Color) -> float:
-    """Win% of `color` along this engine line (cp/mate stored White-POV)."""
+    """Win% of `color` along this engine line (cp/mate/wdl stored White-POV).
+
+    The engine's own WDL estimate wins when present: it knows the
+    practical draw rate in fortress and opposite-colored-bishop endings
+    where the cp sigmoid overstates winning chances.  Falls back to the
+    Lichess sigmoid on cp (and to exact 100/0 on mate) for lines without
+    wdl (old cache entries, engines without UCI_ShowWDL)."""
+    if line.wdl is not None:
+        wins, draws, losses = line.wdl
+        total = wins + draws + losses
+        white_pct = (wins + draws / 2) / (total / 100) if total else 50.0
+        return white_pct if color == chess.WHITE else 100.0 - white_pct
     if line.mate is not None:
         mover_mates = (line.mate > 0) == (color == chess.WHITE)
         return 100.0 if mover_mates else 0.0
@@ -104,11 +115,28 @@ def classify_move(
     else:
         label = "blunder"
 
+    # WDL saturation guard (v0.4.0): in positions the engine rates as
+    # effectively decided, a mate fact can hide inside a 0.1% numeric
+    # drop.  When the mover ALLOWED a forced mate (or let their own
+    # slip) and the numbers alone would call the move best/good, the
+    # verified mate fact floors the label into the block band — unless
+    # the mover was ALREADY being mated before the move, where "best"
+    # really was the best of forced losers.  A real numeric blunder
+    # keeps its bigger label either way.
+    already_being_mated = best_line_before.mate is not None and (
+        (best_line_before.mate > 0) != mover_is_white
+    )
+    missed = had_mate and not (still_mates or delivered_mate)
+    if gets_mated and not already_being_mated and label in ("best", "good"):
+        label = "inaccuracy" if loss < t["inaccuracy"] else label
+    if missed and label in ("best", "good"):
+        label = "inaccuracy" if loss < t["inaccuracy"] else label
+
     return MoveClassification(
         label=label,
         win_pct_before=round(before, 1),
         win_pct_after=round(after, 1),
         loss=round(loss, 1),
-        missed_mate=had_mate and not (still_mates or delivered_mate),
+        missed_mate=missed,
         walked_into_mate=gets_mated,
     )

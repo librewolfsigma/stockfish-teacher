@@ -36,10 +36,17 @@ def test_opera_exchange_sacrifice_is_the_engine_best(engine: Engine) -> None:
 
 
 def test_legal_greedy_queen_grab_crashes_the_win_pct(engine: Engine) -> None:
-    """5...Bxd1?? takes the poisoned queen and walks into Nd5#."""
+    """5...Bxd1?? takes the poisoned queen and walks into Nd5#.
+
+    v0.4.0 WDL note: black's position before the grab already reads
+    99.9% lost, so the numeric drop saturates (loss 0.1) and the label
+    comes from the verified mate fact instead — the WDL-saturation
+    guard floors it out of best/good (a 'best' label would have kept
+    the move out of the drill queue)."""
     entry = _entry(engine, LEGAL, "Bxd1")
     assert entry.classification.walked_into_mate is True
-    assert entry.classification.loss >= 20
+    assert entry.classification.loss < 20  # WDL says: already ~lost
+    assert entry.classification.label not in ("best", "good")
 
 
 def test_petroff_queen_trade_is_not_slandered(engine: Engine) -> None:

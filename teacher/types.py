@@ -19,12 +19,17 @@ class LineEval:
     cp / mate are stored from WHITE's point of view so that cached values
     and comparisons never depend on which side was to move during analysis.
     mate > 0 means White delivers mate in that many plies-to-mate.
+    wdl is the engine's own (wins, draws, losses) estimate in per-mille,
+    WHITE's point of view, when UCI_ShowWDL was available -- None for
+    cached entries written before v0.4.0 (schema bump) or engines without
+    the option; win% then falls back to the cp sigmoid.
     """
 
     moves: list[chess.Move]
     cp: int | None
     mate: int | None
     depth: int
+    wdl: tuple[int, int, int] | None = None
 
 
 @dataclass

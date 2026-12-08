@@ -2234,3 +2234,51 @@ crash was alleged): 13 claims REAL, 3 FALSE, 2 already honest.
   (CI green on d51f65b across all 8 jobs; wheel + sdist attached; the
   wheel carries the bundled ECO tables — verified from a local build
   before the tag).
+
+## S16 (2026-12-08): the two deferred items — v0.4.0 (WDL win%, invalid-position guard)
+
+The second critique round left two documented open-work items; both are
+now done, and the probe for the first one forced a third fix nobody had
+named.
+
+- WDL win% (the critique's "naive centipawn-to-win%" point): every
+  analysis now enables UCI_ShowWDL when the engine publishes it and
+  line_win_percent reads the engine's own (win, draw, loss) estimate —
+  the practical draw rate is on the record instead of hidden by the cp
+  sigmoid (probe script scripts/probe_wdl.py: opposite bishops with one
+  pawn each, cp +12, engine says 99.2% draw).  Mate lines stay exact
+  100/0; lines without wdl (engines without the option, old caches)
+  keep the Lichess sigmoid byte-for-byte.  LineEval gained `wdl`
+  (WHITE-pov per-mille), FileAnalysisCache serializes it, and the cache
+  schema is bumped 2 -> 3 so sigmoid-era and WDL-era labels can never
+  mix inside one review.
+- NEW finding from the probe: invalid FENs (kingless boards,
+  impossible material/castling rights) make Stockfish exit(1) — with or
+  without UCI_ShowWDL — and poison any shared engine afterwards (the
+  probe's own second case crashed BOTH modes; two-queen FEN, status 64).
+  Engine.analyse and Engine.best_move now raise ValueError with the
+  position status BEFORE the engine sees it, the why-not/threats/hint/
+  bestmove commands print "cannot answer: ..." and exit 1, and the
+  engine demonstrably survives the refusal (regression-tested).  This
+  generalizes the v0.3.0 kingless-hint fix to every entry point.
+- WDL-saturation label guard: the greedy-queen-grab benchmark
+  (5...Bxd1?? -> Nd5#) read as "best" on raw WDL — black was already
+  99.9% lost before the grab, so the numeric drop saturated at 0.1 and
+  the move would have escaped the drill queue.  The verified mate fact
+  now floors such labels into the block band, unless the mover was
+  ALREADY being mated before the move (where "best" really is the best
+  of forced losers).  The benchmark test documents the new contract.
+- Critique claim 4 (false, pinned): "export strips sidelines via
+  StringExporter(variations=False)" — no such call exists; games are
+  re-serialized through chess.pgn's default exporter, which keeps the
+  full tree.  Pinned by test_export_keeps_sidelines; KNOWN_LIMITS
+  corrected (my v0.3.0 bullet over-claimed the export side; review/
+  accuracy remain mainline-only, as documented).
+- Known trade-off: the cache schema bump restarts old caches once
+  (deliberate — mixed sigmoid/WDL labels inside one review are worse
+  than a one-time rebuild).
+- Version 0.4.0 (label-source change = minor bump).
+
+  Evidence: `530 passed, 4 skipped in 583.52s (0:09:43)` full SF19
+  suite on this exact tree (530 = 521 + 9 new); four gates re-run
+  green before the commit.

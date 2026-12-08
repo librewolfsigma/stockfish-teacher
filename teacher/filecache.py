@@ -32,7 +32,8 @@ def _analysis_to_json(analysis: Analysis) -> dict:
         "fen": analysis.fen,
         "lines": [
             {"moves": [m.uci() for m in line.moves], "cp": line.cp,
-             "mate": line.mate, "depth": line.depth}
+             "mate": line.mate, "depth": line.depth,
+             "wdl": list(line.wdl) if line.wdl is not None else None}
             for line in analysis.lines
         ],
     }
@@ -42,7 +43,8 @@ def _analysis_from_json(payload: dict) -> Analysis:
     import chess
     return Analysis(fen=payload["fen"], lines=[
         LineEval(moves=[chess.Move.from_uci(u) for u in line["moves"]],
-                 cp=line["cp"], mate=line["mate"], depth=line["depth"])
+                 cp=line["cp"], mate=line["mate"], depth=line["depth"],
+                 wdl=tuple(line["wdl"]) if line.get("wdl") else None)
         for line in payload["lines"]
     ])
 

@@ -4,6 +4,39 @@ All notable changes to stockfish-teacher are documented here.  The format
 follows [Keep a Changelog](https://keepachangelog.com/) and the project
 versions [SemVer](https://semver.org/).
 
+## [0.4.0] - 2026-12-08
+
+### Added
+
+- **WDL-sourced win percentages**: every analysis enables
+  `UCI_ShowWDL` (when the engine supports it) and the labeller reads
+  the engine's own win/draw/loss estimate — the practical draw rate in
+  fortress and opposite-colored-bishop endings is no longer hidden by
+  the cp sigmoid.  Lines without wdl fall back to the Lichess sigmoid
+  unchanged (mate lines stay exact 100/0).  Cache schema bumped to 3:
+  old cp-only entries restart the cache once, deliberately, so sigmoid
+  and WDL labels never mix inside one review.
+- **WDL-saturation label guard**: in positions the engine rates as
+  effectively decided, a forced mate can hide inside a 0.1% numeric
+  drop (the greedy-queen-grab benchmark move 5...Bxd1?? read as
+  "best" on raw WDL).  The verified mate fact now floors such labels
+  into the block band — unless the mover was already being mated
+  before the move, where "best" really was the best of forced losers.
+- **Invalid-position guard**: `Engine.analyse` and `Engine.best_move`
+  raise `ValueError` (with the position status) for kingless boards,
+  impossible material or castling rights, before Stockfish can exit(1)
+  on them — a probe for the WDL work found such FENs kill the engine
+  with or without UCI_ShowWDL and poison any shared engine afterwards.
+  The why-not / threats / hint / bestmove commands print
+  "cannot answer: ..." and exit 1 instead of crashing.
+
+### Fixed
+
+- `KNOWN_LIMITS.md` corrected: `export` re-serializes the full game
+  tree, so the user's own PGN sidelines survive annotation (now pinned
+  by a test; the second critique's StringExporter claim was false).
+  Review/accuracy remain mainline-only, as documented.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added
