@@ -4,6 +4,21 @@ All notable changes to stockfish-teacher are documented here.  The format
 follows [Keep a Changelog](https://keepachangelog.com/) and the project
 versions [SemVer](https://semver.org/).
 
+## [0.7.0] - 2026-12-08
+
+### Added
+
+- **the plan resurfaced inside a training session**: every
+  `teacher drill` session now opens with one context line naming the
+  batch's top verified cause (the same deterministic computation
+  `teacher plan` leads with), and the drill prompts that exercise that
+  cause carry a `[kind]` tag.  The context is printed only when at
+  least one drill actually exercises the cause, and the kind comes
+  from the same causal-fact machinery as the pattern report
+  (`entry_causes` — extracted from `pattern_counts` so both surfaces
+  can never disagree about what caused a move) — nothing is invented,
+  and with no context the output is byte-identical to v0.6.0.
+
 ## [0.6.0] - 2026-12-08
 
 ### Added

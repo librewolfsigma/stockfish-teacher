@@ -90,3 +90,6 @@ def test_build_drills_filters_by_label_and_drops_engineless() -> None:
     assert drills[0].best_san == "Nf3"
     assert drills[0].explanation == "hanging queen on e5"
     assert drills[0].is_black
+    # the fake's move is not replayable on its own board, so no verifiable
+    # causes are claimed (v0.7.0 fail-open policy in build_drills)
+    assert drills[0].causes == frozenset()

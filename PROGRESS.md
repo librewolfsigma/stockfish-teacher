@@ -2453,3 +2453,45 @@ labelled 370f52b).  The over-specific pin is now relaxed to the honest
 contract (200 + a legal startpos best from the e4/d4/Nf3/c4/g3
 near-tie family) with the flake documented in the test; no engine or
 CLI code changed.
+
+## S19 (2026-12-08): v0.7.0 — the plan resurfaced inside a training session (honest-lack #2's actionable half)
+
+Scope pick: the repo's ranked "What we honestly lack" list, item 2's
+second half — "nothing resurfaces the plan inside a training session".
+Now every `teacher drill` session opens with ONE context line naming
+the batch's top verified cause, and the drill prompts exercising that
+cause carry a `[kind]` tag.
+
+- `teacher/patterns.py`: the per-entry cause computation extracted as
+  `entry_causes(entry)`; `pattern_counts` is now its aggregation (pure
+  refactor — test asserts counted == aggregate of per-entry causes on
+  the Scholar+Légal batch).
+- `teacher/drill.py`: `Drill.causes` (frozenset, populated by
+  build_drills from entry_causes; fail-open to empty for an entry
+  whose move cannot be replayed on its own board — same documented
+  policy as the stats file and the explorer, covered by the updated
+  fake-entry test); `drill_context(drills, games)` returns the
+  (kind, line) pair ONLY when at least one drill exercises the top
+  cause — an unexercised idea is never claimed (unit-tested via a
+  patched pattern_counts); the kind uses the SAME deterministic
+  ordering as `plan.top_patterns`, so "the plan's teaching idea" is
+  true by construction (test cross-checks drill_context kind ==
+  top_patterns kind on a real review).
+- `run_session(context=, context_kind=)`: context printed once after
+  the no-drills check; without context the output is unchanged
+  (backward-compat test: no "session context", no bracket tags).
+- `cmd_drill` wires drill_context through; serve/report untouched
+  (summary/patterns/drill/accuracy/plan/trends stay mainline-only for
+  the PLAYER's record — the context line describes causes, not labels).
+- Version 0.7.0 (single source teacher/__init__.py), packaging pin
+  updated, CHANGELOG entry, README drill note,
+  docs/competitive-analysis.md honest-lack #2 reworded honestly (push/
+  e-mail pings still absent; only the resurfacing half landed).
+
+Test evidence (new tests/test_v070.py, 9 tests): with SF19
+`554 passed, 4 skipped` full suite in 727.75s (`/tmp/s19_suite2.log`);
+nosf simulation `447 passed, 111 skipped` full suite (`/tmp/s19_nosf2.log`)
+— the nosf run first CAUGHT a real gap: build_drills crashed on
+duck-typed entries lacking the causal fields, fixed by the fail-open
+above before anything was committed.  Four gates re-run with exit
+codes UNMASKED (the S18c lesson) before this commit.

@@ -30,7 +30,7 @@ from .bestmove import DEFAULT_DEPTH, bestmove_text
 from .config import find_stockfish, DEFAULT_HASH_MB, REVIEW_TIME_S
 from .cache import AnalysisCache
 from .doctor import package_version, run as doctor_run
-from .drill import build_drills, queue_report, run_session
+from .drill import build_drills, drill_context, queue_report, run_session
 from .engine import Engine
 from .explain import format_report, review_pgn_all
 from .explorer import fetch_stats, format_stats, weak_move_fens
@@ -338,10 +338,16 @@ def cmd_drill(args: argparse.Namespace) -> int:
         reviews = _filter_sides(reviews, args, pgn_text)
         drills = [d for entries in reviews
                   for d in build_drills(entries, labels)]
+        # the plan's teaching idea resurfaced here, INSIDE the training
+        # session (the same verified-cause computation the plan leads
+        # with); printed only when a drill exercises it
+        context = drill_context(drills, reviews)
         # the session runs INSIDE the engine context: alternative-answer
         # grading evaluates the candidate with this engine
         run_session(drills, stats_path=args.stats, engine=engine,
-                    cache=cache)
+                    cache=cache,
+                    context=context[1] if context else None,
+                    context_kind=context[0] if context else None)
     return 0
 
 

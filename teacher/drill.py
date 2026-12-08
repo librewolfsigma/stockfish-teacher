@@ -25,6 +25,7 @@ from .config import DRILL_CHECK_TIME_S, WIN_PCT_THRESHOLDS
 from .engine import Engine
 from .cache import AnalysisCache
 from .explain import ReviewEntry, analyse_cached
+from .patterns import entry_causes, pattern_counts, weak_moves
 
 QUIT_WORDS = {"q", "quit", "exit"}
 SKIP_WORDS = {"s", "skip"}
@@ -43,6 +44,7 @@ class Drill:
     move_number: int
     is_black: bool
     best_win_pct: float | None = None  # the best line's win% for the mover
+    causes: frozenset[str] = frozenset()  # verified causal kinds (patterns.py)
 
 
 # --labels accepts these two special values: they select by the review's
@@ -88,6 +90,14 @@ def build_drills(
             # still carry a mate flag when a faster mate existed) - a
             # "find the better move" drill would be a contradiction
             continue
+        try:
+            causes = frozenset(entry_causes(entry))
+        except (AttributeError, ValueError):
+            # an entry whose move cannot be replayed on its own board
+            # (malformed input) has no verifiable causes; the drill's
+            # label/best/explanation machinery is unaffected (fail-open,
+            # same policy as the stats file and the explorer)
+            causes = frozenset()
         drills.append(Drill(
             fen_before=entry.fen_before,
             san=entry.san,
@@ -98,8 +108,32 @@ def build_drills(
             move_number=entry.move_number,
             is_black=entry.is_black,
             best_win_pct=entry.classification.win_pct_before,
+            causes=causes,
         ))
     return drills
+
+
+def drill_context(drills: list[Drill],
+                  games: list[list[ReviewEntry]]) -> tuple[str, str] | None:
+    """(kind, one-line context) tying the session to the plan's teaching
+    idea, or None.
+
+    The kind is the batch's top verified cause with the SAME deterministic
+    ordering plan.top_patterns uses, so the line is true by construction;
+    it is returned only when at least one drill exercises that cause --
+    nothing is claimed the drills do not carry."""
+    counted = pattern_counts(weak_moves(games))
+    if not counted:
+        return None
+    kind, (count, _example) = sorted(
+        counted.items(), key=lambda item: (-item[1][0], item[0]))[0]
+    sharing = sum(1 for d in drills if kind in d.causes)
+    if not sharing:
+        return None
+    return kind, (f"session context: your top verified cause in this batch "
+                  f"is {kind} ({count} weak move(s) share it) -- {sharing} "
+                  f"of your {len(drills)} drill(s) exercise it; that is the "
+                  f"same teaching idea teacher plan leads with")
 
 
 def queue_report(games: list[list[ReviewEntry]],
@@ -228,10 +262,15 @@ def run_session(
     stats_path: str | None = None,
     engine: Engine | None = None,
     cache: AnalysisCache | None = None,
+    context: str | None = None,
+    context_kind: str | None = None,
 ) -> str:
     """Run the drills interactively; returns "correct/asked".  With
     stats_path, per-position results are merged into that file and an
-    all-time summary is printed at the end."""
+    all-time summary is printed at the end.  With context (from
+    drill_context), the plan's teaching idea is resurfaced once at
+    session start and drills exercising that cause are tagged in their
+    prompt line."""
     stats = load_stats(stats_path) if stats_path else {}
 
     def finish() -> str:
@@ -243,10 +282,14 @@ def run_session(
     if not drills:
         say("no drills: no matching weak moves in these games")
         return finish() if stats_path is not None else "0/0"
+    if context:
+        say(context)
     correct = asked = 0
     for index, drill in enumerate(drills, start=1):
         dots = "..." if drill.is_black else "."
-        say(f"drill {index}/{len(drills)}: your move "
+        tag = (f" [{context_kind}]"
+               if context_kind and context_kind in drill.causes else "")
+        say(f"drill {index}/{len(drills)}{tag}: your move "
             f"{drill.move_number}{dots} {drill.san} was a {drill.label}")
         say(f"  position (FEN): {drill.fen_before}")
         say("  find the better move (SAN), 'skip' to pass, 'q' to quit:")

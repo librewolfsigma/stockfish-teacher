@@ -213,8 +213,11 @@ and open-ended chat (deliberately excluded — see the strategy note).
    server, no accounts, no data leaves the machine.
 2. **No native reminders** — automated DELIVERY exists (GitHub Actions
    posts the daily review issue), but the application itself never pings
-   you: no push/e-mail/app notification, nothing resurfaces the plan
-   inside a training session (the CLI prints the plan on demand).
+   you: no push/e-mail/app notification.  What HAS landed (2026-12-08,
+   v0.7.0): the plan now resurfaces INSIDE a training session — every
+   `teacher drill` session opens with the batch's top verified cause
+   (the same computation `teacher plan` leads with) and tags the drills
+   that exercise it, derived only from causal facts, never invented.
 3. **No free-form Q&A** — "why not Nf3?" works, "what should my plan be?"
    does not (deliberate: no unprovable text).
 
