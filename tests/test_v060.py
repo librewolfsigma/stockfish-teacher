@@ -139,7 +139,14 @@ def test_format_variation_reviews_renders_and_skips_empty(engine) -> None:
     assert format_variation_reviews([]) == ""
 
 
-def test_cli_review_json_and_parallel_refuse_variations(capsys, tmp_path) -> None:
+def test_cli_review_json_and_parallel_refuse_variations(
+        capsys, tmp_path, monkeypatch) -> None:
+    # cli.main() runs find_stockfish() early for every non-doctor command
+    # (the clear download-message gate) — without a binary that gate fires
+    # before cmd_review's refusals, which is correct CLI behavior but
+    # untestable through main().  Patch the gate to exercise the refusal
+    # contract in isolation (this test must pass in the nosf CI job too).
+    monkeypatch.setattr(cli, "find_stockfish", lambda *a, **k: "/bin/true")
     pgn = tmp_path / "g.pgn"
     pgn.write_text(SIDELINE_PGN)
     # refusal happens BEFORE any engine work
