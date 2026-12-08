@@ -2282,3 +2282,7 @@ named.
   Evidence: `530 passed, 4 skipped in 583.52s (0:09:43)` full SF19
   suite on this exact tree (530 = 521 + 9 new); four gates re-run
   green before the commit.
+- v0.4.0 PUBLISHED:
+  https://github.com/librewolfsigma/stockfish-teacher/releases/tag/v0.4.0
+  (CI green on 4476dc8 across all 8 jobs; wheel + sdist attached; both
+  v0.3.0 and v0.4.0 remain published and installable).
