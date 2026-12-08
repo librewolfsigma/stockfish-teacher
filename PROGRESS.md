@@ -2317,3 +2317,22 @@ pipeline, deliberately honest about its scope:
   Evidence: `537 passed, 4 skipped in 602.27s (0:10:02)` full SF19
   suite on this exact tree (537 = 530 + 7 new serve tests); four gates
   re-run green before the commit.
+- v0.5.0 PUBLISHED:
+  https://github.com/librewolfsigma/stockfish-teacher/releases/tag/v0.5.0
+  (CI green on 79b7180 across all 8 jobs; wheel + sdist attached and
+  download-verified: the wheel ships teacher/static/serve.html, the
+  sdist carries the corrected tests).
+- Release-asset incident, recorded for the doctrine: the first CI run
+  on 8b089f3 failed on ONE over-specific smoke assertion (the test
+  pinned "Stockfish 19"; CI runners ship 17.1) — fixed to the real
+  contract ("the engine survived": identity not the placeholder + a
+  follow-up best_move in legal moves).  The tag was force-moved to the
+  green fix commit 79b7180, but the publish workflow published the
+  DRAFT built from 8b089f3 while the 79b7180 draft sat next to it, and
+  the wrong-draft cleanup then removed the RIGHT draft.  Assets from
+  8b089f3 and 79b7180 differ only in tests/test_v050.py (not shipped in
+  the wheel), but the sdist ships tests, so the release was deleted and
+  recreated by hand at the green tag with assets rebuilt from it
+  (verified by download).  Lesson pinned: after a tag force-move, check
+  WHICH draft the publish picks, and verify released assets by
+  downloading them, never by trusting the workflow badge.
