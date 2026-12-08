@@ -2157,3 +2157,7 @@ CLI (--review-time did not exist; --adaptive only on review).
   (the existing convention for tests that spawn engines through product
   functions); added, and the file proven both ways locally: nosf-style
   `3 passed, 1 skipped`, with-SF `4 passed`.
+- v0.2.3 PUBLISHED:
+  https://github.com/librewolfsigma/stockfish-teacher/releases/tag/v0.2.3
+  (CI green on d9af0a9 incl. nosf; wheel + sdist assets attached; tag
+  d066ed1 carries the feature code, d9af0a9 only the nosf test fix).
