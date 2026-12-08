@@ -2384,3 +2384,34 @@ designed".  This round designs and ships those semantics:
   and the v0.6.0 tag are therefore LOCAL ONLY until the token is
   restored into .env and scripts/git_askpass.sh — push, CI, release
   and publish follow the standard S-round procedure then.
+
+## S18b (2026-12-08): v0.6.0 PUBLISHED record (release URL + the S17-pattern incident: CI nosf failure, tag force-moved to the green fix commit, draft rebuilt from the moved tag)
+
+PUBLISHED: https://github.com/librewolfsigma/stockfish-teacher/releases/tag/v0.6.0
+(draft=False, assets stockfish_teacher-0.6.0-py3-none-any.whl + .tar.gz,
+both workflow runs green on the RELEASE commit 84ebabe).
+
+INCIDENT (S17 precedent applied, this time caught before publish): the
+first CI run on f443e2c FAILED in the nosf job — the new refusal test
+called cli.main(), whose early `find_stockfish()` gate (the deliberate
+clear-download-message check for every non-doctor command) fires before
+cmd_review's refusals on a binary-less runner; locally the binary
+existed so the gate passed silently — CI caught the real nosf
+behavior.  The CLI behavior is correct and honest; the TEST's contract
+was wrong.  Fix 84ebabe: the test monkeypatches find_stockfish to
+exercise the refusal contract in isolation, verified BOTH ways locally
+(nosf simulation `env -u STOCKFISH_PATH PATH=/usr/bin:/bin`: 2 passed
+6 skipped; with SF19: 8 passed).  Per the recorded S17 procedure: CI
+green on 84ebabe -> old draft deleted (204) -> tag force-moved
+f443e2c->84ebabe -> release workflow re-ran green on the moved tag ->
+new draft (id 473660244) -> publish-release dispatched (204) ->
+published.  DOWNLOAD-VERIFIED from the public URL: wheel installed into
+a fresh venv, `teacher --version` = 0.6.0, and the installed wheel's
+`review --variations` labels the sideline blunder (3... f6??, Better:
+Nf6) — the shipped artifact carries the new capability.
+
+ENV RESTORE NOTE: the GH_TOKEN lost in the recycle was restored into
+the git-ignored .env and scripts/git_askpass.sh was recreated (both
+untracked, never committed); watch_v060.sh added (poller pattern of
+watch_v022.sh).  Gate evidence: four gates green on the fix commit and
+this record commit.
