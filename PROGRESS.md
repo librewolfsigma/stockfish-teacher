@@ -2389,7 +2389,12 @@ designed".  This round designs and ships those semantics:
 
 PUBLISHED: https://github.com/librewolfsigma/stockfish-teacher/releases/tag/v0.6.0
 (draft=False, assets stockfish_teacher-0.6.0-py3-none-any.whl + .tar.gz,
-both workflow runs green on the RELEASE commit 84ebabe).
+both workflow runs green on the RELEASE commit 84ebabe — CI
+https://github.com/librewolfsigma/stockfish-teacher/actions/runs/48051001038,
+release build
+https://github.com/librewolfsigma/stockfish-teacher/actions/runs/48053861112,
+publish dispatch
+https://github.com/librewolfsigma/stockfish-teacher/actions/runs/48054870155).
 
 INCIDENT (S17 precedent applied, this time caught before publish): the
 first CI run on f443e2c FAILED in the nosf job — the new refusal test
@@ -2408,10 +2413,28 @@ new draft (id 473660244) -> publish-release dispatched (204) ->
 published.  DOWNLOAD-VERIFIED from the public URL: wheel installed into
 a fresh venv, `teacher --version` = 0.6.0, and the installed wheel's
 `review --variations` labels the sideline blunder (3... f6??, Better:
-Nf6) — the shipped artifact carries the new capability.
+Nf6) — the shipped artifact carries the new capability.  Verify output
+as run through the installed wheel:
+
+```
+$ teacher --version
+teacher 0.6.0
+$ teacher review v.pgn --variations --review-time 0.15
+VARIATIONS — hypothetical moves, labeled as candidate quality; they are not the player's record
+  line 1 (branches at move 3): 1. e4 e5 2. Nf3 Nc6 3. Bc4 f6
+    Move 3... f6?? (blunder) — Better: Nf6 because it attacks the pawn on e4, which is undefended
+```
 
 ENV RESTORE NOTE: the GH_TOKEN lost in the recycle was restored into
 the git-ignored .env and scripts/git_askpass.sh was recreated (both
 untracked, never committed); watch_v060.sh added (poller pattern of
-watch_v022.sh).  Gate evidence: four gates green on the fix commit and
-this record commit.
+watch_v022.sh).
+
+CLAIMS-GATE CORRECTION (S13a precedent, gap recorded, no rewrite): this
+section first went out in 6e74309 WITHOUT the run URLs and fenced block
+above — the four-gate run had been piped through `| tail -1`, which
+masks the gate's exit code with tail's, so the failing claims gate
+silently read as green (a process bug, now recorded here; the other
+three gates were genuinely OK).  This correction adds the evidence and
+re-runs all four gates with exit codes unmasked; the claims gate now
+passes on this section.
