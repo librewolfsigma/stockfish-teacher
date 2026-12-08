@@ -35,6 +35,7 @@ from .engine import Engine
 from .explain import format_report, review_pgn_all
 from .explorer import fetch_stats, format_stats, weak_move_fens
 from .export import export_to_file
+from .serve import serve as serve_run
 from .filecache import FileAnalysisCache
 from .hints import hint
 from .import_games import import_games, save_pgn
@@ -489,6 +490,19 @@ def cmd_bestmove(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_serve(args: argparse.Namespace) -> int:
+    try:
+        serve_run(args.host, args.port, args.fen)
+    except ValueError as exc:
+        # bad --fen is refused before the server binds (S16 contract)
+        print(f"cannot serve: {exc}")
+        return 1
+    except OSError as exc:
+        print(f"cannot serve: {exc}")
+        return 1
+    return 0
+
+
 def _explore_start_position(arg: str | None) -> str | None:
     """FEN string as-is; a .pgn path becomes its final position."""
     if arg is None:
@@ -758,6 +772,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")
     p.set_defaults(func=cmd_drill_queue)
+
+    p = sub.add_parser("serve",
+                       help="interactive analysis board in your browser "
+                            "(localhost; threats/eval/best move per "
+                            "position, play-mode commentary for legal "
+                            "moves, why-not for illegal ones, hints)")
+    p.add_argument("--host", default="127.0.0.1",
+                   help="bind address (default 127.0.0.1 — localhost "
+                        "only; 0.0.0.0 would expose your machine to "
+                        "the network)")
+    p.add_argument("--port", type=int, default=8080,
+                   help="port to listen on (default 8080)")
+    p.add_argument("--fen", default=None,
+                   help="starting position FEN (default: standard start)")
+    p.set_defaults(func=cmd_serve)
     return parser
 
 

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<!-- stockfish-teacher interactive analysis board (served by `teacher serve`).
+     Self-contained on purpose: no external fonts, scripts or images — the
+     browser talks only to the local server.  Click a piece, then a target
+     square: a legal move gets the same verified commentary the CLI play
+     mode gives (and is applied); an illegal one gets the why-not
+     explanation.  Threats, eval and best move load for every position. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>stockfish-teacher — analysis board</title>
+<style>
+  :root { --dark:#7a9a6f; --light:#e9e4d4; --ink:#1d241c; --accent:#2f5d3a;
+          --warn:#8a3b2e; --panel:#f6f4ec; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Georgia, 'Times New Roman', serif;
+         color:var(--ink); background:var(--panel); }
+  header { padding:.7rem 1rem; background:var(--accent); color:#f4f1e6; }
+  header h1 { margin:0; font-size:clamp(1.05rem, 3vw, 1.4rem); font-weight:600; }
+  header p { margin:.15rem 0 0; font-size:.8rem; opacity:.85; }
+  main { display:flex; flex-wrap:wrap; gap:1.1rem; padding:1rem;
+         max-width:62rem; margin:0 auto; }
+  #boardwrap { flex:0 1 480px; min-width:280px; }
+  #board { display:grid; grid-template-columns:repeat(8,1fr);
+           width:100%; max-width:480px; aspect-ratio:1; user-select:none;
+           border:3px solid #3c4a38; box-shadow:0 2px 10px rgba(0,0,0,.25); }
+  .sq { display:flex; align-items:center; justify-content:center;
+        font-size:clamp(1.4rem, 6.5vw, 2.6rem); cursor:pointer;
+        position:relative; line-height:1; }
+  .sq.dark { background:var(--dark); } .sq.light { background:var(--light); }
+  .sq.sel { outline:3px solid #d8a531; outline-offset:-3px; }
+  .sq.last { box-shadow:inset 0 0 0 999px rgba(216,165,49,.28); }
+  .sq .coord { position:absolute; font-size:.55rem; opacity:.65;
+               font-family:sans-serif; }
+  .coord.r { top:1px; left:2px; } .coord.f { bottom:0; right:2px; }
+  aside { flex:1 1 300px; min-width:260px; display:flex;
+          flex-direction:column; gap:.7rem; }
+  .panel { background:#fff; border:1px solid #cfc9b4; border-radius:6px;
+           padding:.6rem .8rem; }
+  .panel h2 { margin:0 0 .3rem; font-size:.85rem; text-transform:uppercase;
+              letter-spacing:.06em; color:var(--accent); }
+  .big { font-size:1.05rem; }
+  #explain { min-height:3.2rem; white-space:pre-wrap; }
+  #threats { white-space:pre-wrap; font-size:.92rem; }
+  #evalbar { height:.55rem; background:#ddd; border-radius:3px;
+             overflow:hidden; margin:.25rem 0 .35rem; }
+  #evalfill { height:100%; background:var(--accent); width:50%;
+              transition:width .3s; }
+  .row { display:flex; gap:.5rem; flex-wrap:wrap; }
+  button { font:inherit; font-size:.85rem; padding:.4rem .85rem;
+           border:1px solid var(--accent); background:#fff; color:var(--accent);
+           border-radius:4px; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.primary { background:var(--accent); color:#fff; }
+  #banner { display:none; background:var(--warn); color:#fff;
+            padding:.5rem .8rem; border-radius:6px; font-size:.95rem; }
+  footer { text-align:center; font-size:.72rem; opacity:.65;
+           padding:.4rem 0 1rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>stockfish-teacher — analysis board</h1>
+  <p>localhost only · click a piece, then a square · illegal moves are explained, not rejected silently</p>
+</header>
+<main>
+  <div id="boardwrap"><div id="board" aria-label="chess board"></div></div>
+  <aside>
+    <div id="banner"></div>
+    <div class="panel">
+      <h2>Position</h2>
+      <div id="turn" class="big">white to move</div>
+      <div id="evalbar"><div id="evalfill"></div></div>
+      <div id="evaltext">eval: —</div>
+      <div id="best">best move: —</div>
+    </div>
+    <div class="panel"><h2>Threats</h2><div id="threats">—</div></div>
+    <div class="panel"><h2>Move explanation</h2><div id="explain">Click a piece, then a destination square.</div></div>
+    <div class="row">
+      <button id="back" class="primary">← Back</button>
+      <button id="reset">Reset</button>
+      <button id="hintbtn">Hint (level 2)</button>
+    </div>
+  </aside>
+</main>
+<footer>engine calls run locally through teacher's verified-explanation pipeline; nothing leaves this machine</footer>
+<script>
+"use strict";
+const GLYPH = {K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
+const FILES = "abcdefgh";
+let fen, selected = null, lastMove = null, history = [], busy = false;
+
+function parseFen(f) {
+  const rows = f.split(" ")[0].split("/");
+  return rows.map(r => {
+    const out = [];
+    for (const ch of r) {
+      if (/\d/.test(ch)) { for (let i=0;i<+ch;i++) out.push(null); }
+      else out.push(ch);
+    }
+    return out;
+  });
+}
+function render() {
+  const grid = parseFen(fen), board = document.getElementById("board");
+  board.innerHTML = "";
+  for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+    const sq = document.createElement("div");
+    sq.className = "sq " + ((r+c)%2 ? "dark" : "light");
+    const name = FILES[c] + (8-r);
+    if (selected === name) sq.classList.add("sel");
+    if (lastMove && (lastMove.from===name || lastMove.to===name))
+      sq.classList.add("last");
+    const piece = grid[r][c];
+    if (piece) { const s=document.createElement("span");
+      s.textContent = GLYPH[piece]; sq.appendChild(s); }
+    if (c===0) { const t=document.createElement("span"); t.className="coord r";
+      t.textContent=(8-r); sq.appendChild(t); }
+    if (r===7) { const t=document.createElement("span"); t.className="coord f";
+      t.textContent=FILES[c]; sq.appendChild(t); }
+    sq.onclick = () => onSquare(name);
+    board.appendChild(sq);
+  }
+}
+function setBusy(b) {
+  busy = b;
+  for (const id of ["back","reset","hintbtn"]) document.getElementById(id).disabled = b;
+}
+function box(id, text) { document.getElementById(id).textContent = text; }
+async function api(path, params) {
+  const q = new URLSearchParams(params).toString();
+  const res = await fetch(path + (q ? "?" + q : ""));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+async function loadPosition() {
+  try {
+    const d = await api("/api/position", {fen});
+    box("turn", d.turn + " to move" + (d.in_check ? " — IN CHECK" : ""));
+    const pct = d.eval ? d.eval.win_pct_white : 50;
+    document.getElementById("evalfill").style.width = pct + "%";
+    box("evaltext", d.eval ? d.eval.text : "eval: —");
+    box("best", "best move: " + (d.best_move || "— (no line)"));
+    box("threats", d.threats || "(none listed)");
+    const banner = document.getElementById("banner");
+    if (d.game_over) { banner.style.display = "block";
+      banner.textContent = "Game over: " + d.game_over + "."; }
+    else banner.style.display = "none";
+  } catch (e) { box("threats", "position analysis failed: " + e.message); }
+}
+async function onSquare(name) {
+  if (busy) return;
+  if (!selected) { selected = name; render(); return; }
+  if (selected === name) { selected = null; render(); return; }
+  let uci = selected + name;
+  const pieceChar = (parseFen(fen)[8 - +selected[1]][FILES.indexOf(selected[0])]) || "";
+  if (pieceChar.toLowerCase() === "p" && (name[1]==="8" || name[1]==="1"))
+    uci += "q";  // simplest legal promotion; finer choices stay a CLI matter
+  const from = selected; selected = null; render();
+  setBusy(true);
+  try {
+    const d = await api("/api/explain-move", {fen, uci});
+    if (d.legal) {
+      history.push({fen, lastMove});
+      fen = d.new_fen;
+      lastMove = {from, to: name};
+      box("explain", d.san + " — " + d.commentary);
+      render();
+      await loadPosition();
+    } else {
+      box("explain", d.why);
+    }
+  } catch (e) { box("explain", "could not explain the move: " + e.message); }
+  setBusy(false);
+}
+document.getElementById("back").onclick = () => {
+  if (busy || !history.length) return;
+  const prev = history.pop(); fen = prev.fen; lastMove = prev.lastMove;
+  box("explain", "went back one move."); render(); loadPosition();
+};
+document.getElementById("reset").onclick = async () => {
+  if (busy) return;
+  const d = await api("/api/position", {fen: "start"}); // server gives initial fen
+  history = []; lastMove = null; fen = d.fen; selected = null;
+  box("explain", "board reset."); render(); loadPosition();
+};
+document.getElementById("hintbtn").onclick = async () => {
+  if (busy) return; setBusy(true);
+  try { const d = await api("/api/hint", {fen, level: 2});
+        box("explain", "hint: " + d.text); }
+  catch (e) { box("explain", "hint failed: " + e.message); }
+  setBusy(false);
+};
+(async function init() {
+  const d = await api("/api/position", {fen: "start"});
+  fen = d.fen; render(); box("explain", "Click a piece, then a destination square.");
+  await loadPosition();
+})();
+</script>
+</body>
+</html>

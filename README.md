@@ -140,6 +140,8 @@ teacher drill games.pgn --labels missed_mate  # drill the mates you missed
 teacher drill-queue games.pgn    # top positions to replay today (FENs, no interactivity)
 teacher play --opponent maia --stats play_stats.json  # track your all-time record
 teacher bestmove "<fen>"         # one-shot: engine best move + eval for one position
+teacher serve                    # interactive analysis board in your browser (localhost)
+teacher serve --fen "<fen>" --port 8080  # start the board from any position
 teacher accuracy games.pgn       # Lichess-formula accuracy score
 teacher plan games.pgn           # 15-minute training plan from the review data
 teacher summary games.pgn        # one-page overview: labels, accuracy, weakest game
@@ -154,6 +156,17 @@ teacher --version                # print the package version
 ```
 
 (All commands also work as `python -m teacher.cli ...`.)
+
+`teacher serve` opens an interactive analysis board in your browser
+(127.0.0.1 by default — a local single-user tool, not a network
+service): click a piece, then a square.  A legal move gets the same
+verified play-mode commentary the CLI gives and is applied to the
+board; an illegal one gets a why-not explanation instead of being
+rejected silently.  Every position shows the engine's best move, eval
+(with the v0.4.0 WDL draw rate), verified threats, and hints are one
+button away.  The page is self-contained (no external fonts, scripts
+or images), positions live in the tab, and reviews/drills stay CLI
+commands — the board is for exploring, not for batch work.
 
 `import` is the only command that touches the network (public Lichess /
 Chess.com APIs, no token); everything else runs fully offline on the PGN

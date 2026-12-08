@@ -158,3 +158,18 @@ it.  `Engine.analyse` and `Engine.best_move` now raise ValueError with
 the status before the engine sees such a position, and the
 single-question CLI commands print "cannot answer: ..." instead of
 crashing (v0.4.0).
+
+## `teacher serve` is a localhost single-user board, not a service
+
+The browser bridge binds 127.0.0.1 by default; `--host 0.0.0.0` is
+possible but exposes your machine.  There is no authentication, no
+HTTPS, no persistence: positions live in the browser tab, the analysis
+cache dies with the server (session-only, in-memory), and nothing is
+written to disk.  Engine calls are serialized behind a lock (python-chess
+engines are not thread-safe), so a long analysis delays the next
+request — fine for one curious human, wrong for two.  Promotions are
+always auto-queen in the browser (choose otherwise via the CLI).  The
+board explores positions; reviews, drills and reports remain CLI
+commands.  The page ships inside the wheel (package-data, pinned by a
+test) and is fully self-contained — no external fonts, scripts or
+images, so it works with the network off.

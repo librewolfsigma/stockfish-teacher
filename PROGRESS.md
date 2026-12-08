@@ -2286,3 +2286,34 @@ named.
   https://github.com/librewolfsigma/stockfish-teacher/releases/tag/v0.4.0
   (CI green on 4476dc8 across all 8 jobs; wheel + sdist attached; both
   v0.3.0 and v0.4.0 remain published and installable).
+
+## S17 (2026-12-08): the last open critique ask — v0.5.0 (`teacher serve`)
+
+The localhost analysis board, the one second-critique ask still open
+after v0.4.0.  A browser surface over the same verified-explanation
+pipeline, deliberately honest about its scope:
+
+- `teacher/serve.py` + `teacher/static/serve.html`: stdlib
+  ThreadingHTTPServer (no new dependency) serving one self-contained
+  page (no external fonts/scripts/images — works offline) plus three
+  JSON endpoints: /api/position (best move, eval with the v0.4.0 WDL
+  draw rate, verified threats, game-over detection), /api/explain-move
+  (legal -> play-mode commentary + new_fen applied by the page; illegal
+  -> the why-not explanation), /api/hint (levels 1-3).
+- Safety/robustness contracts carried over: engine access serialized
+  behind a lock (python-chess engines are not thread-safe); invalid
+  FENs refused BEFORE the server binds (the S16 contract, message and
+  status) and per-request (400 with the reason); the engine demonstrably
+  survives the whole smoke run (identity checked after shutdown).
+- Packaging: the page ships inside the wheel via package-data — pinned
+  by a test that builds a wheel and opens the zip (same contract the
+  ECO TSVs carry).  CLI: `teacher serve --host --port --fen`; bad --fen
+  exits 1 with "cannot serve: ..." before anything binds.
+- Scope limits documented in KNOWN_LIMITS (localhost single-user, no
+  auth/persistence, session-only cache, auto-queen promotions,
+  reviews/drills stay CLI commands).
+- Version 0.5.0 (new user-facing command = minor bump).
+
+  Evidence: `537 passed, 4 skipped in 602.27s (0:10:02)` full SF19
+  suite on this exact tree (537 = 530 + 7 new serve tests); four gates
+  re-run green before the commit.

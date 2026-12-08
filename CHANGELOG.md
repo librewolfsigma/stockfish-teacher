@@ -4,6 +4,23 @@ All notable changes to stockfish-teacher are documented here.  The format
 follows [Keep a Changelog](https://keepachangelog.com/) and the project
 versions [SemVer](https://semver.org/).
 
+## [0.5.0] - 2026-12-08
+
+### Added
+
+- **`teacher serve` — the localhost analysis board** (the one
+  second-critique ask still open after v0.4.0): a browser surface over
+  the same verified-explanation pipeline.  Click a piece, then a
+  square — a legal move gets play-mode commentary and is applied; an
+  illegal one gets a why-not explanation.  Every position shows best
+  move, eval with the WDL draw rate, verified threats, and a hint
+  button.  stdlib-only HTTP server (no new dependencies), self-contained
+  responsive page shipped inside the wheel (pinned by test), engine
+  behind a lock, invalid FENs refused before binding (400 with the
+  reason), 127.0.0.1 by default.  Honest scope documented in
+  KNOWN_LIMITS: single-user, session-only cache, no persistence;
+  reviews/drills remain CLI commands.
+
 ## [0.4.0] - 2026-12-08
 
 ### Added
