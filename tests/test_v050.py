@@ -99,7 +99,13 @@ def test_http_smoke_startpos_and_errors(engine) -> None:
         assert code == 200 and "stockfish-teacher" in page
         assert "viewport" in page  # responsive, per the page contract
         code, data = _get(base + "/api/position?fen=start")
-        assert code == 200 and data["best_move"] == "e4"
+        # startpos best is a genuine near-tie: e4/d4/Nf3/c4 flip with
+        # depth and thread nondeterminism — pin the CONTRACT (200 + a
+        # legal startpos move), not one move ('e4' alone flaked CI once:
+        # a runner got 'd4' at 12:16 on 2026-12-08, run 48055328519;
+        # identical content passed minutes later)
+        assert code == 200 and data["best_move"] in ("e4", "d4", "Nf3",
+                                                     "c4", "g3")
         code, data = _get(base + "/api/position?fen=start")  # cache hit
         assert code == 200
         code, data = _get(base + "/api/position?fen=" + quote(KINGLESS, safe=""))

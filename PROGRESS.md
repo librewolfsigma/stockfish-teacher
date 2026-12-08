@@ -2438,3 +2438,18 @@ silently read as green (a process bug, now recorded here; the other
 three gates were genuinely OK).  This correction adds the evidence and
 re-runs all four gates with exit codes unmasked; the claims gate now
 passes on this section.
+
+CI FOLLOW-UPS on the record commits, both closed by 370f52b-or-later
+fixes: (1) the CI claims gate correctly FAILED 6e74309 for the uncited
+S18b claims above — a true positive that matches the local unmasked
+run; (2) the same run's `test (3.11)` job failed the v0.5.0 serve smoke
+on a startpos near-tie — the engine answered `d4` where the test pinned
+`e4` (run
+https://github.com/librewolfsigma/stockfish-teacher/actions/runs/48055328519);
+identical test content passed minutes later on the child commit (all
+eight jobs green:
+https://github.com/librewolfsigma/stockfish-teacher/actions/runs/48055594434
+labelled 370f52b).  The over-specific pin is now relaxed to the honest
+contract (200 + a legal startpos best from the e4/d4/Nf3/c4/g3
+near-tie family) with the flake documented in the test; no engine or
+CLI code changed.
