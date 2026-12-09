@@ -2699,3 +2699,54 @@ S18d convention.  Local verification (SF19): the whole file passes:
 ```
 8 passed in 18.05s
 ```
+### v0.7.1 PUBLISHED (this session)
+
+CI on the test-fix commit b3d6070 (run 48322230536): ALL EIGHT jobs
+green — nosf, windows, gates, macos, test (3.11), claims, test (3.12),
+packaging.  Tagged v0.7.1 on b3d6070 only AFTER the full green run
+(the v0.7.0 discipline; annotated tag message carries the release
+summary).
+
+Release pipeline: tag push -> release run 48327253676 (build sdist+wheel,
+twine check, fresh-venv wheel sanity) -> DRAFT created with both assets
+-> publish-release dispatched (run 48327973268, completed success) ->
+PUBLIC.  Release URL:
+https://github.com/librewolfsigma/stockfish-teacher/releases/tag/v0.7.1
+
+Download-verify from the public URL (both assets, fresh venv, wheel
+installed, smokes through the installed package):
+```
+teacher --version
+teacher 0.7.1
+teacher drill-queue ... --labels missed_mate,blunder --limit 3
+drill queue: 1 actionable position(s) (labels: missed_mate,blunder), showing top 1
+- #1 [blunder] move 3 (Black): played Nf6, best g6
+  why: After this move White has a forced mate (mate in 1).
+drill-queue rc=0
+drill ... rc=0
+```
+smoke 2 is the headline fix itself: the command that crashed scheduled
+run #5 on Dec-8 (ValueError, too many values to unpack) runs clean
+through the installed v0.7.1 wheel and reports the correct verdict
+(Nf6 walked into the Qxf7# mate; g6 is the engine-approved answer).
+sha256 of the downloaded assets:
+```
+e546c90aaf8e160fd8c7a13c5a45c21f525bf3d0747e16cc59bfd3164a367868  stockfish_teacher-0.7.1-py3-none-any.whl
+498680d6af6053ebbe07aea7d4570018b6ab470c1d569264d028fcea1e3b298f  stockfish_teacher-0.7.1.tar.gz
+```
+Honest note on smoke 3: the drill session opened cleanly (rc=0, prompt
+rendered, stats summary printed) but printed NO session-context line
+and NO [kind] tag.  That is the documented fail-closed behavior, not a
+regression: on the smoke corpus every weak move has exactly 1 count,
+so the deterministic tie-break (plan.top_patterns ordering) picks
+edge_retreat — White's 2.Qh5 inaccuracy — while the only drill (Black's
+3...Nf6) carries {hanging, pin_absolute, walked_into_mate}; sharing=0,
+drill_context returns None, and per the S19 contract an unexercised
+idea is NEVER claimed.  The exercised path is covered by the three
+test_v070 context tests (green in the same CI run).
+
+HF question answered for the record: the repo has ZERO Hugging Face
+references (grep over *.py/*.yml/*.md/*.toml) and uses exactly two
+token kinds — GH_TOKEN (maintainer, git-ignored .env via
+scripts/git_askpass.sh) and the workflows' built-in GITHUB_TOKEN.  No
+HF_TOKEN is needed by anything here.
