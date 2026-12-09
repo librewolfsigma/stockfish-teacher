@@ -2533,3 +2533,83 @@ run with UNMASKED exit codes before the record commit (S18c lesson) —
 in fact the gate FAILED the first draft of this very section (claims
 without a run URL or fenced output) and was fixed before committing,
 not after.
+
+## S19c (2026-12-09): the two scheduled failures diagnosed — one product bug
+## (drill-queue, v0.3.0 regression), one script bug (oracle_audit), one cap
+## bug (nightly timeouts) — v0.7.1
+
+After the v0.7.0 publication (S19b), the Actions list showed TWO failed
+scheduled runs.  Both were diagnosed from public pages + LOCAL
+reproduction, because the GH_TOKEN and scripts/git_askpass.sh were lost
+in the sandbox recycle between turns (the documented failure mode —
+the .env now carries only an unrelated DATABASE_URL) and
+api.github.com is rate-limited from this shared IP; everything below
+is reproducible from the run pages and local logs.
+
+INCIDENT 1 — scheduled-review run #5 FAILED (25m40s; runs #1-#4 green):
+https://github.com/librewolfsigma/stockfish-teacher/actions/runs/48112039209
+ROOT CAUSE (found by local repro of scripts/scheduled_review.py with
+TEACHER_NO_POST=1 — the pipeline died at the third reviewing command):
+`teacher drill-queue` crashed with `ValueError: too many values to
+unpack (expected 2)` at cli.py's `reviews, cache = _review_with_cache(
+args, engine)`.  The S15/v0.3.0 round changed _review_with_cache to a
+3-tuple and migrated SEVEN commands — cmd_drill_queue was missed
+ENTIRELY (its parser never got --player/--color either), and NOTHING
+in the suite goes through cli.main for drill-queue (the tests cover
+queue_report, the rendering layer), so v0.3.0-v0.7.0 all carried the
+break.  The scheduled daily run was the only CI surface executing the
+CLI path — runs #1-#4 predate S15, so run #5 was its first exerciser.
+FIX (v0.7.1): 3-tuple unpack + _filter_sides applied + --player/--color
+added to the drill-queue parser (v0.3.0's stated intent: the
+opponent's weak moves must not land in your drill queue) + a CLI-level
+regression test through cli.main (test_drill_queue.py, would have
+caught S15).  Local evidence, pre-fix:
+```
+command failed (1): ... teacher.cli drill-queue ... --cache ...
+ValueError: too many values to unpack (expected 2)
+```
+post-fix, the SAME dry-run completes end-to-end (import 2 Lichess
+games -> summary -> patterns -> drill-queue -> trends on rotated
+snapshots -> report build), `scheduled_review rc=0`, zero Traceback
+lines in /tmp/repro_state_fixed/review.log.
+
+INCIDENT 2 — nightly-audit run #2 FAILED (Dec 8; run #1 Dec 7
+"cancelled"; https://github.com/librewolfsigma/stockfish-teacher/actions/runs/48086961543
+).  nightly-audit has NEVER been green — zero completed runs in its
+history; both runs died at the 30-minute cap (fact-pool collection
+reviews ~24 games before the 200-fact audit begins).  Run #2's
+oracle-audit got past collection (22m) and then exited 1 — LOCAL REPRO
+found the cause: scripts/oracle_audit.py main() started its audit loop
+with `engine = _hard_restart(engine)` — `engine` was never initialized
+in main, so fact 1 raised `UnboundLocalError: cannot access local
+variable 'engine'` (the runner log's exit 1 at 22m = collection, then
+the loop crash; reproduced identically locally BEFORE the fix).
+FIX (v0.7.1): boot the engine like _collect_facts does
+(Engine() + __enter__()) before the loop.  Smoke post-fix
+(--sample 1 --games 0):
+```
+oracle: Stockfish (fresh process per fact) at depth 10, TOL=150 cp, TOL_FORK=250 cp, sample=1 facts
+  1/1 hanging reported
+disagreements: 0
+```
+The timeout cap itself is raised 30 -> 60 minutes for both nightly
+jobs (the coverage benchmark never finished 30 minutes on the runner;
+its local run was still inside its own 25-minute driver timeout at
+record time — the cap fix does not depend on it).
+
+VERSION: 0.7.1 (single-source bump, packaging pin, CHANGELOG).  Suite
+evidence on the fixed tree: `555 passed, 4 skipped` in 919.34s
+(with SF19; the +1 test is the drill-queue CLI regression).
+
+CI on the S19b record commit c4293e6 was GREEN (CI#97, all eight jobs,
+run https://github.com/librewolfsigma/stockfish-teacher/actions/runs/48075584098
+) — verified from the public Actions page after the token loss (the
+local unauthenticated API was rate-limited; the page HTML carries the
+run id and the green status).
+
+PROCESS NOTE (honest): the drill-queue regression shipped through four
+releases because the suite tested the rendering layer and the only
+CLI-level exerciser was a once-a-day scheduled workflow.  The fix
+adds the CLI-level test; the broader lesson (every parser+func pair
+needs a through-cli.main test, not only the layers) is now recorded
+here rather than silently absorbed.

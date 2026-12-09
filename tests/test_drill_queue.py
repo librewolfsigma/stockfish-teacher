@@ -36,3 +36,26 @@ def test_queue_respects_limit_and_reports_empty() -> None:
     assert text.count("FEN:") == 1
     clean = queue_report(_review(CLEAN_GAME))
     assert "nothing to drill" in clean  # honest when the batch is clean
+
+
+def test_cli_drill_queue_end_to_end(capsys, tmp_path, monkeypatch) -> None:
+    # the CLI path is what the scheduled daily run executes — and it was
+    # the ONLY surface exercising cmd_drill_queue, which v0.3.0's
+    # 3-tuple _review_with_cache migration missed (ValueError "too many
+    # values to unpack", caught by scheduled-review run #5 on
+    # 2026-12-09 because no test ever went through cli.main here)
+    from conftest import require_stockfish
+    require_stockfish()
+    import teacher.cli as cli
+    from teacher.config import find_stockfish
+    monkeypatch.setenv("STOCKFISH_PATH", find_stockfish())
+    # headers so the NEW --player flag has real names to match
+    headed = '[Event "Missed mate"]\n[White "Tester"]\n[Black "Visitor"]\n' \
+             '[Result "*"]\n\n1. e4 e5 2. Bc4 Bc5 3. Qh5 Nf6 4. d3 *\n'
+    pgn = tmp_path / "game.pgn"
+    pgn.write_text(headed)
+    rc = cli.main(["drill-queue", str(pgn), "--player", "Tester"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "drill queue" in out
+    assert "FEN:" in out  # the queue is rendered, not crashed on

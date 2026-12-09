@@ -592,9 +592,16 @@ def cmd_drill_queue(args: argparse.Namespace) -> int:
     labels = tuple(label.strip() for label in args.labels.split(",")
                    if label.strip())
     with Engine() as engine:
-        reviews, cache = _review_with_cache(args, engine)
+        # v0.3.0 gave seven commands the --player/--color flags and
+        # migrated them off the old 2-tuple _review_with_cache return;
+        # drill-queue got NEITHER (parser included), so the scheduled
+        # daily run — the only CI surface executing this CLI path —
+        # crashed on the unpack on 2026-12-09 (run #5, ValueError "too
+        # many values to unpack").  This completes that migration.
+        reviews, cache, pgn_text = _review_with_cache(args, engine)
         if cache is not None:
             cache.save()
+    reviews = _filter_sides(reviews, args, pgn_text)
     print(queue_report(reviews, labels=labels, limit=args.limit))
     return 0
 
@@ -842,6 +849,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="how many positions to show (default 5)")
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")
+    _add_side_filters(p)
     p.set_defaults(func=cmd_drill_queue)
 
     p = sub.add_parser("serve",

@@ -17,7 +17,11 @@ permissions:
 jobs:
   oracle-audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # fact-pool collection alone reviews ~24 games before the 200-fact
+    # audit begins; both 30-minute caps were hit (Dec 7 run cancelled,
+    # Dec 8 run failed at the cap) — nightly-audit has NEVER completed
+    # inside 30 minutes (S19c incident), so the budget is 60
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,7 +36,7 @@ jobs:
 
   coverage:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -6,4 +6,4 @@ chess logic: every claim printed to the user comes from a verified Fact.
 """
 # Single source of the version (pyproject.toml reads it via
 # tool.setuptools.dynamic); `teacher --version` and `teacher doctor` print it.
-__version__ = "0.7.0"
+__version__ = "0.7.1"

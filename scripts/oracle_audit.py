@@ -275,6 +275,13 @@ def main() -> int:
     pool = _collect_facts(args, args.sample)
     stats: dict[str, dict[str, int]] = {}
     disagreements: list[tuple[str, str, str]] = []
+    # the audit loop replaces the engine before EVERY fact
+    # (_hard_restart), but something has to exist for the first
+    # replacement to kill -- the 2026-12-09 nightly-audit run died here
+    # with UnboundLocalError on fact 1 (collection finished, loop
+    # crashed); _collect_facts' boot pattern is the correct one
+    engine = Engine()
+    engine.__enter__()
     print(f"oracle: Stockfish (fresh process per fact) at depth "
           f"{ORACLE_DEPTH}, "
           f"TOL={TOL} cp, TOL_FORK={TOL_FORK} cp, "

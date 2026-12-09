@@ -4,6 +4,31 @@ All notable changes to stockfish-teacher are documented here.  The format
 follows [Keep a Changelog](https://keepachangelog.com/) and the project
 versions [SemVer](https://semver.org/).
 
+## [0.7.1] - 2026-12-09
+
+### Fixed
+
+- **`teacher drill-queue` crashed at the CLI level** (caught by
+  scheduled-review run #5 on 2026-12-09, the first daily run after the
+  v0.3.0 side-filter round): v0.3.0 changed `_review_with_cache` to
+  return a 3-tuple and migrated seven commands off the old 2-tuple
+  unpack — `cmd_drill_queue` was missed entirely, so every
+  `drill-queue` invocation died with `ValueError: too many values to
+  unpack (expected 2)` after the review finished.  v0.3.0–v0.7.0 all
+  carried the break: the test suite covers the rendering layer
+  (`queue_report`) but nothing went through `cli.main` for this
+  command — a CLI-level regression test now closes that gap.
+  `--player/--color` are also added to the drill-queue parser
+  (completing the v0.3.0 intent: the opponent's weak moves must not
+  land in your drill queue).
+
+### Changed
+
+- nightly-audit jobs' timeout raised 30 -> 60 minutes: the workflow has
+  NEVER completed inside 30 minutes (Dec 7 run cancelled at the cap,
+  Dec 8 run failed at it — fact-pool collection alone reviews ~24
+  games before the 200-fact audit begins).
+
 ## [0.7.0] - 2026-12-08
 
 ### Added
