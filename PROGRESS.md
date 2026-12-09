@@ -2750,3 +2750,48 @@ references (grep over *.py/*.yml/*.md/*.toml) and uses exactly two
 token kinds — GH_TOKEN (maintainer, git-ignored .env via
 scripts/git_askpass.sh) and the workflows' built-in GITHUB_TOKEN.  No
 HF_TOKEN is needed by anything here.
+
+## S19f (2026-12-09): the scheduled surface ran the FIXED code — schedule.yml run 48335799181 and nightly.yml run 48335804189 both green (dispatched manually because no cron fired at all on Dec 9): the first green runs in the nightly workflows' history
+
+Check of both scheduled workflows: NO run fired on Dec 9 (schedule.yml
+cron 05:23, nightly.yml cron 03:41 — GitHub skipped both under load;
+latest runs remain the documented Dec 8 failures on c4293e6).  That
+meant the v0.7.1 fixes had never executed on the scheduled surface,
+so both were dispatched manually on main (28ee69f):
+schedule.yml run 48335799181, nightly.yml run 48335804189.
+
+RESULTS — all three jobs green:
+
+1. scheduled-review (the Dec-8 run-#5 crash: cmd_drill_queue's missed
+   3-tuple migration) — run 48335799181 completed success on the
+   runner, ~19 min: the pipeline that crashed after the review now
+   runs end to end on the scheduled surface.
+
+2. nightly-audit / coverage (the job sized to fail: full 120-game
+   corpus under a 30-minute cap; both prior runs died there) — the
+   sized 60-game job COMPLETED for the first time in the workflow's
+   history:
+```
+source: real corpus (real_games.pgn); review time 0.2s/game-position
+| games reviewed | 60 |
+| unstable-eval escalations | 103 |
+| wall time | 23.5 min |
+```
+   the S19d sizing prediction held on the slower runner almost exactly
+   (22.0 min local, 2.7x margin predicted; 23.5 min actual, 2.6x).
+
+3. nightly-audit / oracle-audit (the engine-before-assignment crash in
+   main() after collection) — completed for the first time in the
+   workflow's history: 200/200 facts audited, 13 disagreements — the
+   audit's normal report-only output, not a failure:
+```
+200/200 facts done
+kind              agreed  disagree  reported   error    rate
+disagreements: 13
+```
+
+The last two open incident loops from the Dec-8 failures are closed
+with runner evidence: the fixes are not just locally verified and
+CI-green, they run green on the surface they broke.  Next scheduled
+crons (Dec 10, 03:41/05:23 UTC) are the first automatic runs on fixed
+code; the dispatch records above stand in until then.
