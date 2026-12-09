@@ -47,6 +47,10 @@ python3 -m twine upload dist/*
 ## Honest gaps documented at release time
 
 - macOS CI proof pending GitHub runner capacity (never failed — never ran).
+  ✅ RESOLVED 2026-12-09: the `macos` CI job now runs green on every push
+  (first green run 48322230536 on b3d6070; green again in 48328976359 and
+  48343377158) — the capacity problem did not return after the macOS-13
+  retirement fix (ROADMAP C1).
 - chess.com import returns 403 from datacenter IPs (Cloudflare); lichess
   import is reliable. Documented in README and the import module.
 - No reminder scheduling inside the tool; `teacher plan` prints the plan.

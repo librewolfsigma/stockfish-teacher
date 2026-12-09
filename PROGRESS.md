@@ -2795,3 +2795,60 @@ with runner evidence: the fixes are not just locally verified and
 CI-green, they run green on the surface they broke.  Next scheduled
 crons (Dec 10, 03:41/05:23 UTC) are the first automatic runs on fixed
 code; the dispatch records above stand in until then.
+
+## S19g (2026-12-09): the Dec-9 cron itself ran the FIXED code and went green — first AUTOMATIC green scheduled runs (nightly.yml run 48360685414), plus the credential-wipe recurrence documented
+
+THE CRON, NOT A DISPATCH: GitHub delayed the nightly 03:41 UTC cron
+~13.5 hours under queue load and fired it at 17:21 UTC — AFTER the
+day's pushes, so it ran main HEAD 6bd68b1 (all v0.7.1 fixes).  Run 48360685414, BOTH jobs success on the schedule event (~27 min each,
+well under the 60-minute caps):
+```
+coverage: source: real corpus (real_games.pgn); review time 0.2s/game-position
+| games reviewed | 60 |
+| unstable-eval escalations | 101 |
+| wall time | 23.4 min |
+oracle-audit: 200/200 facts done
+disagreements: 15
+```
+vs the S19f manual dispatches (23.5 min / 103 escalations; 13
+disagreements): the deltas are the documented engine-noise band, and
+the sizing prediction held AGAIN on the automatic run.  The scheduled
+surface has now proven the fixes twice — once dispatched, once
+automatic.  The schedule.yml cron (05:23) had not fired late yet by
+the end of this session; its next window is Dec 10 05:23 UTC.
+
+UPSERT EVIDENCE: the dispatched scheduled-review (48335799181)
+updated the ONE fixed-title issue live — issue #1 ("Scheduled teacher
+review", state open, updated_at 2026-12-09T15:34:43Z) — the
+title-never-changes upsert contract works on the real surface.
+
+CREDENTIAL-WIPE RECURRENCE (the da5c2d7 failure mode, second
+occurrence): the message-boundary recycle wiped BOTH gitignored
+artifacts — .env's GH_TOKEN line and scripts/git_askpass.sh (tracked
+helpers survived; ONLY gitignored files were lost).  Every REST call
+then returned 401 "Bad credentials": the token was never invalid, the
+requests were EMPTY-BEARER (sed on a missing line yields ""), and
+/git/rate_limit 401s on any invalid bearer even though the endpoint
+needs no auth.  Diagnosis took three probes to get right: an
+unauthenticated ls-remote of a PUBLIC repo succeeds anonymously (it
+proves nothing about auth), /user 401 is normal for a repo-scoped
+fine-grained PAT, and the decisive test was a WRITE-path probe (no-op
+push), which failed on the missing askpass script — revealing the
+real cause.  Token restored from the session record; rate_limit then
+returned 200 with the full 5000/5000 quota.  Standing rule: after
+every recycle, re-create .env's GH_TOKEN line and scripts/git_askpass.sh before ANY network work.
+
+DOCS SWEEP (v0.7.1 accuracy): CHANGELOG's 0.7.1 entry verified against
+the release (accurate); README has no stale version pins (source-based
+install docs); the one stale "never" claim found repo-wide —
+docs/RELEASE_CHECKLIST.md "macOS CI proof pending ... never ran" —
+annotated RESOLVED 2026-12-09 with the run references (macos green in
+48322230536 and every run since).  No other stale claims in docs/.
+
+POST-RECYCLE LOCAL VERIFICATION (SF19, fresh venv after the wipe):
+```
+555 passed, 4 skipped in 688.35s (0:11:28)
+```
+matches the S19c suite exactly; the venv outside my-project does NOT
+survive the recycle either (chess/pytest reinstall needed — same
+standing rule as the token).
