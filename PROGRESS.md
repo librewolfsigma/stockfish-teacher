@@ -2919,3 +2919,20 @@ TESTS (engine-backed, deterministic):
 the full suite is 563 = 555 + 8 new; the 23 existing drill tests pass
 UNCHANGED against the real constants (the missed-mate game's measured
 kinds clear the floor, so shipped behavior is stable).
+
+### S20 follow-up (same day): CI run 48410662694 caught two real bugs the local suite could not
+
+1. A PYTHON 3.11 SyntaxError (the 3.12 matrix job passed locally — the
+   sandbox only has 3.12): the needs-fix playbook print used implicit
+   string concatenation INSIDE an f-string expression, which is PEP 701
+   (3.12+) and unterminated-string-literal on 3.11 — test_cli.py and
+   test_review_time.py failed COLLECTION because teacher.cli itself
+   would not import.  Fixed by concatenating outside the braces; the
+   note is in the code comment.
+2. The three new CLI tests called cli.main without the stockfish skip:
+   the nosf job has no engine and cli.main fail-fasts on
+   find_stockfish, so they FAILED instead of skipping — require_stockfish()
+   added, mirroring test_drill_queue's CLI test.
+Fixed in the follow-up commit; verified locally (test_confidence.py +
+test_cli.py + test_review_time.py: 15 passed in 30.64s) and the
+3.11-grammar parse check added to the pre-push routine.

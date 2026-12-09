@@ -626,10 +626,13 @@ def cmd_confidence(args: argparse.Namespace) -> int:
         print(f"{kind:<14} {counts:>13} {rate_s:>8}  {status}")
     if bad:
         print("immediate-fix playbook (measured below the floor):")
+        # NOTE: the default playbook is concatenated OUTSIDE the f-string
+        # expression — implicit concat inside {...} is PEP 701 (3.12+)
+        # and was a real SyntaxError on 3.11 (CI run 48410662694)
+        default_playbook = (f"fix the detector and re-audit until "
+                            f"pooled >= {THRESHOLD}%")
         for kind in bad:
-            print(f"- {kind}: {NEEDS_FIX_PLAYBOOK.get(kind, 'fix the '
-                          f'detector and re-audit until pooled >= '
-                          f'{THRESHOLD}%')}")
+            print(f"- {kind}: {NEEDS_FIX_PLAYBOOK.get(kind, default_playbook)}")
     else:
         print("all measured kinds clear the floor")
     return 1 if bad else 0

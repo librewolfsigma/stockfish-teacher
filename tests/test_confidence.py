@@ -101,6 +101,8 @@ def test_queue_escalates_below_floor_and_stays_visible(monkeypatch) -> None:
 
 def test_audit_payload_shape_and_cli_round_trip(tmp_path, capsys) -> None:
     # writer side: the audit's pure payload function, pinned here
+    from conftest import require_stockfish
+    require_stockfish()  # the CLI half calls cli.main -> find_stockfish
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent
                            / "scripts"))
     import oracle_audit  # noqa: E402
@@ -120,6 +122,8 @@ def test_audit_payload_shape_and_cli_round_trip(tmp_path, capsys) -> None:
 
 
 def test_confidence_cli_fails_while_fork_is_below(capsys) -> None:
+    from conftest import require_stockfish
+    require_stockfish()  # cli.main fail-fasts on find_stockfish (nosf)
     # the shipped constants have fork at 70%: the command MUST exit 1
     # until the W1.5 fix re-audits it above the floor
     import teacher.cli as cli
@@ -134,6 +138,8 @@ def test_confidence_cli_fails_while_fork_is_below(capsys) -> None:
 
 
 def test_confidence_cli_audit_below_floor(tmp_path) -> None:
+    from conftest import require_stockfish
+    require_stockfish()  # cli.main fail-fasts on find_stockfish (nosf)
     # the REAL payload keys (the printed table says "disagree" but the
     # stats dict says "disagreed" -- a mismatch here once masked a
     # false 100%: 7 agreed + 3 disagreed MUST be 70%, not 100%)
