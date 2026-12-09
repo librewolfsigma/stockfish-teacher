@@ -26,6 +26,7 @@ Oracle semantics and tolerances (stated on purpose):
 from __future__ import annotations
 
 import argparse
+import json
 import random
 import sys
 from pathlib import Path
@@ -262,6 +263,15 @@ def _seeded_pgn(index: int) -> str:
             f"{' '.join(parts)} *\n")
 
 
+def _audit_payload(stats: dict[str, dict[str, int]]) -> dict:
+    """The per-kind table as the confidence floor reads it."""
+    return {
+        "source": "scripts/oracle_audit.py",
+        "oracle_depth": ORACLE_DEPTH,
+        "per_kind": {kind: stats[kind] for kind in sorted(stats)},
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sample", type=int, default=SAMPLE)
@@ -270,6 +280,11 @@ def main() -> int:
     parser.add_argument("--watchdog", type=int, default=180,
                         help="seconds per fact check before a forced "
                              "engine restart (SIGALRM)")
+    parser.add_argument("--write-json", dest="write_json", default=None,
+                        metavar="PATH",
+                        help="write the per-kind table as JSON (the "
+                             "confidence floor reads it: teacher "
+                             "confidence --audit PATH)")
     args = parser.parse_args()
 
     pool = _collect_facts(args, args.sample)
@@ -332,6 +347,11 @@ def main() -> int:
     print(f"\ndisagreements: {len(disagreements)}")
     for line, detail, _fen in disagreements[:10]:
         print(f"  - {line}\n      {detail}")
+    if args.write_json:
+        with open(args.write_json, "w", encoding="utf-8") as fh:
+            json.dump(_audit_payload(stats), fh, indent=2, sort_keys=True)
+            fh.write("\n")
+        print(f"audit json: {args.write_json}")
     return 0
 
 

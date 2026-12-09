@@ -22,6 +22,7 @@ from dataclasses import dataclass
 
 from .classify import line_win_percent
 from .config import DRILL_CHECK_TIME_S, WIN_PCT_THRESHOLDS
+from .confidence import THRESHOLD, floor_check, kind_rate
 from .engine import Engine
 from .cache import AnalysisCache
 from .explain import ReviewEntry, analyse_cached
@@ -139,12 +140,25 @@ def drill_context(drills: list[Drill],
 def queue_report(games: list[list[ReviewEntry]],
                  labels: tuple[str, ...] = ("missed_mate", "blunder"),
                  limit: int = 5) -> str:
-    """The actionable drill queue for a batch: what to replay today."""
+    """The actionable drill queue for a batch: what to replay today.
+
+    Confidence floor (2026-12-09 directive): a drill is eligible only
+    when at least one of its MEASURED causes clears the 80% floor;
+    below-floor drills are escalated in the text — visible, never
+    silently dropped, never drilled."""
     entries = [entry for game in games for entry in game]
     drills = build_drills(entries, labels=labels)
-    lines = [f"drill queue: {len(drills)} actionable position(s) "
-             f"(labels: {','.join(labels)}), showing top {min(limit, len(drills))}"]
-    for index, drill in enumerate(drills[:limit], start=1):
+    eligible: list[Drill] = []
+    escalated: list[tuple[Drill, frozenset[str]]] = []
+    for drill in drills:
+        ok, below = floor_check(drill.causes)
+        if ok:
+            eligible.append(drill)
+        else:
+            escalated.append((drill, below))
+    lines = [f"drill queue: {len(eligible)} actionable position(s) "
+             f"(labels: {','.join(labels)}), showing top {min(limit, len(eligible))}"]
+    for index, drill in enumerate(eligible[:limit], start=1):
         side = "Black" if drill.is_black else "White"
         lines.append(f"- #{index} [{drill.label}] move {drill.move_number} "
                      f"({side}): played {drill.san}, best {drill.best_san}")
@@ -154,6 +168,17 @@ def queue_report(games: list[list[ReviewEntry]],
     if not drills:
         lines.append("- nothing to drill: no weak move with a better engine "
                      "move in this batch")
+    if escalated:
+        lines.append(f"escalated below the {THRESHOLD}% confidence floor: "
+                     f"{len(escalated)} position(s), shown for visibility, "
+                     f"never drilled:")
+        for drill, below in escalated:
+            named = ", ".join(
+                f"{kind} {kind_rate(kind):.0f}%" if kind_rate(kind) is not None
+                else f"{kind} unmeasured"
+                for kind in sorted(below)) or "unmeasured cause(s)"
+            lines.append(f"- escalated [{named}] move {drill.move_number}: "
+                         f"played {drill.san}, best {drill.best_san}")
     return "\n".join(lines)
 
 

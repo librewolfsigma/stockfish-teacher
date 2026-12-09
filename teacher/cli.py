@@ -27,6 +27,7 @@ logging.getLogger("chess").setLevel(logging.ERROR)
 
 from .accuracy import accuracy_report
 from .bestmove import DEFAULT_DEPTH, bestmove_text
+from .confidence import (NEEDS_FIX_PLAYBOOK, THRESHOLD, floor_report)
 from .config import find_stockfish, DEFAULT_HASH_MB, REVIEW_TIME_S
 from .cache import AnalysisCache
 from .doctor import package_version, run as doctor_run
@@ -606,6 +607,34 @@ def cmd_drill_queue(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_confidence(args: argparse.Namespace) -> int:
+    rows = floor_report(args.audit)
+    print(f"confidence floor: {THRESHOLD}% (maintainer directive "
+          f"2026-12-09)")
+    print(f"{'kind':<14} {'agreed/total':>13} {'rate':>8}  status")
+    bad: list[str] = []
+    for kind, agreed, total, rate in rows:
+        if rate is None:
+            status = "unmeasured: never claimed as measured"
+        elif rate < THRESHOLD:
+            status = "NEEDS FIX (below floor)"
+            bad.append(kind)
+        else:
+            status = "ok"
+        counts = f"{agreed}/{total}" if total else "0 sampled"
+        rate_s = f"{rate:.1f}%" if rate is not None else "-"
+        print(f"{kind:<14} {counts:>13} {rate_s:>8}  {status}")
+    if bad:
+        print("immediate-fix playbook (measured below the floor):")
+        for kind in bad:
+            print(f"- {kind}: {NEEDS_FIX_PLAYBOOK.get(kind, 'fix the '
+                          f'detector and re-audit until pooled >= '
+                          f'{THRESHOLD}%')}")
+    else:
+        print("all measured kinds clear the floor")
+    return 1 if bad else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="teacher", description=__doc__.splitlines()[0])
     parser.add_argument("--version", action="version",
@@ -851,6 +880,16 @@ def build_parser() -> argparse.ArgumentParser:
                    help="persistent JSON analysis cache")
     _add_side_filters(p)
     p.set_defaults(func=cmd_drill_queue)
+
+    p = sub.add_parser("confidence",
+                       help="the 80% confidence floor report: per-kind "
+                            "oracle-audit agreement, needs-fix playbook; "
+                            "exit 1 while a measured kind is below the "
+                            "floor")
+    p.add_argument("--audit", default=None, metavar="FILE",
+                   help="recompute from an oracle-audit --write-json "
+                        "file (default: the pooled measured constants)")
+    p.set_defaults(func=cmd_confidence)
 
     p = sub.add_parser("serve",
                        help="interactive analysis board in your browser "

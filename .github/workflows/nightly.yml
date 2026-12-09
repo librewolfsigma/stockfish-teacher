@@ -32,7 +32,11 @@ jobs:
           python -m pip install --quiet "chess>=1.10,<2.0" pytest
           sudo apt-get update && sudo apt-get install -y stockfish
       - name: Engine-as-oracle audit (200 sampled facts)
-        run: python scripts/oracle_audit.py --sample 200
+        run: python scripts/oracle_audit.py --sample 200 --write-json audit.json
+      - name: Confidence floor 80% (W1.4 — fails while a measured kind
+          is below the floor; EXPECTED RED until the W1.5 fork fix
+          lands, fork is measured 70% pooled on the 2026-12-09 audits)
+        run: teacher confidence --audit audit.json
 
   coverage:
     runs-on: ubuntu-latest

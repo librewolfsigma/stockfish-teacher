@@ -2852,3 +2852,70 @@ POST-RECYCLE LOCAL VERIFICATION (SF19, fresh venv after the wipe):
 matches the S19c suite exactly; the venv outside my-project does NOT
 survive the recycle either (chess/pytest reinstall needed — same
 standing rule as the token).
+
+## S20 (2026-12-09): Round 7 opened — the world's-best-coach roadmap (0a4d804) + the confidence system W1.1–W1.4 built with the 80% floor enforced end to end
+
+ROADMAP (commit 0a4d804): the maintainer directive — make the app THE
+best coach in the world, with a confidence system whose floor is 80%
+and anything measured below needs immediate fix — is now a plan with a
+MEASURABLE definition (5 criteria, evidence-required) and ten
+workstreams (W1 confidence floor, W2 spaced repetition, W3 repertoire,
+W4 tablebase endgames, W5 adaptive plans, W6 interactive report, W7
+ingest, W8 parallel+incremental, W9 voice, W10 the evidence lab).  W1.1
+through W1.4 were marked TO BUILD in that commit and only got their ✅
+markers in THIS commit — nothing claimed before it existed.
+
+THE MEASURED GROUND TRUTH (pooled from BOTH Dec-9 audit runs, 200
+sampled facts each — dispatched 48335804189 and the automatic cron
+48360685414; the two runs agree within the engine-noise band):
+```
+kind              agreed  disagree  reported   error    rate
+fork                   7         3        12       0     70%
+hanging               71        10        89       0     88%
+mate_in_1              1         0         1       0    100%
+trapped                5         0         0       1    100%
+(cron run: fork 7/10, hanging 69/81; pooled fork 14/20 = 70.0%,
+hanging 140/162 = 86.4%)
+```
+FIRST REAL BELOW-FLOOR FINDING, shipped with the system that found it:
+**fork at 70.0%** — the disagreement lines show the rigid expectation
+("swing -4 < expected 400 - 150 (attacker=r)"): the detector assumes
+capture but attacked pieces escape.  Fix = ROADMAP W1.5 (score the
+WORST defended consequence, re-audit).  mate_threat drew 0 samples:
+UNMEASURED, never claimed as measured (fail-closed).
+
+BUILT (all in this commit, `teacher/confidence.py` + enforcement):
+- W1.1 the module: per-fact confidence = min of measured components
+  (kind agreement, magnitude band, mate flags 100, replayability 0 on
+  failure — fail-CLOSED where drill.py's same guard is fail-open for
+  labels); unmeasured components carried as None, never invented.
+- W1.2 drill-queue floor: a drill is eligible only when at least one
+  MEASURED cause clears 80%; below-floor drills are escalated in the
+  queue text with their rates — visible, never drilled, never dropped
+  (the escalation lines also flow into the scheduled issue body).
+- W1.3 `teacher confidence`: per-kind table + needs-fix playbook, exit
+  1 while any measured kind is below the floor; --audit recomputes
+  from a fresh audit file; engine-free with the pooled constants.
+- W1.4 nightly loop: oracle_audit.py --write-json (payload function
+  tested) + `teacher confidence --audit audit.json` as a nightly step.
+  The oracle-audit job is EXPECTED RED until W1.5 lands — that red is
+  the directive working (fork 70% must fail the floor).
+- docs/CONFIDENCE.md (the design + provenance rules), CHANGELOG
+  [Unreleased], README command line, ROADMAP W1.1–W1.4 ✅.
+
+BUG THE TESTS CAUGHT BEFORE SHIPPING (worth recording): the audit's
+stats dict keys are agreed/disagreed but the printed table says
+"disagree" — the first floor_report draft read "disagree", and the
+first audit-file test WROTE "disagree", so 7+3 summed to 7 and the
+floor check reported a false 100%.  The extracted _audit_payload
+function + a round-trip test now pin the real key; the below-floor
+test asserts 7/10 = 70% -> exit 1.
+
+TESTS (engine-backed, deterministic):
+```
+8 passed in 7.00s  (tests/test_confidence.py)
+563 passed, 4 skipped in 671.83s (0:11:11)  (full suite, SF19)
+```
+the full suite is 563 = 555 + 8 new; the 23 existing drill tests pass
+UNCHANGED against the real constants (the missed-mate game's measured
+kinds clear the floor, so shipped behavior is stable).

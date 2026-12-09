@@ -4,6 +4,26 @@ All notable changes to stockfish-teacher are documented here.  The format
 follows [Keep a Changelog](https://keepachangelog.com/) and the project
 versions [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **The confidence system — the 80% floor** (maintainer directive
+  2026-12-09: everything the coach chooses must be highest confidence,
+  measured, and anything below 80% needs an immediate fix).  Every
+  teaching claim's score is the weakest of its measured components:
+  pooled oracle-audit agreement for its fact kind, the magnitude band
+  from the published classification buckets, binary replayability.
+  `teacher confidence` prints the per-kind table with the needs-fix
+  playbook and exits 1 while any measured kind is below the floor; the
+  drill queue refuses below-floor drills (escalated in the text with
+  their measured rates, never silently dropped); the nightly audit
+  writes its table as JSON and the confidence step fails the job while
+  a kind is below the floor.  First real finding, shipped with the
+  system: the fork detector measures 70% pooled (14/20 across both
+  Dec-9 audits) — its fix is ROADMAP W1.5.  Unmeasured kinds are never
+  claimed as measured (fail-closed).  Design: `docs/CONFIDENCE.md`.
+
 ## [0.7.1] - 2026-12-09
 
 ### Fixed
