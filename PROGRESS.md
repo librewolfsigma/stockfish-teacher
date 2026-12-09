@@ -2613,3 +2613,53 @@ CLI-level exerciser was a once-a-day scheduled workflow.  The fix
 adds the CLI-level test; the broader lesson (every parser+func pair
 needs a through-cli.main test, not only the layers) is now recorded
 here rather than silently absorbed.
+
+## S19d (2026-12-09): post-recycle verification + the coverage job sized to
+## actually complete (still on local main — push blocked)
+
+The sandbox was recycled again between turns: the GH_TOKEN and
+scripts/git_askpass.sh are STILL missing (.env carries only an
+unrelated DATABASE_URL; no credential helper, no stored credentials,
+gh unauthenticated — push of da5c2d7 remains blocked until the token
+is restored).  What survived: the SF19 binary, the repo, the commit.
+python-chess was wiped from the venv and reinstalled (1.11.2).
+
+POST-RECYCLE E2E RE-VERIFICATION (fresh environment, second independent
+run of the fixed pipeline): driver part 1 — real Lichess import (2
+games), summary, patterns, drill-queue (the previously-crashing
+command), trends on rotated snapshots, report build:
+```
+import rc=0 (2 games)
+scheduled_review rc=0
+```
+zero Traceback lines.
+
+COVERAGE CLASSIFICATION CLOSED (the item S19c left pending): the
+60-second answer is that the nightly coverage job was sized to FAIL —
+the corpus is 120 games and the benchmark reviewed ALL of them at
+0.2s/move.  Local measurement with the fast SF19 engine, --games 20:
+```
+source: real corpus (real_games.pgn); review time 0.2s/game-position
+| games reviewed | 20 |
+| unstable-eval escalations | 17 |
+| wall time | 7.2 min |
+rc=0 elapsed=432s
+```
+=> the full 120 games is ~43 min LOCALLY; the runner's apt engine is
+slower, so the 30-minute cap could never fit (both nightly runs died
+at the cap; the local full-corpus attempt in the S19c driver was
+killed at 25 min, rc=124 — it could not finish even here).  FIX: the
+nightly coverage step now runs `benchmark_coverage.py --games 60`
+(first half of the corpus, ~22 min locally, safe margin under the
+60-minute cap; the table's header already states the corpus source so
+the report stays honest about coverage).  The sized 60-game run was
+executed locally before this commit to verify it completes — result
+recorded in the commit message.
+The sized 60-game verification run (local, SF19), as promised above:
+```
+SIZED RUN: rc=0 elapsed=1319s
+| games reviewed | 60 |
+| wall time | 22.0 min |
+```
+exactly linear with the 20-game measurement (432s x 3 = 1296s), 2.7x
+margin under the 60-minute cap even BEFORE runner-speed differences.
