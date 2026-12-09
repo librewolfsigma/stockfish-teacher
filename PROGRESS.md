@@ -2663,3 +2663,39 @@ SIZED RUN: rc=0 elapsed=1319s
 ```
 exactly linear with the 20-game measurement (432s x 3 = 1296s), 2.7x
 margin under the 60-minute cap even BEFORE runner-speed differences.
+
+## S19e (2026-12-09): push unblocked + the first CI failure on the new
+## commits diagnosed and fixed (release pending, this section continues)
+
+TOKEN RESTORED: the maintainer supplied a fresh fine-grained PAT; it
+now lives in the git-ignored .env (never echoed, never committed) and
+scripts/git_askpass.sh was recreated to read it at runtime (git-
+ignored by design, per .gitignore).  Push of both pending commits
+succeeded: c4293e6..aaa4641 main -> main.
+
+CI ON aaa4641 (run 48318607193): 6 of 8 jobs green (nosf, claims,
+packaging, gates, windows + macos cancelled), but job test (3.11)
+FAILED:
+```
+FAILED tests/test_v060.py::test_mainline_review_is_unchanged_by_the_flag
+E       AssertionError: assert [('e4', 'best... 'good'), ...] == [('e4', 'best... 'best'), ...]
+E       At index 5 diff: ('a6', 'good') != ('a6', 'best')
+1 failed, 558 passed in 637.08s
+```
+DIAGNOSIS (same flake family as the S18d startpos pin, but a weaker
+test form): the test compared TWO INDEPENDENT 0.15s/move engine
+passes (one without a cache, one with) and demanded byte-identical
+labels.  Stockfish at fixed TIME is nondeterministic under runner
+load; the Ruy Lopez 5...a6 position is a near-tie at that depth and
+its label flipped best->good on the second pass.  The property the
+test exists for is flag invariance (--variations must not change the
+mainline review), not engine determinism across runs.  FIX: analyze
+the mainline ONCE into one cache, run review_variations against that
+same cache, then re-read the mainline (all cache hits) — byte-
+identical unless the variation review actually poisoned or displaced
+a mainline entry; deterministic by construction, teeth preserved.
+The flake and its run URL are documented in the test comment per the
+S18d convention.  Local verification (SF19): the whole file passes:
+```
+8 passed in 18.05s
+```

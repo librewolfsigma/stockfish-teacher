@@ -64,12 +64,23 @@ def test_enumerate_lines_finds_sidelines_and_cap() -> None:
 
 def test_mainline_review_is_unchanged_by_the_flag(engine) -> None:
     from teacher.explain import review_pgn_all
-    plain = review_pgn_all(SIDELINE_PGN, engine, time_s=0.15)
+    # CI failure (run 48318607193, job test (3.11), 1 failed / 558 passed):
+    # the old form compared TWO INDEPENDENT 0.15s/move engine passes and
+    # demanded byte-identical labels — stockfish at fixed TIME is
+    # nondeterministic under runner load, and the Ruy Lopez 5...a6
+    # near-tie flipped best->good on the second pass (same flake family
+    # as the S18d startpos pin).  The property under test is that the
+    # --variations flow must not change the mainline review, so the
+    # honest form analyzes the mainline ONCE into a cache, runs the
+    # variation review against that same cache, then re-reads the
+    # mainline (all cache hits): byte-identical unless the variation
+    # review poisoned or displaced a mainline entry.
     cache = AnalysisCache()
-    with_var = review_pgn_all(SIDELINE_PGN, engine, cache=cache, time_s=0.15)
+    plain = review_pgn_all(SIDELINE_PGN, engine, cache=cache, time_s=0.15)
     game = _parse(SIDELINE_PGN)
     vrs = review_variations(game, engine, cache, time_s=0.15)
-    # mainline entries identical with and without the flag
+    with_var = review_pgn_all(SIDELINE_PGN, engine, cache=cache, time_s=0.15)
+    # mainline entries identical after the variation review
     assert [(e.san, e.classification.label) for e in with_var[0]] == \
            [(e.san, e.classification.label) for e in plain[0]]
     # every sideline ply labeled, count matches the path
