@@ -54,3 +54,119 @@ unprovable text).
 Test-first, one item per commit, claims gate applies (new PROGRESS.md claims
 cite a run URL or pasted output), NO features smuggled into fix rounds.
 Nothing here starts without the maintainer's explicit "build".
+
+---
+
+# Round 7 (opened 2026-12-09): the world's-best-coach roadmap
+
+Maintainer directive: "make our app THE best coach in the entire world",
+with a confidence system whose floor is **80%** — anything measured below
+it needs an immediate fix until it clears the threshold.  Everything in
+this round keeps the repo's founding invariant: **every sentence the
+coach says renders a replayable, engine-verified Fact** — the best coach
+in the world is first the most HONEST coach in the world; the confidence
+system exists to prove that honesty quantitatively, not to decorate it.
+
+## The measurable definition of "best coach in the world"
+
+The title is claimed only when ALL of these hold, each with runner or
+pasted evidence:
+
+1. **Claim floor**: >= 80% oracle-audit agreement for EVERY fact kind the
+   coach teaches (measured by `scripts/oracle_audit.py`, enforced by the
+   confidence system); no kind below the floor stays unfixed.
+2. **Coverage**: every imported game fully reviewed (0 unstable-eval
+   escalations on the mainline at the published budget is the target;
+   escalations are reported, never taught).
+3. **Efficacy**: the W10 evidence lab shows repeated-cause rate FALLING
+   across a user's corpus after drills (the coach measurably teaches).
+4. **Reach**: import from every major source (lichess, chess.com, PGN
+   files) with reliable reliability numbers, and a report a stranger can
+   open and learn from in one click.
+5. **Speed**: a 60-game corpus reviews in minutes, not tens of minutes
+   (parallel analysis + incremental review), so coaching is daily-habit
+   sized.
+
+## W1 — Confidence & honesty infrastructure (the 80% floor) — FIRST
+
+| # | Item | Target | Verified-fact guard | Size |
+|---|------|--------|---------------------|------|
+| W1.1 | **TO BUILD** — `teacher/confidence.py`: per-fact confidence = min(measured kind-agreement, magnitude band, replayability), threshold 80; pooled Dec-9 audit rates as measured constants with provenance | the floor is real data, not vibes | rates come ONLY from oracle-audit tables (run IDs cited); unmeasured kinds are marked "unmeasured", never invented | medium |
+| W1.2 | **TO BUILD** — drill-queue enforcement: a drill is eligible only if at least one of its causes clears the floor; below-floor causes are escalated in the queue text, never silently dropped | low-confidence causes never become drills | escalation lines state the measured rate; queue stays deterministic | small |
+| W1.3 | **TO BUILD** — `teacher confidence` CLI: per-kind table, needs-fix list with fix playbook, exit 1 while any measured kind < 80 | immediate-fix signal | engine-free (pooled constants by default); `--audit audit.json` recomputes from a fresh audit file | small |
+| W1.4 | **TO BUILD** — nightly enforcement loop: `oracle_audit.py --write-json` + a `teacher confidence --audit` step in nightly.yml so the AUTOMATIC audit fails while any kind < 80 | the scheduled surface enforces the floor | the audit JSON carries the run's own table; confidence recomputes from it | small |
+| W1.5 | **FIX THE FORK DETECTOR (the first below-threshold finding: 70% pooled, 14/20)** — the fork detector's material-swing expectation (400 - 150cp for a rook attacker) is too rigid: attacked pieces escape or are defended, so the deep oracle sees ~0 swing ("swing -4 < expected 400 - 150").  Fix: score a fork by the WORST defended consequence (does the defender have a satisfactory reply?) instead of assuming capture; re-audit to >= 80% pooled | floor cleared for fork | fix is detector-only (templates untouched); audit re-run decides — no self-graded pass | medium |
+| W1.6 | Per-fact confidence in the JSON export + HTML report (confidence column with the component breakdown) | the learner sees how sure the coach is | numbers only from the same components; report escaping unchanged | small |
+
+## W2 — Memory & retention: spaced-repetition drills
+
+| # | Item | Target | Verified-fact guard | Size |
+|---|------|--------|---------------------|------|
+| W2.1 | Retention model on drills (SM-2-lite: interval, ease, due date — stored in the existing stats file) | drills return right before forgetting | schedule changes NEVER alter the verified content of a drill | medium |
+| W2.2 | `teacher due` + plan integration: the day's plan leads with due drills, then new causes | a daily habit, not a chore | due counts are facts from the stats file | small |
+| W2.3 | Repeat-cause detector upgrade: flag causes that RECUR across sessions with their drill history attached ("third back-rank miss — your drills on Dec 3 and Dec 7 did not hold") | the coach remembers | recurrence counts replayable from the corpus + stats | medium |
+
+## W3 — Opening repertoire trainer
+
+| # | Item | Target | Verified-fact guard | Size |
+|---|------|--------|---------------------|------|
+| W3.1 | Repertoire extraction from the user's corpus: most-played positions where eval dropped, grouped into named lines | train YOUR openings, not generic ones | every "you deviated here" claim replays on the board | large |
+| W3.2 | Deviation drills: replay the line, the drill fires on the move where YOUR eval collapsed (not the "book" move blindly) | deviations judged by engine, not by book | the collapse is the published win% delta | medium |
+| W3.3 | Opponent-model notes: recurring opponent setups in the corpus (from the same games, same fact rules) | prepare for the positions you actually face | counts cite games; no invented "trends" from thin data (minimum-N gate) | medium |
+
+## W4 — Endgame technique module (tablebase-verified)
+
+| # | Item | Target | Verified-fact guard | Size |
+|---|------|--------|---------------------|------|
+| W4.1 | Syzygy tablebase (local, selected 3-4-5-piece) as a SECOND oracle for endgame facts: WDL/DTM claims are provable, not heuristic | endgame sentences carry absolute truth | a tablebase fact cites the exact position; out-of-tablebase positions never claim | large |
+| W4.2 | "Convert/defend" drills: positions where the eval was decisive but the game drifted (draw-necessary defense, winning technique) | teach the phase where points are actually won | drift measured by the same win% engine | medium |
+
+## W5 — Adaptive weekly plan
+
+| # | Item | Target | Verified-fact guard | Size |
+|---|------|--------|---------------------|------|
+| W5.1 | Plan evolution: weekly goals from trends (cause counts, drill solve rates), graded next week from the same data | the plan adapts or it is not a coach | goal progress computed from stored stats, replayable | medium |
+| W5.2 | Difficulty tiers: the same cause drills at escalating depth (recognise -> explain -> play the full line) | progression, not repetition | tier content all renders existing facts | medium |
+
+## W6 — Report v2: interactive single-file HTML
+
+| # | Item | Target | Verified-fact guard | Size |
+|---|------|--------|---------------------|------|
+| W6.1 | Clickable board replay per weak move (already-drawn diagrams become step-through), confidence column (W1.6) | a report you can STUDY in | interaction renders only the stored lines; no new engine calls | medium |
+| W6.2 | In-browser drill mode (the drill ask/reveal loop client-side against the stored data) | the report becomes the trainer | the drill's answer key ships in the file (already offline) | medium |
+
+## W7 — Ingest expansion
+
+| # | Item | Target | Verified-fact guard | Size |
+|---|------|--------|---------------------|------|
+| W7.1 | chess.com import via the public API with retry/backoff (the documented Cloudflare 403 affects web pages, not the games API — verify, then build) | second platform, measured reliability | import success/failure counts pasted like lichess | medium |
+| W7.2 | PGN file/dir import (upload a tournament file) | zero-platform-lock coaching | same dedup + validity rules as site imports | small |
+
+## W8 — Performance: parallel + incremental
+
+| # | Item | Target | Verified-fact guard | Size |
+|---|------|--------|---------------------|------|
+| W8.1 | Parallel position analysis (multiprocess pool over the cache worker) | 60 games in minutes | byte-identical reviews vs the serial path (property test, the S19e pattern) | medium |
+| W8.2 | Incremental corpus review: only new/changed games re-analyse (cache keyed per game, already engine-aware) | nightly coverage of the FULL corpus inside the cap | coverage table states reviewed vs skipped counts honestly | medium |
+
+## W9 — Coach voice v2
+
+| # | Item | Target | Verified-fact guard | Size |
+|---|------|--------|---------------------|------|
+| W9.1 | Adaptive tone by accuracy band (a 40%-accuracy player gets encouragement-first framing; 70%+ gets precision framing) — template-selected, zero LLM | every learner met where they are | bands computed from the same accuracy module; wording scanned for shame (the A3 audit re-run) | small |
+| W9.2 | Socratic templates for drills ("what was that piece defending?") with the reveal carrying the verified answer | thinking, not clicking | the reveal is the existing explanation text | small |
+
+## W10 — Evidence lab: prove the coach works
+
+| # | Item | Target | Verified-fact guard | Size |
+|---|------|--------|---------------------|------|
+| W10.1 | Corpus A/B: users' repeat-cause rate before vs after drill exposure, computed by `trends` over time buckets | the efficacy NUMBER for definition #3 | same-corpus, same-engine comparison; n stated; no claim under n=5 | medium |
+| W10.2 | Publish the lab in the report ("your back-rank misses fell 3 -> 1 since drilling") | motivation from truth | counts from the stored stats + corpus only | small |
+
+## Build order (dependency-driven)
+
+W1.5 (fork floor) -> W1.6 -> W2.1 -> W2.2 (the habit loop) -> W8.1/W8.2
+(speed enables everything) -> W3/W4 (content depth) -> W6 (surface) ->
+W7 (reach) -> W5/W9/W10 (adaptation + proof).  Each item lands green on
+its own commit with its claims-gate citation; the round rules above are
+unchanged.
