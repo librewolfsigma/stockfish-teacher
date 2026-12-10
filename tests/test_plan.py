@@ -96,3 +96,58 @@ def test_plan_without_stats_is_unchanged() -> None:
     items = build_plan(games)
     assert items[0].activity == "baseline check"
     assert not any("due" in i.activity for i in items)
+
+
+# --- W2.3: repeat causes carry their drill history ------------------------
+def test_repeat_causes_needs_two_games_and_attaches_history() -> None:
+    from teacher.plan import repeat_causes
+    games = [[fake_entry("blunder", ("hanging",)), fake_entry("best")],
+             [fake_entry("mistake", ("hanging",))]]
+    stats = {START: {"asked": 2, "last": "missed",
+                     "history": ["2026-12-03", "2026-12-07"]}}
+    repeats = repeat_causes(games, stats)
+    assert [c.kind for c in repeats] == ["hanging"]
+    cause = repeats[0]
+    assert cause.occurrences == 2 and cause.games == 2
+    assert cause.drill_dates == ["2026-12-03", "2026-12-07"]
+    assert cause.drill_held is False  # the last answer was a miss
+
+
+def test_repeat_causes_single_game_is_not_a_repeat() -> None:
+    from teacher.plan import repeat_causes
+    games = [[fake_entry("blunder", ("hanging",))]]
+    assert repeat_causes(games, {}) == []
+
+
+def test_repeat_causes_without_drills_claim_no_history() -> None:
+    from teacher.plan import repeat_causes
+    games = [[fake_entry("blunder", ("hanging",))],
+             [fake_entry("mistake", ("hanging",))]]
+    repeats = repeat_causes(games, {})
+    assert repeats[0].drill_dates == [] and repeats[0].drill_held is None
+
+
+def test_plan_pattern_line_carries_drill_history() -> None:
+    games = [[fake_entry("blunder", ("hanging",))],
+             [fake_entry("mistake", ("hanging",))]]
+    stats = {START: {"asked": 2, "last": "missed",
+                     "history": ["2026-12-03", "2026-12-07"]}}
+    text = plan_text(games, stats)
+    assert "drilled on 2026-12-03 and 2026-12-07" in text
+    assert "the drill did not hold" in text
+
+
+def test_plan_held_drills_say_held() -> None:
+    games = [[fake_entry("blunder", ("hanging",))],
+             [fake_entry("mistake", ("hanging",))]]
+    stats = {START: {"asked": 2, "last": "solved",
+                     "history": ["2026-12-03"]}}
+    text = plan_text(games, stats)
+    assert "drilled on 2026-12-03" in text
+    assert "the drill held" in text
+
+
+def test_plan_without_history_has_no_drill_claim() -> None:
+    games = [[fake_entry("blunder", ("hanging",))],
+             [fake_entry("mistake", ("hanging",))]]
+    assert "drilled on" not in plan_text(games, None)

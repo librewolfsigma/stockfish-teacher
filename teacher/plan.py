@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from .accuracy import game_accuracy
 from .drill import build_drills, due_fens
 from .explain import ReviewEntry
-from .patterns import pattern_counts, weak_moves
+from .patterns import entry_causes, pattern_counts, weak_moves
 
 WEAK_LABELS = ("inaccuracy", "mistake", "blunder")
 
@@ -32,6 +32,57 @@ def top_patterns(games: list[list[ReviewEntry]], count: int = 3):
     counted = pattern_counts(weak_moves(games))
     ordered = sorted(counted.items(), key=lambda item: (-item[1][0], item[0]))
     return [(kind, c, example) for kind, (c, example) in ordered[:count]]
+
+
+@dataclass
+class RepeatCause:
+    """A cause that RECURS across distinct games, with its drill
+    history (W2.3).  Every field is a fact from the corpus or the
+    stats file: a kind in a single game is not a repeat, and a
+    position never drilled claims no drill history."""
+
+    kind: str
+    occurrences: int
+    games: int
+    example: tuple[int, ReviewEntry]
+    drill_dates: list[str]   # ISO dates the positions were drilled
+    drill_held: bool | None  # None: never drilled; else every drilled
+                             # position's last answer was a solve
+
+
+def repeat_causes(games: list[list[ReviewEntry]],
+                  stats: dict | None = None,
+                  min_games: int = 2) -> list[RepeatCause]:
+    """The causes recurring across >= min_games DISTINCT games, with
+    the drill history the stats file records (dates from `history`,
+    held = every drilled position's last answer was a solve)."""
+    per_kind: dict[str, list[tuple[int, ReviewEntry]]] = {}
+    for game_index, entry in weak_moves(games):
+        for kind in entry_causes(entry):
+            per_kind.setdefault(kind, []).append((game_index, entry))
+    out: list[RepeatCause] = []
+    for kind, occurrences in per_kind.items():
+        distinct = {game_index for game_index, _ in occurrences}
+        if len(distinct) < min_games:
+            continue
+        fens = sorted({entry.fen_before for _, entry in occurrences})
+        dates: set[str] = set()
+        last_results: list[str] = []
+        if stats:
+            for fen in fens:
+                entry = stats.get(fen) or {}
+                for d in entry.get("history") or []:
+                    if isinstance(d, str):
+                        dates.add(d)
+                if entry.get("asked"):
+                    last_results.append(str(entry.get("last")))
+        held = None
+        if last_results:
+            held = all(r == "solved" for r in last_results)
+        out.append(RepeatCause(kind, len(occurrences), len(distinct),
+                               occurrences[0], sorted(dates), held))
+    out.sort(key=lambda c: (-c.occurrences, c.kind))
+    return out
 
 
 def build_plan(games: list[list[ReviewEntry]],
@@ -58,12 +109,23 @@ def build_plan(games: list[list[ReviewEntry]],
         "trend (teacher accuracy imported_games.pgn)."))
     patterns = top_patterns(games)
     if patterns:
+        # W2.3: the coach remembers -- causes recurring across games
+        # carry the drill history the stats file records
+        repeats = {c.kind: c for c in repeat_causes(games, stats)}
         detail_lines = []
         for kind, occurrences, (game_index, entry) in patterns:
-            detail_lines.append(
-                f"- {kind} ({occurrences}x): replay the example -- game "
-                f"{game_index + 1}, {entry.san} ({entry.classification.label}), "
-                f"position {entry.fen_before}")
+            line = (f"- {kind} ({occurrences}x): replay the example -- "
+                    f"game {game_index + 1}, {entry.san} "
+                    f"({entry.classification.label}), "
+                    f"position {entry.fen_before}")
+            repeat = repeats.get(kind)
+            if repeat is not None and repeat.drill_dates:
+                dates_text = " and ".join(repeat.drill_dates)
+                verdict = ("held" if repeat.drill_held
+                           else "did not hold")
+                line += (f" -- drilled on {dates_text}: "
+                         f"the drill {verdict}")
+            detail_lines.append(line)
         items.append(PlanItem(
             5, "study your top recurring causes",
             "for each pattern, set up the FEN, find what the fact sees, then "

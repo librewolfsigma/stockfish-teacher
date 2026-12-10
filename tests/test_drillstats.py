@@ -228,3 +228,35 @@ def test_due_report_empty_schedule(tmp_path, capsys) -> None:
     rc = cmd_due(type("A", (), {"stats": str(path)})())
     out = capsys.readouterr().out
     assert rc == 0 and "nothing due" in out
+
+
+# --- W2.3: the memory remembers WHEN drills happened ----------------------
+def test_record_writes_last_played_and_history() -> None:
+    from teacher.drill import _record
+    stats: dict = {}
+    _record(stats, make_drill(), 1, True, False, today=date(2026, 12, 3))
+    entry = stats[START]
+    assert entry["last_played"] == "2026-12-03"
+    assert entry["history"] == ["2026-12-03"]
+    _record(stats, make_drill(), 1, False, False, today=date(2026, 12, 7))
+    assert entry["history"] == ["2026-12-03", "2026-12-07"]
+    assert entry["last_played"] == "2026-12-07"
+
+
+def test_record_skip_appends_no_history() -> None:
+    from teacher.drill import _record
+    stats: dict = {}
+    _record(stats, make_drill(), 0, False, True, today=date(2026, 12, 3))
+    entry = stats[START]
+    assert "history" not in entry and "last_played" not in entry
+
+
+def test_history_capped_at_ten() -> None:
+    from teacher.drill import _record
+    stats: dict = {}
+    for day in range(1, 13):
+        _record(stats, make_drill(), 1, True, False,
+                today=date(2026, 1, day))
+    entry = stats[START]
+    assert len(entry["history"]) == 10
+    assert entry["history"][-1] == "2026-01-12"

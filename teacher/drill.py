@@ -256,7 +256,7 @@ def save_stats(stats: dict, path: str) -> int:
 
 
 def _record(stats: dict, drill: Drill, asked: int, solved: bool,
-            skipped: bool) -> None:
+            skipped: bool, today: date | None = None) -> None:
     entry = stats.setdefault(
         drill.fen_before, {"solved": 0, "asked": 0, "skipped": 0})
     entry["asked"] += asked
@@ -265,9 +265,17 @@ def _record(stats: dict, drill: Drill, asked: int, solved: bool,
     entry["label"] = drill.label
     entry["last"] = ("skipped" if skipped else
                      "solved" if solved else "missed")
+    if asked:  # a real answer: the memory records WHEN it happened
+        # (W2.3: last_played + the drill-date history the repeat-cause
+        # report quotes; skips are not answers and never enter it)
+        when = (today or date.today()).isoformat()
+        entry["last_played"] = when
+        history = entry.setdefault("history", [])
+        history.append(when)
+        del history[:-10]  # keep the last ten drill dates
     # W2.1: the memory schedule reacts to the verdict (skips do not
     # move it); schedule fields ride on the same entry
-    schedule_update(entry, solved, skipped)
+    schedule_update(entry, solved, skipped, today=today)
 
 
 def schedule_update(entry: dict, solved: bool, skipped: bool,

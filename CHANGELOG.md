@@ -33,6 +33,14 @@ versions [SemVer](https://semver.org/).
   dumps; the coverage table separates reviewed vs skipped counts, and
   a missing or corrupt state file reviews everything.
 
+- **W2.3 — the coach remembers**: causes recurring across games now
+  carry their drill history.  Drill stats entries record WHEN drills
+  happened (`last_played` + a ten-date `history`, real answers only),
+  and `teacher plan` quotes it on repeat causes: "drilled on
+  2026-12-03 and 2026-12-07: the drill did not hold".  A cause in a
+  single game is never called a repeat; undrilled positions claim no
+  history.
+
 ### Fixed
 
 - **W1.5 — the fork detector (the confidence floor's first finding)**:

@@ -3150,3 +3150,35 @@ Full suite (SF19): 581 passed, 4 skipped in 692.08s (0:11:32) — 578 +
 the three W8.1 tests, exit 0.  (The W8.2 tests were written after that
 run started collecting; they pass standalone: 3 passed, and touch only
 scripts/benchmark_coverage.py, which the suite does not import.)
+
+## S26 (2026-12-10): W2.3 — repeat causes carry their drill history: the coach remembers
+
+The plan's top-causes block already counted recurring patterns; it
+could not remember whether the user had DRILLED them.  W2.3 closes the
+memory loop:
+
+- **Drill dates on record** (teacher/drill.py): `_record` now writes
+  `last_played` (ISO date) and a `history` list (the last ten drill
+  dates) on every stats entry — REAL answers only: a skip is not an
+  answer and never enters the history (the same honesty rule as the
+  W2.1 schedule).  Additive fields; the counters, label and schedule
+  are untouched.
+- **`repeat_causes(games, stats)`** (teacher/plan.py): the causes
+  recurring across >= 2 DISTINCT games (the minimum gate — a kind in
+  one game is never called a repeat), each with its occurrence count,
+  the ISO dates its positions were drilled, and a held/failed verdict
+  computed from the drilled positions' LAST answers (`held` = every
+  last answer was a solve; one miss = "did not hold").
+- **Plan integration**: the "study your top recurring causes" lines
+  quote it — "-- drilled on 2026-12-03 and 2026-12-07: the drill did
+  not hold".  Undrilled positions claim no history (no invented
+  dates); without stats the plan text is byte-unchanged (pinned).
+
+```
+57 passed  (test_drillstats + test_plan + test_drill + test_drill_queue
+            + test_mate_drills + test_json_output + test_report)
+```
+Full suite result appended below.
+
+Full suite (SF19): 593 passed, 4 skipped in 683.27s (0:11:23) — 581 +
+the twelve new W2.3 tests, exit 0.
