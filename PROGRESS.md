@@ -3647,3 +3647,53 @@ tests/test_w9_voice.py
 full suite (SF19): 694 passed, 4 skipped in 855.49s (0:14:15)
   -- 678 + the 15 new W9 tests + the nosf regression pin, exit 0
 ```
+
+## S37 (2026-12-10): the claim verifier replays PROMOTION moves exactly — 4 -> 1 unverifiable, 1 left open
+
+The S35 re-run of scripts/verify_claims.py (38 seeded+benchmark games,
+SF19, 0.4s/move) found 4 unverifiable facts, all promotion-shaped.  Root
+cause located in the VERIFIER, not the detectors: the trade_quality and
+pin_change branches re-derive the played move from the fact's squares
+WITHOUT a promotion field, and a pawn move to the last rank is illegal
+without one, so the branch reported "bad" before ever checking the
+fact's content (pawn_structure_change carried the retry; these two
+branches predate promotions surfacing).
+
+Fixed with the EXACT recovery (deliberately stricter than the existing
+pawn_structure_change retry): the piece that LANDED on the to-square
+(the after-board's piece there) is the promotion piece — unlike
+pawn-structure counting, any other choice reaches a DIFFERENT board, so
+"every promotion piece is equally legal" is not honest for trades
+(bishop-pair data) or pins.  _played_move() in scripts/verify_claims.py;
+a move that still does not replay is returned as-is so the caller's
+legality check reports the truth.
+
+Evidence (hand-built positions through the REAL detector + REAL
+verifier):
+
+```
+tests/test_verify_promotions.py
+  3 passed in 0.17s
+pre-fix verifier on the promotion-capture trade: bad
+post-fix verifier on the same fact:              ok
+```
+
+Full re-run after the fix (same 38 games, SF19):
+
+```
+facts checked: 43741 (mate flags self-consistency: 174)
+  ... every kind verified (hanging 10457, pin_relative 1938,
+  skewer 2190, fork 773, trade_quality 104, ...) except one
+unverifiable facts: 1 (target 0)
+  - seeded-23: Rhxg8 trade_quality @ b4rr1/2p1k2P/7q/1P2p3/p4PQ1/7N/
+    nP1P4/1RB1K3 w - - 0 37
+```
+
+OPEN (next slice's first item, NOT fixed here): the seeded-23 Rhxg8
+trade_quality fact is REPRODUCIBLE across runs (same fact both runs)
+and the position shows NO white rook able to reach g8 — either the
+detector attached the fact to the wrong entry, stored a from-square
+that does not replay, or the report's SAN text is the verifier's own
+re-derivation of a wrong from-square.  The fact is counted, printed,
+and the verifier exits 1 — never hidden.  4 -> 1 is the honest state of
+this slice; 1 -> 0 needs the repro slice.

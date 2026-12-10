@@ -82,6 +82,28 @@ def _passed(board: chess.Board, side: chess.Color,
         for s, p in board.piece_map().items())
 
 
+def _played_move(fact, pre_board: chess.Board,
+                 board: chess.Board) -> chess.Move:
+    """The played move re-derived from the fact's squares, promotion
+    recovered exactly: the piece that LANDED on the to-square (the
+    after-board's piece there) is the promotion piece -- any other
+    choice reaches a DIFFERENT board (unlike pawn-structure counting,
+    where every promotion piece counts the same).  A move that still
+    does not replay is returned as-is so the caller's legality check
+    reports the truth ("bad")."""
+    played = chess.Move(fact.squares[0], fact.squares[1])
+    if played in pre_board.legal_moves:
+        return played
+    if chess.square_rank(fact.squares[1]) in (0, 7):
+        landed = board.piece_type_at(fact.squares[1])
+        if landed is not None and landed != chess.PAWN:
+            candidate = chess.Move(fact.squares[0], fact.squares[1],
+                                   promotion=landed)
+            if candidate in pre_board.legal_moves:
+                return candidate
+    return played
+
+
 def _v_counts(board: chess.Board, color: chess.Color) -> tuple[int, int]:
     """(doubled extras, isolated pawns) — independent re-derivation."""
     files: dict[int, int] = {}
@@ -288,7 +310,7 @@ def verify(fact, board: chess.Board, pre_board: chess.Board | None = None) -> st
         # moves are re-derived from them (the fact carries no SAN text)
         if pre_board is None or len(fact.squares) < 3:
             return "partial"
-        played = chess.Move(fact.squares[0], fact.squares[1])
+        played = _played_move(fact, pre_board, board)
         reply = chess.Move(fact.squares[2], fact.squares[1])
         mover = pre_board.turn
         if played not in pre_board.legal_moves \
@@ -330,7 +352,7 @@ def verify(fact, board: chess.Board, pre_board: chess.Board | None = None) -> st
     if fact.kind == "pin_change":
         if pre_board is None or len(fact.squares) < 2:
             return "partial"
-        played = chess.Move(fact.squares[0], fact.squares[1])
+        played = _played_move(fact, pre_board, board)
         if played not in pre_board.legal_moves:
             return "bad"
         after = pre_board.copy(stack=False)
