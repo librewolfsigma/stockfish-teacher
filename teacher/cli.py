@@ -83,7 +83,7 @@ def _add_review_time(p: argparse.ArgumentParser) -> None:
 
 
 def _review_with_cache(args: argparse.Namespace, engine: Engine,
-                       adaptive: bool = False):
+                       adaptive: bool = False, workers: int = 1):
     """Review the PGN named by args, honoring --cache (a persistent JSON
     cache: re-reviewing the same games makes zero engine calls) and
     --review-time (per-position engine time; None = config default).
@@ -103,7 +103,8 @@ def _review_with_cache(args: argparse.Namespace, engine: Engine,
                              cache=cache, adaptive=adaptive,
                              time_s=(getattr(args, "review_time", None)
                                      or REVIEW_TIME_S),
-                             depth=getattr(args, "depth", None))
+                             depth=getattr(args, "depth", None),
+                             workers=workers)
     return reviews, cache, pgn_text
 
 
@@ -232,7 +233,8 @@ def cmd_review(args: argparse.Namespace) -> int:
                               cache=cache, adaptive=args.adaptive,
                               time_s=(getattr(args, "review_time", None)
                                       or REVIEW_TIME_S),
-                              depth=getattr(args, "depth", None))
+                              depth=getattr(args, "depth", None),
+                              workers=getattr(args, "workers", 1))
         if cache is not None:
             cache.save()
         if getattr(args, "format", "text") == "json":
@@ -244,8 +246,9 @@ def cmd_review(args: argparse.Namespace) -> int:
             print(format_report(entries))
         return 0
     with Engine(**_engine_kwargs(args)) as engine:
-        reviews, cache, pgn_text = _review_with_cache(args, engine,
-                                                      adaptive=args.adaptive)
+        reviews, cache, pgn_text = _review_with_cache(
+            args, engine, adaptive=args.adaptive,
+            workers=getattr(args, "workers", 1))
         if cache is not None:
             cache.save()
         if getattr(args, "format", "text") == "json":
@@ -680,6 +683,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--jobs", type=int, default=1, metavar="N",
                    help="review many games with N engines; output order is "
                         "always the input game order (deterministic)")
+    p.add_argument("--workers", type=int, default=1, metavar="N",
+                   help="pre-analyse positions with N engines in parallel "
+                        "(W8.1); the review output is byte-identical to "
+                        "--workers 1, pinned by a property test")
     p.add_argument("pgn")
     p.add_argument("--adaptive", action="store_true",
                    help="experimental: spend more time on tactically loaded "

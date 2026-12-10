@@ -3077,3 +3077,76 @@ no-stats plans unchanged).  Full suite result appended below.
 
 Full suite (SF19): 578 passed, 4 skipped in 691.85s (0:11:31) — 566 +
 the twelve new W2.1/W2.2 tests, exit 0.
+
+## S24 (2026-12-10): W8.1 — parallel position analysis: the cache prefill
+
+The review is position-independent under the hood (each analysis is
+keyed by FEN + budget + depth + engine identity), so the parallel
+mechanism is a two-phase design that CANNOT drift from the serial path:
+
+- **Phase A** (`_collect_review_positions` + `_prefill_cache`,
+  teacher/explain.py): the same walk `_review_game` uses collects every
+  distinct position with its per-position budget (before-position of
+  every move plus the final after-position, deduplicated); the prefill
+  analyses them once across N engine processes — each worker thread
+  owns its own Stockfish subprocess (the parallelism is real
+  multiprocess, at the engine level), fed from a work queue.
+- **Phase B**: the UNCHANGED serial walk replays the cache.  The
+  review logic — classification, escalation, explanations, facts — is
+  literally the same code; the parallel path only warms the cache.
+
+The guarantee, pinned by tests (tests/test_parallel_review.py, the
+byte-identity guard of the roadmap): (1) given the SAME cache contents
+the parallel run's versioned JSON is byte-identical to the serial
+run's — engine noise between independent processes is deliberately NOT
+a pipeline property; (2) with a fresh cache a parallel review makes
+ZERO analysis calls on the caller's engine (the prefill is complete —
+phase B is replay-only); (3) workers=1 (the default) builds no pool at
+all — the serial path is exactly the pre-W8.1 code (spawn count
+unchanged).
+
+Wiring: `review_many(workers=...)` passes through to every
+`review_pgn_all` call (composes with the game-level `--jobs` — a
+4-job x 4-worker review runs 16 engines); `teacher review --workers N`
+reaches it; the serial path in `_review_with_cache` too.  Two defects
+caught by the tests en route: the first property test compared two
+INDEPENDENT engine runs (TT state noise — 79.7 vs 80.2 accuracy) and
+was redesigned to the same-cache contract; the prefill-completeness
+counter first counted CLASS-WIDE analyse calls (the workers' own
+prefill calls) instead of the caller's instance.
+```
+14 passed  (test_parallel_review + test_jobs + test_cli + test_review_time)
+```
+Full suite result appended below.
+
+## S25 (2026-12-10): W8.2 — incremental corpus review: only new/changed games re-analyse
+
+The nightly coverage benchmark re-reviewed the whole corpus every run.
+With `--state FILE` (scripts/benchmark_coverage.py) each game's
+aggregates — moves, label counts, weak-with-cause, fallback blocks,
+escalations and the fallback dump — are keyed by
+`sha256(movetext + review time + engine identity)`: unchanged games
+are SKIPPED entirely (no engine work; their stats and fallbacks are
+reused from the state file), a changed game re-reviews exactly itself,
+and the state is pruned to the current corpus (no dead entries).
+
+HONESTY (the roadmap guard, pinned by the end-to-end test): the table
+now reports `games reviewed` and `games skipped (unchanged, stats
+reused)` as separate rows, plus `moves reviewed this run` vs `moves
+total (incl. reused from cache)`; average seconds per game keeps its
+old meaning (reviewed games only).  Failure policy: a missing or
+corrupt state file reviews EVERYTHING (fail open — a broken schedule
+never hides real review work); another engine build re-reviews
+everything too (the identity is part of the key, matching the
+analysis-cache engine-awareness).
+
+```
+3 passed  (tests/test_coverage_incremental.py: hash sensitivity, state
+           round-trip/corrupt, end-to-end 2-run skip + 1-game-change)
+```
+Full suite result appended below.
+
+Full suite (SF19): 581 passed, 4 skipped in 692.08s (0:11:32) — 578 +
+the three W8.1 tests, exit 0.  (The W8.2 tests were written after that
+run started collecting; they pass standalone: 3 passed, and touch only
+scripts/benchmark_coverage.py, which the suite does not import.)

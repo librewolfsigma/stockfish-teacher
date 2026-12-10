@@ -20,6 +20,10 @@ import chess.pgn
 
 from .config import ADAPTIVE_TIME_MULTIPLIER, PIECE_VALUES, REVIEW_TIME_S
 from .cache import AnalysisCache
+from concurrent.futures import ThreadPoolExecutor
+from queue import Queue
+import threading
+
 from .classify import MoveClassification, classify_move, line_win_percent
 from .engine import Engine
 from .features import DANGER_KINDS, collect_facts, is_danger_for, sort_facts
@@ -286,6 +290,76 @@ def review_pgn(
                           depth=depth)[0]
 
 
+def _collect_review_positions(pgn_text: str, time_s: float,
+                              adaptive: bool, depth: int | None,
+                              ) -> list[tuple[chess.Board, float]]:
+    """Every distinct position a review will analyse, with its budget:
+    the same walk _review_game uses (the before-position of every move
+    plus the final after-position), deduplicated by cache key."""
+    stream = io.StringIO(pgn_text)
+    positions: list[tuple[chess.Board, float]] = []
+    seen: set[tuple[str, float, int | None]] = set()
+
+    def add(board: chess.Board) -> None:
+        budget = _analysis_time(collect_facts(board), time_s, adaptive)
+        key = (board.fen(), budget, depth)
+        if key not in seen:
+            seen.add(key)
+            positions.append((board.copy(stack=False), budget))
+
+    while True:
+        game = chess.pgn.read_game(stream)
+        if game is None:
+            break
+        board = game.board()
+        pushed = False
+        for node in game.mainline():
+            add(board)
+            board.push(node.move)
+            pushed = True
+        if pushed:  # the last move's "after"
+            add(board)
+    return positions
+
+
+def _prefill_cache(positions: list[tuple[chess.Board, float]],
+                   cache: AnalysisCache, template: Engine,
+                   depth: int | None, workers: int) -> None:
+    """Phase A of W8.1: analyse every position once across `workers`
+    engine processes (each worker thread owns its own Stockfish
+    subprocess -- the parallelism is real multiprocess, at the engine
+    level).  The review itself stays serial: it only replays this
+    cache, so the output cannot drift from the serial path."""
+    workers = max(1, workers)
+    free: Queue = Queue()
+    engines: list[Engine] = []
+    lock = threading.Lock()
+    for _ in range(workers):
+        eng = Engine(path=template._path)
+        eng.__enter__()
+        with lock:
+            engines.append(eng)
+        free.put(eng)
+
+    def work(board_budget: tuple[chess.Board, float]) -> None:
+        board, budget = board_budget
+        eng = free.get()
+        try:
+            analyse_cached(eng, cache, board, time_s=budget, depth=depth)
+        finally:
+            free.put(eng)
+
+    try:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            list(pool.map(work, positions))
+    finally:
+        for eng in engines:
+            try:
+                eng.__exit__(None, None, None)
+            except Exception:
+                pass  # a worker's exit must never mask the review itself
+
+
 def review_pgn_all(
     pgn_text: str,
     engine: Engine,
@@ -294,12 +368,23 @@ def review_pgn_all(
     adaptive: bool = False,
     guard_on: bool = True,
     depth: int | None = None,
+    workers: int = 1,
 ) -> list[list[ReviewEntry]]:
     """Label every move of EVERY game in `pgn_text`, one entry list per game
     (a PGN file may contain many games).  Raises ValueError when the text
-    holds no game at all."""
+    holds no game at all.
+
+    With workers > 1 (W8.1) every distinct position is pre-analysed
+    once across that many engine processes and the review then runs as
+    the unchanged serial walk replaying the cache -- the output is
+    byte-identical to the serial path by construction (pinned by the
+    tests/test_parallel_review.py property test)."""
     stream = io.StringIO(pgn_text)
     cache = cache if cache is not None else AnalysisCache()
+    if workers > 1:
+        _prefill_cache(_collect_review_positions(pgn_text, time_s,
+                                                 adaptive, depth),
+                       cache, engine, depth, workers)
     reviews: list[list[ReviewEntry]] = []
     while True:
         game = chess.pgn.read_game(stream)

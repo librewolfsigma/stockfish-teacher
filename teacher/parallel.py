@@ -41,6 +41,7 @@ def review_many(pgn_text: str, engine_factory, jobs: int = 1,
                 time_s: float | None = None,
                 adaptive: bool = False,
                 depth: int | None = None,
+                workers: int = 1,
                 ) -> list[list[ReviewEntry]]:
     """Review every game in `pgn_text` with up to `jobs` engines.
 
@@ -63,6 +64,7 @@ def review_many(pgn_text: str, engine_factory, jobs: int = 1,
         if time_s is not None:
             kwargs["time_s"] = time_s
         try:
+            kwargs["workers"] = workers
             return review_pgn_all(chunks[0], engine, **kwargs)
         finally:
             if entered:
@@ -79,7 +81,7 @@ def review_many(pgn_text: str, engine_factory, jobs: int = 1,
         try:
             return (review_pgn_all(chunk, engine, cache=worker_cache,
                                    adaptive=adaptive, time_s=time_s,
-                                   depth=depth),
+                                   depth=depth, workers=workers),
                     worker_cache)
         finally:
             if entered:

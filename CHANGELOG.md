@@ -18,6 +18,21 @@ versions [SemVer](https://semver.org/).
   stays 15 minutes and schedule changes never touch a drill's verified
   content.
 
+### Changed
+
+- **W8.1 — parallel position analysis**: `teacher review --workers N`
+  pre-analyses every distinct position once across N Stockfish
+  processes, then reviews from the cache; the review walk is the
+  unchanged serial code, so the output is byte-identical to
+  `--workers 1` (property-tested).  Composes with the existing
+  game-level `--jobs` and the persistent `--cache`.
+
+- **W8.2 — incremental corpus review**: `benchmark_coverage.py
+  --state FILE` skips unchanged games (keyed by movetext + review time
+  + engine identity) and reuses their stored aggregates and fallback
+  dumps; the coverage table separates reviewed vs skipped counts, and
+  a missing or corrupt state file reviews everything.
+
 ### Fixed
 
 - **W1.5 — the fork detector (the confidence floor's first finding)**:

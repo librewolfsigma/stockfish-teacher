@@ -146,8 +146,8 @@ pasted evidence:
 
 | # | Item | Target | Verified-fact guard | Size |
 |---|------|--------|---------------------|------|
-| W8.1 | Parallel position analysis (multiprocess pool over the cache worker) | 60 games in minutes | byte-identical reviews vs the serial path (property test, the S19e pattern) | medium |
-| W8.2 | Incremental corpus review: only new/changed games re-analyse (cache keyed per game, already engine-aware) | nightly coverage of the FULL corpus inside the cap | coverage table states reviewed vs skipped counts honestly | medium |
+| W8.1 | ✅ **DONE 2026-12-10** — parallel POSITION analysis: `review_pgn_all(workers=N)` pre-fills the cache — every distinct position analysed once across N engine processes (threads over separate Stockfish subprocesses) — then runs the UNCHANGED serial walk replaying the cache; wired through `review_many` and `teacher review --workers` (composes with the game-level `--jobs`) | 60 games in minutes | byte-identical reviews vs the serial path: given the SAME cache the outputs are byte-identical (property test) AND with a fresh cache a parallel review makes ZERO analysis calls on the caller's engine (prefill-completeness test) | medium |
+| W8.2 | ✅ **DONE 2026-12-10** — incremental corpus review: `benchmark_coverage.py --state FILE` keys each game's stored aggregates by sha256(movetext + review time + engine identity); unchanged games are SKIPPED (stats and fallbacks reused from the state), the state is pruned to the current corpus, and the table states `games reviewed` vs `games skipped (unchanged, stats reused)` and `moves reviewed this run` vs `moves total` honestly; missing/corrupt state reviews everything (fail open) | nightly coverage of the FULL corpus inside the cap | coverage table states reviewed vs skipped counts honestly (test: 2-run skip + 1-game-change run, all counts pinned) | medium |
 
 ## W9 — Coach voice v2
 

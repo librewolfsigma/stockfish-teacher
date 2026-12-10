@@ -11,10 +11,18 @@ full product path and prints a markdown table:
   corpus is absent.  Report only: no thresholds, no gate.
 Also dumps fallback weak moves (FEN + SAN + classification) to a JSON for
 the S2.3 clustering step.  Run BEFORE the S3 detectors (baseline) and
-AFTER (compare), as a nightly job (engine noise: not a PR gate)."""
+AFTER (compare), as a nightly job (engine noise: not a PR gate).
+
+W8.2: with --state FILE, each game's aggregates are keyed by the hash
+of its movetext + review time + engine identity; unchanged games are
+SKIPPED (their stats and fallbacks are reused from the state file) and
+the table states reviewed vs skipped counts honestly.  A missing or
+corrupt state file reviews everything (fail open); another engine
+build re-reviews everything (the identity is part of the key)."""
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import sys
@@ -61,6 +69,32 @@ def _cluster(board: chess.Board, move: chess.Move) -> str:
     return CLUSTERS[-1][0]
 
 
+def _game_hash(movetext: str, time_s: float, engine_name: str) -> str:
+    """The identity of one game's review: its moves, the review time and
+    the engine build.  Any change re-reviews the game."""
+    material = f"{movetext}|{time_s}|{engine_name}"
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+
+def _load_state(path: str) -> dict:
+    """The per-game state; missing or corrupt means review everything
+    (fail open -- a broken schedule never hides real review work)."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _save_state(path: str, state: dict) -> None:
+    tmp_path = path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as handle:
+        json.dump(state, handle, indent=1)
+    Path(tmp_path).replace(path)
+
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--games", type=int, default=0,
@@ -70,6 +104,10 @@ def main() -> int:
                              "table header)")
     parser.add_argument("--dump", default=str(ROOT / "fallbacks.json"),
                         help="where to dump the fallback moves for S2.3")
+    parser.add_argument("--state", default=None, metavar="FILE",
+                        help="per-game review state (W8.2): unchanged games "
+                             "are skipped and their stats reused; absent = "
+                             "review everything (the pre-W8.2 behavior)")
     args = parser.parse_args()
 
     if CORPUS.exists():
@@ -106,6 +144,9 @@ def main() -> int:
     wall = time.time()
     per_game: list[float] = []
 
+    state = _load_state(args.state) if args.state else None
+    reviewed_games = skipped_games = moves_from_cache = 0
+    used_keys: set[str] = set()   # the pruned state tracks THIS corpus
     with Engine() as engine:
         board_for_replay = chess.Board()
         print(f"source: {source}; review time {args.time_s}s/game-position")
@@ -117,8 +158,27 @@ def main() -> int:
                     movetext_parts.append(f"{i // 2 + 1}.")
                 movetext_parts.append(board.san(mv))
                 board.push(mv)
+            movetext = " ".join(movetext_parts)
             pgn = (f'[Event "cov-{gi}"]\n[Result "*"]\n\n'
-                   + " ".join(movetext_parts) + " *\n")
+                   + movetext + " *\n")
+            key = _game_hash(movetext, args.time_s, engine.identity())
+            if state is not None and key in state:
+                used_keys.add(key)
+                # W8.2: this game is unchanged since its last review --
+                # reuse the stored aggregates, run no engine work
+                cached = state[key]
+                skipped_games += 1
+                moves_seen += cached["moves"]
+                moves_from_cache += cached["moves"]
+                for label, count in cached["labels"].items():
+                    labels[label] = labels.get(label, 0) + count
+                weak_total += cached["weak_total"]
+                weak_with_cause += cached["weak_with_cause"]
+                escalations += cached["escalations"]
+                fallback_blocks += cached["fallback_blocks"]
+                fallbacks.extend(cached["fallbacks"])
+                continue
+            reviewed_games += 1
             t0 = time.time()
             entries = review_pgn_all(pgn, engine, time_s=args.time_s)[0]
             per_game.append(time.time() - t0)
@@ -155,13 +215,42 @@ def main() -> int:
                             "label": label,
                             "cluster": _cluster(b, mv),
                         })
+            if state is not None:
+                used_keys.add(key)
+                # W8.2: store this game's aggregates under its identity
+                game_fallbacks = [f for f in fallbacks
+                                  if f["fen"] in
+                                  {e.fen_before for e in entries}]
+                state[key] = {
+                    "moves": len(entries),
+                    "labels": {label: sum(1 for e in entries
+                                          if e.classification.label == label)
+                               for label in set(
+                                   e.classification.label for e in entries)},
+                    "weak_total": sum(1 for e in entries
+                                      if e.classification.label in WEAK),
+                    "weak_with_cause": sum(
+                        1 for e in entries
+                        if e.classification.label in WEAK
+                        and any(f.kind in DANGER_KINDS
+                                and is_danger_for(f, e.color)
+                                for f in e.facts)),
+                    "escalations": sum(1 for e in entries if e.escalated),
+                    "fallback_blocks": sum(
+                        1 for e in entries
+                        if e.classification.label in WEAK and e.better
+                        and FALLBACK_MARK in e.better),
+                    "fallbacks": game_fallbacks,
+                }
 
     minutes = (time.time() - wall) / 60
     table = [
         "| metric | value |",
         "|---|---|",
-        f"| games reviewed | {len(games)} |",
-        f"| moves reviewed | {moves_seen} |",
+        f"| games reviewed | {reviewed_games} |",
+        f"| games skipped (unchanged, stats reused) | {skipped_games} |",
+        f"| moves reviewed this run | {moves_seen - moves_from_cache} |",
+        f"| moves total (incl. reused from cache) | {moves_seen} |",
         f"| best / good | {labels['best']} / {labels['good']} |",
         f"| inaccuracy | {labels['inaccuracy']} |",
         f"| mistake | {labels['mistake']} |",
@@ -181,6 +270,9 @@ def main() -> int:
     ]
     print("\n".join(table))
 
+    if state is not None and args.state:
+        _save_state(args.state, {k: state[k] for k in used_keys
+                                 if k in state})
     Path(args.dump).write_text(
         json.dumps(fallbacks, indent=1), encoding="utf-8")
     print(f"\nfallback moves dumped: {len(fallbacks)} -> {args.dump}")
