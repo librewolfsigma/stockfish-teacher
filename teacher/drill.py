@@ -30,6 +30,8 @@ from .confidence import THRESHOLD, floor_check, kind_rate
 from .engine import Engine
 from .cache import AnalysisCache
 from .explain import ReviewEntry, analyse_cached
+from typing import Callable
+
 from .patterns import entry_causes, pattern_counts, weak_moves
 
 QUIT_WORDS = {"q", "quit", "exit"}
@@ -134,6 +136,61 @@ def reveal_line(drill: Drill) -> str:
     report's answer key (W6.2); one source, no drift."""
     return (f"Not this one. Better: {drill.best_san} -- "
             f"{drill.explanation}".rstrip())
+
+
+# W9.2 Socratic templates: one honest question per verified cause,
+# asked BEFORE the reveal.  A cause with no template here renders the
+# plain drill prompt with the gap stated -- no invented questions.
+SOCRATIC_TEMPLATES = {
+    "hanging": "which of your pieces was left attacked and undefended?",
+    "back_rank": "what was guarding your king's back rank?",
+    "fork": "which two of your pieces could the enemy hit at once?",
+    "trapped": "which escape square had your piece lost?",
+    "mate_threat": "which square was the mating attack closing on?",
+    "pin_absolute": "which piece was pinned to something it cannot "
+                    "afford to lose?",
+    "pin_relative": "which piece was pinned to something it cannot "
+                    "afford to lose?",
+    "skewer": "which piece was skewered through to the one behind it?",
+}
+
+
+def socratic_prompt(drill: Drill) -> str | None:
+    """The Socratic question for this drill's verified causes (the
+    first known cause in deterministic order), or None when no honest
+    template exists for any of them."""
+    for cause in sorted(drill.causes):
+        template = SOCRATIC_TEMPLATES.get(cause)
+        if template is not None:
+            return template
+    return None
+
+
+def run_socratic_session(
+    drills: list[Drill],
+    reply=input,
+    say=print,
+    stats_path: str | None = None,
+    engine: Engine | None = None,
+    cache: AnalysisCache | None = None,
+    context: str | None = None,
+    context_kind: str | None = None,
+) -> str:
+    """W9.2: run_session with the prompt leading on a Socratic
+    question; the reveal is EXACTLY the same verified answer line as
+    the plain session.  Grading, stats and the engine context are
+    unchanged (one loop, not two)."""
+    def prompt_fn(drill: Drill, index: int, total: int) -> str:
+        base = drill_prompt(drill, index, total, context_kind)
+        question = socratic_prompt(drill)
+        if question is None:
+            return f"{base} (no socratic question for this cause)"
+        return f"{base} -- {question}"
+
+    return run_session(drills, reply=reply, say=say,
+                       stats_path=stats_path, engine=engine,
+                       cache=cache, context=context,
+                       context_kind=context_kind, prompt_fn=prompt_fn)
 
 
 def drill_context(drills: list[Drill],
@@ -385,6 +442,7 @@ def run_session(
     cache: AnalysisCache | None = None,
     context: str | None = None,
     context_kind: str | None = None,
+    prompt_fn: Callable[[Drill, int, int], str] | None = None,
 ) -> str:
     """Run the drills interactively; returns "correct/asked".  With
     stats_path, per-position results are merged into that file and an
@@ -407,7 +465,9 @@ def run_session(
         say(context)
     correct = asked = 0
     for index, drill in enumerate(drills, start=1):
-        say(drill_prompt(drill, index, len(drills), context_kind))
+        say(prompt_fn(drill, index, len(drills))
+            if prompt_fn is not None
+            else drill_prompt(drill, index, len(drills), context_kind))
         say(f"  position (FEN): {drill.fen_before}")
         say("  find the better move (SAN), 'skip' to pass, 'q' to quit:")
         drill_asked = 0

@@ -153,8 +153,8 @@ pasted evidence:
 
 | # | Item | Target | Verified-fact guard | Size |
 |---|------|--------|---------------------|------|
-| W9.1 | Adaptive tone by accuracy band (a 40%-accuracy player gets encouragement-first framing; 70%+ gets precision framing) — template-selected, zero LLM | every learner met where they are | bands computed from the same accuracy module; wording scanned for shame (the A3 audit re-run) | small |
-| W9.2 | Socratic templates for drills ("what was that piece defending?") with the reveal carrying the verified answer | thinking, not clicking | the reveal is the existing explanation text | small |
+| W9.1 | ✅ **DONE 2026-12-10** — teacher/tone.py: three bands from the SAME measured accuracy the report prints (accuracy.py, Lichess formula; TONE_ENCOURAGE_BELOW=40 / TONE_PRECISION_ABOVE=70, config) — encourage / grow / precision framing lines rendered with the accuracy report's overall line (tone_line quotes the measured number); zero LLM, template-selected; the A3 shame scan re-run as a TEST covering the tone notes AND the whole shared sentence table (KIND_TEMPLATES etc.) | every learner met where they are | bands computed from the same accuracy module; wording scanned for shame (the A3 audit re-run) | small |
+| W9.2 | ✅ **DONE 2026-12-10** — SOCRATIC_TEMPLATES keyed by the drill's verified cause, asked BEFORE the reveal via run_session's new prompt_fn hook (one loop, not two — grading, stats and the engine context unchanged); the reveal stays exactly reveal_line (the verified answer); a cause with no honest template renders the plain prompt with the gap STATED, never an invented question; opt-in `teacher drill --socratic` | thinking, not clicking | the reveal is the existing explanation text | small |
 
 ## W10 — Evidence lab: prove the coach works
 

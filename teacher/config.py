@@ -65,6 +65,13 @@ SM2_MAX_INTERVAL_DAYS = 365
 CONVERT_WIN_PCT = 90.0
 DEFEND_WIN_PCT = 10.0
 
+# W9.1 adaptive tone: the coach voice adapts to the learner's
+# MEASURED accuracy (accuracy.py, Lichess formula).  Below the low
+# bound the framing leads with encouragement; above the high bound it
+# leads with precision; between, concrete next steps.
+TONE_ENCOURAGE_BELOW = 40.0
+TONE_PRECISION_ABOVE = 70.0
+
 # W7.1 measured reliability: the import HTTP layer retries transient
 # failures (429/5xx/network) with exponential backoff; Retry-After is
 # honored and capped (a server asking for an hour gets the cap, not

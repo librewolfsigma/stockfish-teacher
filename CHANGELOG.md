@@ -99,6 +99,13 @@ versions [SemVer](https://semver.org/).
   same dedup + validity rules as the site imports (one shared code
   path).
 
+- **W9.1 — adaptive tone**: the coach voice adapts to the learner's
+  measured accuracy (three bands computed from the same accuracy module
+  the report prints); the A3 shame-word scan is now a CI test.
+- **W9.2 — Socratic drills**: `teacher drill --socratic` leads each
+  prompt with the verified cause's question; the reveal stays the
+  existing verified answer.
+
 ### Fixed
 
 - **W1.5 — the fork detector (the confidence floor's first finding)**:

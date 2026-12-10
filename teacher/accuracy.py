@@ -21,6 +21,7 @@ from __future__ import annotations
 import math
 
 from .explain import ReviewEntry
+from .tone import tone_line
 
 # AccuracyPercent.scala, verbatim constants
 _ACC_A = 103.1668100711649
@@ -64,7 +65,11 @@ def accuracy_report(games: list[list[ReviewEntry]]) -> str:
         else:
             lines.append(f"  game {i}: no reviewed moves (header-only game)")
     if scored:
-        lines.append(f"  overall: {sum(scored) / len(scored):.1f}%")
+        overall = sum(scored) / len(scored)
+        lines.append(f"  overall: {overall:.1f}%")
+        # W9.1: the band comes from THIS module's measured accuracy --
+        # one number, one formula, no separate estimate
+        lines.append(f"  {tone_line(overall)}")
     else:
         lines.append("  overall: no moves to score")
     return "\n".join(lines)
