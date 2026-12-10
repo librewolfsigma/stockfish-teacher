@@ -7,6 +7,14 @@
    "moves": [
     {
      "better": "Nf3 because it develops the knight from g1",
+     "confidence": {
+      "components": {
+       "magnitude": 80,
+       "replayable": 100
+      },
+      "floor": 80,
+      "score": 80
+     },
      "escalated": false,
      "facts": [
       {

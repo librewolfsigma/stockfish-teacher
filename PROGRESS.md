@@ -3000,3 +3000,39 @@ TESTS (all engine-backed where they need the engine):
 564 passed, 4 skipped in 930.26s (0:15:30)  (full suite, SF19)
 ```
 564 = 563 + the new W1.5 test; the 23 existing drill tests unchanged.
+
+## S22 (2026-12-10): W1.6 — the confidence breakdown reaches the learner: JSON export + HTML report; the W1 workstream is COMPLETE
+
+The floor is no longer an internal gate: every weak-move claim now
+carries its measured confidence where the learner actually reads.
+
+- **JSON** (`teacher/jsonout.py`): each move gains `confidence` —
+  `{score, floor, components}` — additive within schema version 1
+  (consumers must ignore unknown keys per the schema contract).  A
+  component that does not apply serializes as `null` (never claimed as
+  measured); the whole field is `null` when the move carries no
+  teaching claim (best/good without mate flags).  The golden file was
+  regenerated (`python tests/test_json_output.py --regen`) and
+  docs/JSON_SCHEMA.md updated in the SAME commit, as the drift message
+  requires.
+- **HTML report** (`teacher/report.py`): a Confidence column on every
+  move row — the score with the full component breakdown as the
+  tooltip (escaped, `html.escape`), muted when >= 80, red when below
+  the floor.  No new engine calls: the numbers come from the same
+  `fact_confidence` components the queue and CLI use.
+
+TESTS:
+```
+14 passed  (test_json_output + test_report + test_report_b1 + test_report_opening)
+```
+new: the JSON breakdown shape (score == min of measured components,
+floor pinned, null-claim for best/good) and the report column
+(header, escaped breakdown, c-ok class).  Full suite running before
+push (result appended below).
+
+With W1.6 the W1 workstream (confidence & honesty infrastructure) is
+DONE end to end: measured rates -> per-claim scores -> queue floor ->
+CLI exit code -> nightly enforcement -> learner-facing surfaces.
+
+Full suite (SF19): 566 passed, 4 skipped in 682.42s (0:11:22) — 564 +
+the two new W1.6 tests, exit 0.

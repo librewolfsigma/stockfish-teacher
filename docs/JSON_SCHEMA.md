@@ -34,6 +34,16 @@ Stable, versioned output for scripts and dashboards.  The top-level
      "loss": 6.0,
      "missed_mate": false,
      "walked_into_mate": false,
+     "confidence": {
+      "score": 80,
+      "floor": 80,
+      "components": {
+       "kind:hanging": 82,
+       "magnitude": 80,
+       "replayable": 100,
+       "kind:pin_absolute": null
+      }
+     },
      "escalated": false,
      "what_happened": ["...verified facts, one string each..."],
      "why_it_matters": "after 3...g6 your win chance falls from 53% to 47%",
@@ -59,6 +69,13 @@ Stable, versioned output for scripts and dashboards.  The top-level
   `data` is the detector's slot dictionary (verbatim, no normalization).
 - `escalated`: the instability guard re-checked this move at a deeper
   time budget.
+- `confidence`: the measured claim quality for this weak move (W1.6,
+  the 80% floor — see docs/CONFIDENCE.md).  `score` is the weakest of
+  the measured `components` (a component that does not apply — e.g. an
+  unmeasured fact kind — serializes as `null` and is never claimed as
+  measured); `confidence` itself is `null` when the move carries no
+  teaching claim (best/good without mate flags).  Additive within
+  schema version 1.
 - `why_it_matters`/`better` may be null (never invented when the engine
   has nothing verified to say).
 

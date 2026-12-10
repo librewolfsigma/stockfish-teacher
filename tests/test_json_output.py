@@ -91,3 +91,21 @@ if __name__ == "__main__":
     test_schema_version_is_present_and_pinned()
     test_facts_serialize_squares_and_data()
     print("json output tests passed")
+
+
+def test_confidence_breakdown_is_serialized() -> None:
+    # W1.6: the confidence field carries the measured components and the
+    # floor; the score is the weakest measured component (min semantics)
+    from teacher.classify import MoveClassification
+    payload = review_json([[_entry()]])
+    conf = payload["games"][0]["moves"][0]["confidence"]
+    assert conf["floor"] == 80
+    assert conf["components"]["replayable"] == 100
+    measured = [v for v in conf["components"].values() if v is not None]
+    assert conf["score"] == min(measured)
+    # a best/good move without mate flags carries NO claim at all
+    good = _entry(classification=MoveClassification(label="good",
+                                                    win_pct_before=53.0,
+                                                    win_pct_after=52.0,
+                                                    loss=1.0))
+    assert review_json([[good]])["games"][0]["moves"][0]["confidence"] is None

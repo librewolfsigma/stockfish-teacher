@@ -13,6 +13,7 @@ import json
 import chess
 from chess import BLACK, WHITE
 
+from .confidence import THRESHOLD, fact_confidence
 from .explain import ReviewEntry
 from .summary import game_accuracy, summary_report
 
@@ -21,6 +22,22 @@ SCHEMA_VERSION = 1
 
 def _color_name(color: chess.Color) -> str:
     return "white" if color == WHITE else "black"
+
+
+def confidence_json(entry: ReviewEntry) -> dict[str, object] | None:
+    """The measured confidence breakdown for one weak-move claim (W1.6),
+    or None when the entry carries no teaching claim (best/good without
+    mate flags).  An unmeasured component serializes as null — it is
+    never claimed as measured."""
+    result = fact_confidence(entry)
+    if result is None:
+        return None
+    score, components = result
+    return {
+        "score": score,
+        "floor": THRESHOLD,
+        "components": components,
+    }
 
 
 def entry_json(entry: ReviewEntry) -> dict[str, object]:
@@ -37,6 +54,7 @@ def entry_json(entry: ReviewEntry) -> dict[str, object]:
         "loss": round(classification.loss, 1),
         "missed_mate": classification.missed_mate,
         "walked_into_mate": classification.walked_into_mate,
+        "confidence": confidence_json(entry),
         "escalated": entry.escalated,
         "what_happened": list(entry.what_happened),
         "why_it_matters": entry.why_it_matters,

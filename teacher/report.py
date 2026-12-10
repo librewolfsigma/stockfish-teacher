@@ -21,6 +21,7 @@ import chess
 import chess.svg
 
 from .accuracy import accuracy_report
+from .confidence import THRESHOLD, fact_confidence
 from .explain import ReviewEntry, _headline_entry
 from .patterns import pattern_report
 from .reviewboard import board_section
@@ -51,6 +52,8 @@ tr:nth-child(even) { background: var(--card); }
 .l-inaccuracy { color: #9a7b00; }
 .l-mistake { color: #b05e00; }
 .l-blunder { color: #b02020; font-weight: 600; }
+.c-low { color: #b02020; }
+.c-ok { color: var(--muted); }
 .note { color: var(--muted); font-size: .85rem; }
 code { overflow-wrap: anywhere; }  /* long FENs must wrap, never widen */
 .diagram { margin: .75rem 0; }
@@ -97,6 +100,23 @@ def _analysis_link(fen: str) -> str:
     return "https://lichess.org/analysis#fen=" + quote(fen, safe="")
 
 
+def _confidence_cell(entry: ReviewEntry) -> str:
+    """The confidence column cell (W1.6): the measured score with the
+    component breakdown as the title; empty when the entry carries no
+    teaching claim."""
+    result = fact_confidence(entry)
+    if result is None:
+        return "<td></td>"
+    score, components = result
+    parts = []
+    for key, value in components.items():
+        shown = "unmeasured" if value is None else f"{value}"
+        parts.append(f"{key} {shown}")
+    cls = "c-low" if score < THRESHOLD else "c-ok"
+    return (f"<td class='{cls}' title='"
+            f"{html.escape('; '.join(parts))}'>{score}%</td>")
+
+
 def _move_rows(entries: list[ReviewEntry]) -> str:
     rows = []
     for e in entries:
@@ -111,7 +131,8 @@ def _move_rows(entries: list[ReviewEntry]) -> str:
             f"<td>{e.classification.win_pct_before:.0f}%</td>"
             f"<td>{e.classification.win_pct_after:.0f}%</td>"
             f"<td>{delta:+.1f}</td>"
-            f"<td>{html.escape(_best_san(e))}</td></tr>"
+            f"<td>{html.escape(_best_san(e))}</td>"
+            f"{_confidence_cell(e)}</tr>"
         )
     return "\n".join(rows)
 
@@ -174,7 +195,8 @@ def _game_section(index: int, entries: list[ReviewEntry],
         f"{diagram}{caption}"
         f"<div class='tablewrap'><table>"
         "<tr><th>Move</th><th>Played</th><th>Label</th><th>Win% before"
-        "</th><th>Win% after</th><th>Drop</th><th>Engine best</th></tr>"
+        "</th><th>Win% after</th><th>Drop</th><th>Engine best</th>"
+        "<th>Confidence</th></tr>"
         f"{_move_rows(entries)}"
         "</table></div>"
         f"{footnotes}"

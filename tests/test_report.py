@@ -56,3 +56,13 @@ def test_report_to_file_writes_nonempty(tmp_path: Path) -> None:
     size = report_to_file(games, str(out), title="t")
     assert size > 5000 and out.read_text(encoding="utf-8").startswith(
         "<!DOCTYPE html>")
+
+
+def test_report_carries_the_confidence_column() -> None:
+    # W1.6: the learner sees how sure the coach is — the measured score
+    # with the component breakdown as the tooltip
+    games = _review_two_games()
+    document = build_report(games, title="My report")
+    assert "<th>Confidence</th>" in document
+    assert "replayable 100" in document          # the breakdown tooltip
+    assert "c-ok" in document                    # real rates clear the floor
