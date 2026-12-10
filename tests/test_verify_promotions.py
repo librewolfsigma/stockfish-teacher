@@ -92,3 +92,23 @@ def test_wrong_promotion_piece_is_still_rejected() -> None:
               "mover_pair_lost": False, "opp_pair_lost": False,
               "reply_san": "Kxf8"})
     assert vc.verify(fact, after, pre) == "bad"
+
+
+def test_reply_promotion_capture_trade_verifies() -> None:
+    # the REPLY can be a promotion capture: black ...Rhxg8 (the h8 rook
+    # takes the white rook on g8) and white's best answer is hxg8=Q.
+    # The fact's squares are [h8, g8, h7]; replaying the reply WITHOUT
+    # its promotion piece is illegal and reported "bad" -- the S37 fix
+    # recovered the PLAYED move's promotion; S40 adds the REPLY's, from
+    # the fact's own reply_san ("hxg8=Q"), never a guessed piece.
+    pre = chess.Board("b4rRr/2p1k2P/7q/1P2p3/p4PQ1/7N/nP1P4/1RB2K2 b - - 0 37")
+    played = chess.Move.from_uci("h8g8")
+    assert played in pre.legal_moves and pre.is_capture(played)
+    after = pre.copy(stack=False)
+    after.push(played)
+    reply = chess.Move(chess.H7, chess.G8, promotion=chess.QUEEN)
+    fact = trade_quality(after, played, reply)
+    assert fact is not None
+    assert fact.data["reply_san"] == "hxg8=Q"
+    assert fact.squares == [chess.H8, chess.G8, chess.H7]
+    assert vc.verify(fact, after, pre) == "ok"

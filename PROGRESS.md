@@ -3740,3 +3740,37 @@ tests/test_cli_help.py
 $ python -m teacher --help / confidence --help / deviations --help
   all exit 0; format_help sweep over all 30 subcommands: all clean
 ```
+
+## S40 (2026-12-10): the claim verifier reaches 0 — the REPLY's promotion was the last one
+
+The open seeded-23 fact decoded from the report line itself: the
+verifier prints entry.san @ entry.fen_after, and the 0 37 FEN shows
+WHITE to move with a black rook ON g8 and h8 emptied — the move was
+BLACK's ...Rhxg8 (h8 rook takes the white piece on g8).  The engine's
+best reply for white was the h7 pawn's PROMOTION capture hxg8=Q: the
+S37 fix recovered the PLAYED move's promotion; the reply side still
+re-derived Move(h7, g8) WITHOUT a promotion field, which is illegal,
+so the branch said "bad" before checking anything.  Same bug class,
+other operand.  (The fresh single-game repros never reproduced it
+because trade_quality depends on the engine's reply, which varies
+run to run — the hand-built shape is the deterministic pin.)
+
+Fixed exactly: the reply's promotion piece comes from the fact's OWN
+reply_san ("hxg8=Q" -> QUEEN), never a guessed piece (a different one
+reaches a different board, which matters for the bishop-pair data).
+
+Evidence — hand-built through the REAL detector + REAL verifier:
+
+```
+tests/test_verify_promotions.py
+  4 passed in 0.16s
+pre-fix verifier on the reply-promotion trade: bad
+post-fix verifier on the same fact:             ok
+```
+
+Full re-run (38 seeded+benchmark games, SF19, 0.4s/move):
+
+```
+facts checked: 43733 (mate flags self-consistency: 162)
+unverifiable facts: 0 (target 0)   exit 0
+```

@@ -11,6 +11,7 @@ Phase-2 one-off harness of the same name.
 from __future__ import annotations
 
 import argparse
+import re
 import random
 import sys
 from pathlib import Path
@@ -80,6 +81,9 @@ def _passed(board: chess.Board, side: chess.Color,
         and abs(chess.square_file(s) - file) <= 1
         and (chess.square_rank(s) - rank) * direction > 0
         for s, p in board.piece_map().items())
+
+
+_REPLY_PROMO = re.compile(r"=([QRBN])\b")
 
 
 def _played_move(fact, pre_board: chess.Board,
@@ -318,6 +322,17 @@ def verify(fact, board: chess.Board, pre_board: chess.Board | None = None) -> st
             return "bad"
         after_cap = pre_board.copy(stack=False)
         after_cap.push(played)
+        if reply not in after_cap.legal_moves \
+                and fact.data.get("reply_san"):
+            # the REPLY can be a promotion capture (black ...Rhxg8 met by
+            # hxg8=Q): the exact promotion piece is in the fact's own
+            # reply_san ("hxg8=Q") -- replay it exactly, never guess a
+            # promotion piece (a different one reaches a different board)
+            m = _REPLY_PROMO.search(fact.data["reply_san"])
+            if m:
+                reply = chess.Move(
+                    fact.squares[2], fact.squares[1],
+                    promotion=chess.Piece.from_symbol(m.group(1)).piece_type)
         if reply not in after_cap.legal_moves:
             return "bad"
         after_reply = after_cap.copy(stack=False)
