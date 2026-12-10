@@ -6,6 +6,18 @@ versions [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **W1.5 — the fork detector (the confidence floor's first finding)**:
+  fork facts were claimed from geometry alone (2+ valuable-or-undefended
+  capturable targets) with no consequence check, which the oracle audit
+  measured at 70.0% pooled (14/20, Dec-9 audits) — below the 80% floor.
+  The detector now requires EVERY capturable target's static exchange
+  evaluation to clear `FORK_MIN_SEE_CP = -150` (the worst defended
+  consequence; detector-only, templates untouched, `worst_capture_see`
+  carried on the fact).  Re-audited on the full pool (2026-12-10):
+  fork 7/8 = **87.5%** — floor cleared, `teacher confidence` exits 0.
+
 ### Added
 
 - **The confidence system — the 80% floor** (maintainer directive

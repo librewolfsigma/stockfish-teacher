@@ -16,6 +16,47 @@ from ..types import Fact
 from . import lines
 from .lines import _capture_is_legal, _capture_probe
 
+# W1.5 (2026-12-10, confidence floor): a fork claim must survive the
+# WORST DEFENDED consequence.  The oracle-audit contract
+# (scripts/oracle_audit.py, fork branch) is "capture the best target
+# now and the deep eval must not collapse" (swing >= -TOL_FORK);
+# the engine-free detector proxy is the static exchange evaluation of
+# EVERY capturable target -- the defender has no satisfactory material
+# reply only when the WORST one still clears the floor.  Mirrors the
+# audit's tolerance (-150cp).  python-chess ships no SEE, so this is
+# the standard iterative gain-list swap-off with stand-pat (each side
+# may decline the exchange) -- the same algorithm the crosscheck's
+# independent checker implements (tests/test_tactics_crosscheck.py).
+FORK_MIN_SEE_CP = -150
+
+
+def _static_exchange(board: chess.Board, move: chess.Move) -> int:
+    """Net material value of `move`'s whole exchange sequence for the
+    mover (static exchange evaluation): gain list of the cheapest
+    legal recaptures, then the closed-form backward pass where every
+    side may decline what is left."""
+    sq = move.to_square
+    victim = board.piece_type_at(sq)
+    if victim is None:
+        return 0
+    gains = [PIECE_VALUES[victim]]
+    probe = board.copy(stack=False)
+    probe.push(move)
+    while True:
+        occupant = probe.piece_type_at(sq)
+        caps = [cap for cap in probe.legal_moves
+                if cap.to_square == sq and occupant is not None]
+        if not caps:
+            break
+        cap = min(caps, key=lambda m: PIECE_VALUES[
+            probe.piece_type_at(m.from_square)])
+        gains.append(PIECE_VALUES[occupant])
+        probe.push(cap)
+    score = 0
+    for gain in reversed(gains[1:]):
+        score = max(0, gain - score)
+    return gains[0] - score
+
 
 def _live_defenders(board: chess.Board, side: chess.Color, square: chess.Square,
                     attackers: list[chess.Square]) -> list[chess.Square]:
@@ -117,6 +158,7 @@ def detect_fork(board: chess.Board, attacker: chess.Color) -> list[Fact]:
         if piece.color != attacker or piece.piece_type == chess.KING:
             continue
         targets: list[chess.Square] = []
+        capturable: list[chess.Square] = []
         for target in chess.SquareSet(board.attacks_mask(square)):
             target_piece = board.piece_at(target)
             if target_piece is None or target_piece.color != enemy:
@@ -127,11 +169,22 @@ def detect_fork(board: chess.Board, attacker: chess.Color) -> list[Fact]:
                 continue
             if not _capture_is_legal(probe, square, target):
                 continue
+            capturable.append(target)
             valuable = PIECE_VALUES[target_piece.piece_type] >= PIECE_VALUES[chess.ROOK]
             undefended = not _live_defenders(board, enemy, target, [square])
             if valuable or undefended:
                 targets.append(target)
-        if len(targets) >= 2:
+        if len(targets) >= 2 and capturable:
+            # W1.5: the claim must survive the WORST defended
+            # consequence -- the static exchange of EVERY capturable
+            # target must clear the floor (a king target is not a
+            # capture; gating over all capturable targets is stricter
+            # than the oracle's single best-value pick, so it can only
+            # suppress a bad fork, never create one)
+            worst = min(_static_exchange(board, chess.Move(square, t))
+                        for t in capturable)
+            if worst < FORK_MIN_SEE_CP:
+                continue
             facts.append(
                 Fact(
                     kind="fork",
@@ -141,6 +194,7 @@ def detect_fork(board: chess.Board, attacker: chess.Color) -> list[Fact]:
                     data={
                         "square": chess.square_name(square),
                         "piece": chess.piece_name(piece.piece_type),
+                        "worst_capture_see": worst,
                         "targets": [
                             f"{chess.piece_name(board.piece_at(t).piece_type)} on {chess.square_name(t)}"
                             for t in sorted(targets)

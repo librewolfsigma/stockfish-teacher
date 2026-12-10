@@ -27,32 +27,51 @@ a score never silently hides what was not measured.
 
 ## Measured rates (pooled, 2026-12-09)
 
-Both scheduled audits of 2026-12-09 (200 sampled facts each —
-dispatched run 48335804189 and automatic cron run 48360685414; the two
-runs agree within the documented engine-noise band):
+History — the pooled scheduled audits of 2026-12-09 (200 sampled facts
+each — dispatched run 48335804189 and automatic cron run 48360685414)
+found the FIRST below-floor kind:
 
-| kind | agreed/total | rate | status |
+| kind | agreed/total | rate | status (2026-12-09) |
 |---|---|---|---|
-| hanging | 140/162 | 86.4% | ok |
 | **fork** | **14/20** | **70.0%** | **NEEDS FIX — below the floor** |
+| hanging | 140/162 | 86.4% | ok |
 | mate_in_1 | 2/2 | 100% | ok |
 | trapped | 10/10 | 100% | ok |
 | mate_threat | 0 sampled | — | unmeasured |
 
-The fork finding is real and diagnosable: the disagreement lines show
-the detector expecting a material swing of `400 - 150` cp for a rook
-attacker while the deep oracle sees roughly zero ("swing -4 < expected
-400 - 150 (attacker=r)") — attacked pieces escape or are defended.
-The fix (ROADMAP W1.5): score a fork by the WORST defended consequence
-instead of assuming capture, then re-audit until the pooled rate clears
-80%.  **No kind is ever marked ok by anything other than a fresh audit.**
+Current — the full-pool audit of 2026-12-10 (local SF19,
+`--sample 400` = the entire fact pool, oracle depth 10; the first
+audit after the W1.5 fork fix; table in PROGRESS.md S21):
+
+| kind | agreed/total | rate | status |
+|---|---|---|---|
+| fork | 7/8 | 87.5% | ok — W1.5 cleared the floor |
+| hanging | 144/176 | 81.8% | ok |
+| mate_in_1 | 1/1 | 100% | ok |
+| mate_threat | 3/3 | 100% | ok (measured for the first time) |
+| trapped | 3/3 (+6 engine errors) | 100% | ok |
+
+The fork fix (ROADMAP W1.5, landed 2026-12-10): the detector had no
+consequence check at all — it claimed a fork from geometry alone
+(2+ valuable-or-undefended capturable targets).  The fix adds a
+**static exchange evaluation gate**: the fork is claimed only when
+EVERY capturable target's SEE clears `FORK_MIN_SEE_CP = -150` (the
+audit's own tolerance) — the defender has no satisfactory material
+reply to any capture the forker chooses.  The gate lives in
+`teacher/features/tactics.py` (`_static_exchange`), is mirrored by an
+independent implementation in the crosscheck suite
+(`tests/test_tactics_crosscheck.py`), carries its worst-exchange value
+on the fact (`worst_capture_see`), and is detector-only (templates
+untouched).  Fork re-audited: 70.0% -> 87.5%.  **No kind is ever
+marked ok by anything other than a fresh audit.**
 
 ## Fail-closed rules
 
-- **Unmeasured ≠ measured.**  A kind with no sampled facts
-  (`mate_threat` today) prints as "unmeasured: never claimed as
-  measured"; it can never make a drill eligible and its rate is never
-  invented.
+- **Unmeasured ≠ measured.**  A kind with no sampled facts prints as
+  "unmeasured: never claimed as measured"; it can never make a drill
+  eligible and its rate is never invented.  (As of 2026-12-10 every
+  audited kind is measured; the other detector kinds — pins, discovered
+  attacks, … — are not audit-sampled and stay unmeasured.)
 - **Eligibility.**  A drill is eligible only when at least one of its
   MEASURED causes clears the floor.  An entry with no verifiable causes
   stays fail-open (the drill teaches "find the better move"; no cause

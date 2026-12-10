@@ -23,18 +23,22 @@ from .patterns import entry_causes
 
 THRESHOLD = 80
 
-# Pooled oracle-audit agreement per fact kind.  Source: the per-kind
-# tables of BOTH 2026-12-09 scheduled runs — the dispatched nightly run
-# 48335804189 (fork 7/10, hanging 71/81, mate_in_1 1/1, trapped 5/5)
-# and the automatic cron run 48360685414 (fork 7/10, hanging 69/81,
-# mate_in_1 1/1, trapped 5/5), 200 sampled facts each; the two runs
-# agree within the documented engine-noise band.  mate_threat drew 0
-# samples in both runs: UNMEASURED, and never claimed as measured.
+# Measured oracle-audit agreement per fact kind.  Source: the FULL-POOL
+# audit of 2026-12-10 (local SF19, --sample 400 = the entire fact pool,
+# oracle depth 10; table pasted in PROGRESS.md S21) — the first audit
+# after the W1.5 fork fix.  History: the pooled Dec-9 2026 audits (both
+# scheduled runs, 200 facts each) measured fork 14/20 = 70.0% — BELOW
+# the floor — which forced W1.5 (the detector's rigid swing expectation
+# vs the deep oracle when the recapture refutes the fork); the fix
+# lifted fork to 7/8 = 87.5% on this run.  Rates refresh ONLY from
+# audit runs (docs/CONFIDENCE.md); a kind absent from this dict is
+# UNMEASURED and never claimed as measured.
 KIND_AGREEMENT: dict[str, tuple[int, int]] = {
-    "fork": (14, 20),       # 70.0% -- BELOW THE FLOOR: W1.5 fix planned
-    "hanging": (140, 162),  # 86.4%
-    "mate_in_1": (2, 2),
-    "trapped": (10, 10),
+    "fork": (7, 8),         # 87.5% (pre-fix Dec-9: 14/20 = 70.0%)
+    "hanging": (144, 176),  # 81.8%
+    "mate_in_1": (1, 1),
+    "mate_threat": (3, 3),  # measured for the first time 2026-12-10
+    "trapped": (3, 3),
 }
 
 # Every fact kind the detectors can emit (the audit samples these);
@@ -50,16 +54,12 @@ KNOWN_KINDS: tuple[str, ...] = ("fork", "hanging", "mate_in_1",
 LABEL_SCORE: dict[str, int] = {"blunder": 100, "mistake": 90,
                                "inaccuracy": 80}
 
-# The immediate-fix playbook, keyed by kind.  The fork entry is the
-# first REAL below-threshold finding: the detector's material-swing
-# expectation (400cp - TOL for a rook attacker) is too rigid -- attacked
-# pieces escape or are defended, so the deep oracle sees ~0 swing
-# ("swing -4 < expected 400 - 150 (attacker=r)").
-NEEDS_FIX_PLAYBOOK: dict[str, str] = {
-    "fork": "detector scores a fork by the WORST defended consequence "
-            "instead of assuming capture (docs/ROADMAP.md W1.5); "
-            "re-audit until pooled >= 80%",
-}
+# The immediate-fix playbook, keyed by kind.  EMPTY since 2026-12-10:
+# the fork entry (the first REAL below-threshold finding, 70.0% pooled
+# on the Dec-9 audits) was fixed by W1.5 and re-audited to 87.5%.
+# The playbook is filled from audit evidence when a measured kind dips
+# below the floor again.
+NEEDS_FIX_PLAYBOOK: dict[str, str] = {}
 
 
 def kind_rate(kind: str) -> float | None:

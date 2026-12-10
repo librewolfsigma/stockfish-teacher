@@ -297,3 +297,36 @@ def test_scheduled_review_uses_json_parser(monkeypatch) -> None:
     monkeypatch.setattr(mod, "_run", fake_run2)
     mod._upsert_issue("body2")
     assert commands[1][2] == "edit" and commands[1][3] == "3"
+
+
+# ---------------------------------------------------------------------------
+# W1.5 (confidence floor, 2026-12-10): the fork claim must survive the
+# WORST DEFENDED consequence
+
+
+def test_fork_with_losing_best_capture_is_not_claimed() -> None:
+    # White queen c6 forks the rooks a8 and h6 -- both "valuable" with
+    # legal captures, so the OLD detector claimed a fork.  But a8 is
+    # defended along the a-file by the rook a5: the best capture Qxa8
+    # runs into Rxa8 and loses queen for rook (SEE -400).  The oracle
+    # audit measured exactly this class as disagreements (rigid
+    # expectation vs the deep engine's negative swing when the
+    # recapture refutes the fork), which held fork at 70% -- below the
+    # 80% floor.  NEW RULE: the fork is claimed only if EVERY
+    # capturable target's static exchange evaluation clears the floor
+    # (the defender has no satisfactory material reply to any capture
+    # the forker chooses).
+    board = chess.Board("r3k3/8/2Q4r/r7/8/8/8/6K1 w - - 0 1")
+    # pin the SEE helper on the known case (queen for rook)
+    from teacher.features.tactics import _static_exchange
+    assert _static_exchange(board, chess.Move(chess.C6, chess.A8)) == -400
+    assert _static_exchange(board, chess.Move(chess.C6, chess.H6)) == 500
+    assert detect_fork(board, chess.WHITE) == []
+    # contrast: the same fork with a8 UNDEFENDED wins material on
+    # every capture and must still fire
+    winning = chess.Board("r3k3/8/2Q4r/8/8/8/8/6K1 w - - 0 1")
+    facts = detect_fork(winning, chess.WHITE)
+    assert [f.squares for f in facts] == [
+        [chess.C6, chess.H6, chess.A8, chess.E8]]  # forker, sorted targets
+    # the claim carries its worst-exchange provenance
+    assert facts[0].data["worst_capture_see"] == 500

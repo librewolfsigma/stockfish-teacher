@@ -34,8 +34,9 @@ jobs:
       - name: Engine-as-oracle audit (200 sampled facts)
         run: python scripts/oracle_audit.py --sample 200 --write-json audit.json
       - name: Confidence floor 80% (W1.4 — fails while a measured kind
-          is below the floor; EXPECTED RED until the W1.5 fork fix
-          lands, fork is measured 70% pooled on the 2026-12-09 audits)
+          is below the floor; W1.5 landed 2026-12-10 and the fork rate
+          re-audited 70% -> 87.5%, so this passes — a fresh audit
+          dipping below the floor goes red BY DESIGN)
         run: teacher confidence --audit audit.json
 
   coverage:

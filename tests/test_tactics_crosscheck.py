@@ -161,9 +161,16 @@ def _live_defender(board: chess.Board, victim_color: chess.Color,
 
 def checker_fork(board: chess.Board, attacker: chess.Color) -> set:
     """Squares of `attacker` pieces that legally hit 2+ enemy pieces that
-    are valuable (rook or more) or have no LEGAL recapture.  A king counts
-    when the forker could legally REACH its square -- probed on a copy
-    with the enemy king removed (reaching it is exactly giving check)."""
+    are valuable (rook or more) or have no LEGAL recapture, AND whose
+    worst defended consequence survives the floor: every capturable
+    target's static exchange evaluation must clear FORK_MIN_SEE_CP
+    (W1.5, 2026-12-10 -- the same contract detect_fork enforces).  The
+    SEE here is an INDEPENDENT implementation: iterative gain-list
+    swap-off with stand-pat (closed form over the reversed gain list),
+    no code shared with the detector's negamax.  A king counts when the
+    forker could legally REACH its square -- probed on a copy with the
+    enemy king removed (reaching it is exactly giving check)."""
+    from teacher.features.tactics import FORK_MIN_SEE_CP
     enemy = not attacker
     probe = _probe(board, attacker)
     enemy_king = board.king(enemy)
@@ -176,6 +183,7 @@ def checker_fork(board: chess.Board, attacker: chess.Color) -> set:
         if piece.color != attacker or piece.piece_type == chess.KING:
             continue
         targets = 0
+        capturable: list[chess.Square] = []
         for t in chess.SquareSet(board.attacks_mask(sq)):
             tp = board.piece_at(t)
             if tp is None or tp.color != enemy:
@@ -186,15 +194,42 @@ def checker_fork(board: chess.Board, attacker: chess.Color) -> set:
                 continue
             if not _move_ok(probe, sq, t):
                 continue
+            capturable.append(t)
             interesting = (
                 PIECE_VALUES[tp.piece_type] >= PIECE_VALUES[chess.ROOK]
                 or not _live_defender(board, enemy, t, sq)
             )
             if interesting:
                 targets += 1
-        if targets >= 2:
+        if targets >= 2 and capturable and all(
+                _checker_see(board, chess.Move(sq, t)) >= FORK_MIN_SEE_CP
+                for t in capturable):
             out.add(sq)
     return out
+
+
+def _checker_see(board: chess.Board, move: chess.Move) -> int:
+    """Independent static exchange evaluation (see checker_fork)."""
+    sq = move.to_square
+    victim = board.piece_type_at(sq)
+    if victim is None:
+        return 0
+    gains = [PIECE_VALUES[victim]]
+    b = board.copy(stack=False)
+    b.push(move)
+    while True:
+        caps = [m for m in b.legal_moves if m.to_square == sq
+                and b.piece_type_at(sq) is not None]
+        if not caps:
+            break
+        cap = min(caps, key=lambda m: PIECE_VALUES[b.piece_type_at(
+            m.from_square)])
+        gains.append(PIECE_VALUES[b.piece_type_at(sq)])
+        b.push(cap)
+    score = 0
+    for g in reversed(gains[1:]):
+        score = max(0, g - score)
+    return gains[0] - score
 
 
 def checker_pins(board: chess.Board, pinned_side: chess.Color) -> set:

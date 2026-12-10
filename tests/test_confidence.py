@@ -19,32 +19,40 @@ def _review(pgn_text):
         return review_pgn_all(pgn_text, engine)
 
 
-def test_pooled_rates_match_both_dec9_audits() -> None:
-    # the constants pool the per-kind tables of BOTH 2026-12-09 scheduled
-    # runs (dispatched 48335804189: fork 7/10, hanging 71/81, mate_in_1
-    # 1/1, trapped 5/5; cron 48360685414: fork 7/10, hanging 69/81,
-    # mate_in_1 1/1, trapped 5/5) -- 200 sampled facts each
+def test_measured_rates_match_the_cited_audit() -> None:
+    # the constants come from the full-pool audit of 2026-12-10 (local
+    # SF19, sample 400 = the whole pool, oracle depth 10; table in
+    # PROGRESS.md S21) — the first audit after the W1.5 fork fix
     from teacher.confidence import KIND_AGREEMENT, THRESHOLD, kind_rate
-    assert KIND_AGREEMENT["fork"] == (14, 20)
-    assert KIND_AGREEMENT["hanging"] == (140, 162)
-    assert KIND_AGREEMENT["mate_in_1"] == (2, 2)
-    assert KIND_AGREEMENT["trapped"] == (10, 10)
-    assert kind_rate("fork") == 70.0
-    assert kind_rate("fork") < THRESHOLD          # the first real finding
+    assert KIND_AGREEMENT["fork"] == (7, 8)
+    assert KIND_AGREEMENT["hanging"] == (144, 176)
+    assert KIND_AGREEMENT["mate_threat"] == (3, 3)
+    assert kind_rate("fork") == 87.5
+    assert kind_rate("fork") >= THRESHOLD          # W1.5 cleared the floor
     assert kind_rate("hanging") >= THRESHOLD
-    assert kind_rate("mate_threat") is None       # unmeasured, never invented
+    # the unmeasured rule is still pinned: a kind with no sampled
+    # facts (the other detector kinds are not audited) is never
+    # invented
+    assert kind_rate("pin_absolute") is None
+    assert kind_rate("missed_mate") is None
 
 
-def test_floor_check_rules() -> None:
+def test_floor_check_rules(monkeypatch) -> None:
+    from teacher import confidence
     from teacher.confidence import floor_check
     ok, below = floor_check({"hanging"})
     assert ok and not below                       # measured, clears floor
+    ok, below = floor_check({"fork"})
+    assert ok and not below                       # W1.5: fork now clears
+    # the below-floor mechanism, pinned on swapped constants
+    monkeypatch.setattr(confidence, "KIND_AGREEMENT",
+                        {**confidence.KIND_AGREEMENT, "fork": (1, 10)})
     ok, below = floor_check({"fork"})
     assert not ok and below == {"fork"}           # measured, below floor
     ok, below = floor_check({"fork", "hanging"})
     assert ok and below == {"fork"}               # mixed: eligible, fork named
     ok, below = floor_check({"mate_threat"})
-    assert not ok and not below                   # unmeasured alone: not eligible
+    assert ok and not below                       # measured 2026-12-10: clears
     assert floor_check(set()) == (True, frozenset())  # fail-open: no claim made
 
 
@@ -121,20 +129,18 @@ def test_audit_payload_shape_and_cli_round_trip(tmp_path, capsys) -> None:
     assert "all measured kinds clear the floor" in capsys.readouterr().out
 
 
-def test_confidence_cli_fails_while_fork_is_below(capsys) -> None:
+def test_confidence_cli_all_clear_after_w15(capsys) -> None:
     from conftest import require_stockfish
     require_stockfish()  # cli.main fail-fasts on find_stockfish (nosf)
-    # the shipped constants have fork at 70%: the command MUST exit 1
-    # until the W1.5 fix re-audits it above the floor
+    # W1.5 landed (fork 70% -> 87.5% on the 2026-12-10 audit): the
+    # shipped constants now clear the floor on every measured kind
     import teacher.cli as cli
     rc = cli.main(["confidence"])
     out = capsys.readouterr().out
-    assert rc == 1
+    assert rc == 0
     assert "confidence floor: 80%" in out
-    assert "fork" in out and "70.0%" in out and "NEEDS FIX" in out
-    assert "WORST defended consequence" in out    # the playbook line
-    assert "mate_threat" in out and "unmeasured" in out
-    assert "hanging" in out and "86.4%" in out and "ok" in out
+    assert "fork" in out and "87.5%" in out and "ok" in out
+    assert "all measured kinds clear the floor" in out
 
 
 def test_confidence_cli_audit_below_floor(tmp_path) -> None:

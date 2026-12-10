@@ -2936,3 +2936,67 @@ kinds clear the floor, so shipped behavior is stable).
 Fixed in the follow-up commit; verified locally (test_confidence.py +
 test_cli.py + test_review_time.py: 15 passed in 30.64s) and the
 3.11-grammar parse check added to the pre-push routine.
+
+## S21 (2026-12-10): W1.5 — the fork detector fixed and RE-AUDITED above the floor: 70.0% -> 87.5%
+
+The confidence system's first finding is CLOSED.  The build order's
+first item (docs/ROADMAP.md Round 7) landed exactly as the directive
+demands: measured below 80% -> immediate fix -> re-audit -> floor
+cleared -> `teacher confidence` exits 0.
+
+THE FIX (detector-only, templates untouched): detect_fork claimed a
+fork from geometry alone — 2+ valuable-or-undefended capturable
+targets — with NO consequence check.  It now requires the WORST
+DEFENDED CONSEQUENCE to hold: the static exchange evaluation of EVERY
+capturable target must clear `FORK_MIN_SEE_CP = -150` (the audit's own
+tolerance), i.e. the defender has no satisfactory material reply to
+any capture the forker chooses.  python-chess ships no SEE, so the
+gate is a standard iterative gain-list swap-off with stand-pat
+(`_static_exchange` in teacher/features/tactics.py); the fact carries
+its provenance (`worst_capture_see`); the crosscheck suite verifies it
+against an INDEPENDENT implementation of the same contract
+(tests/test_tactics_crosscheck.py — 300-game corpus, exact match).
+
+EVIDENCE — the re-audit (full pool, local SF19, --sample 400 = the
+entire fact pool, oracle depth 10, run 2026-12-10, exit 0):
+```
+kind              agreed  disagree  reported   error    rate
+fork                   7         1        12       0     88%
+hanging              144        32       190       0     82%
+mate_in_1              1         0         1       0    100%
+mate_threat            3         0         0       0    100%
+trapped                3         0         0       6    100%
+```
+(the JSON is the payload oracle_audit.py --write-json wrote; fork
+7/8 = 87.5%, hanging 144/176 = 81.8% — every measured kind clears 80%.
+trapped's 6 errors are engine protocol/watchdog failures on artificial
+seeded positions — excluded from the rate by the audit's own contract.
+mate_threat is MEASURED for the first time: 3/3.)
+
+KIND_AGREEMENT refreshed from THIS run (provenance rule: audit runs
+only); NEEDS_FIX_PLAYBOOK is EMPTY — nothing is below the floor; the
+nightly confidence step's EXPECTED-RED note is updated (a fresh audit
+dipping below the floor still goes red BY DESIGN).
+
+THE WORK ITSELF (test-first, worth recording): the first failing test
+was built on a geometrically IMPOSSIBLE position (a queen "fork" along
+a line that does not exist — c7->a8 is a knight-shape) and never
+exercised the rule; the corrected position (Qc6 vs Ra8 defended by the
+a-file rook + Rh6) was verified against the OLD detector via git stash:
+OLD fired the fork, NEW suppresses it, and the UNDEFENDED variant still
+fires.  Two real defects were found and fixed along the way: (1) a
+negamax SEE with a node budget truncated in dense middlegame exchanges
+and overestimated the forker's outcome — replaced by the iterative
+gain-list swap-off (no budget); (2) the gate initially ran over only
+the detector's "interesting" targets while the crosscheck gated over
+ALL capturable targets — 397 false disagreements — unified to the
+same set on both sides (stricter than the oracle's single best-value
+pick, so the gate can only suppress a bad fork, never create one).
+
+TESTS (all engine-backed where they need the engine):
+```
+63 passed  (test_tactics_crosscheck + test_audit_group5 + test_features_tactics)
+8 passed   (test_confidence.py — constants refreshed, floor_check, CLI)
+564 passed, 4 skipped in 930.26s (0:15:30)  (full suite, SF19)
+```
+564 = 563 + the new W1.5 test; the 23 existing drill tests unchanged.
