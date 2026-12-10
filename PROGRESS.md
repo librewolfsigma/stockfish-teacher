@@ -3182,3 +3182,41 @@ Full suite result appended below.
 
 Full suite (SF19): 593 passed, 4 skipped in 683.27s (0:11:23) — 581 +
 the twelve new W2.3 tests, exit 0.
+
+## S27 (2026-12-10): W3.3 — the opponent model: recurring opponent setups, minimum-N gated
+
+The corpus knows what opponents DO to the user; nothing reported it.
+`teacher opponents <pgn>` (teacher/opponents.py) closes that gap from
+the SAME games and the SAME fact rules the rest of the teacher uses:
+
+- **Setups**: a White opponent is described by their first move (their
+  unambiguous choice); a Black opponent by the opening name of the
+  defense they chose (the bundled ECO tables — no engine, no network;
+  a line the tables cannot name is SKIPPED, not guessed at).
+- **Where opponents crack**: the opponent-side weak moves' verified
+  causes, judged by entry_causes — the same causal rules as the plan,
+  the drill tags and the pattern report, so no surface can disagree
+  about what caused what.
+- **Honesty**: every count cites its games ("1. e4 -- 3 game(s)
+  (games 1, 2, 3)"); the minimum-N gate (OPPONENT_MIN_GAMES = 3, in
+  config) means a setup or cause pattern seen in fewer than three
+  DISTINCT games is never called a pattern — the empty case says so
+  plainly.  --player NAME keeps the games NAME played (header match
+  like every other command) and the opponent is the other side; the
+  report states how many games the filter excluded.  Without
+  --player/--color BOTH sides are reported symmetrically (no
+  assumption of who the user is).
+
+Two test-fixture lessons recorded: a faithful ReviewEntry fake needs
+`best_line_after` (entry_causes reads it — my first fake omitted it and
+the try/except hid the AttributeError), and the minimum-N gate WORKS —
+two of the first test drafts simply did not have enough games to clear
+their own gate.
+```
+9 passed  (tests/test_opponents.py: gate, citations, defense naming,
+           user-side exclusion, report lines, CLI end-to-end)
+```
+Full suite result appended below.
+
+Full suite (SF19): 602 passed, 4 skipped in 692.72s (0:11:32) — 593 +
+the nine new W3.3 tests, exit 0.

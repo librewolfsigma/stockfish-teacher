@@ -36,6 +36,7 @@ from .drill import (build_drills, drill_context, due_fens,
 from .engine import Engine
 from .explain import format_report, review_pgn_all
 from .explorer import fetch_stats, format_stats, weak_move_fens
+from .opponents import opponents_report
 from .export import export_to_file
 from .serve import serve as serve_run
 from .filecache import FileAnalysisCache
@@ -275,6 +276,20 @@ def cmd_why_not(args: argparse.Namespace) -> int:
             # refuses them with a reason before that can happen
             print(f"cannot answer: {exc}")
             return 1
+    return 0
+
+
+def cmd_opponents(args: argparse.Namespace) -> int:
+    """W3.3: the opponent model -- recurring opponent setups in the
+    corpus (first moves, defenses, where they crack), same games, same
+    fact rules, minimum-N gate (OPPONENT_MIN_GAMES)."""
+    with Engine() as engine:
+        reviews, cache, pgn_text = _review_with_cache(args, engine)
+        if cache is not None:
+            cache.save()
+    print(opponents_report(reviews, pgn_text,
+                           player=getattr(args, "player", None),
+                           color=getattr(args, "color", None)))
     return 0
 
 
@@ -863,6 +878,25 @@ def build_parser() -> argparse.ArgumentParser:
                    help="the drill stats file (default drill_stats.json -- "
                         "the same file teacher drill --stats writes)")
     p.set_defaults(func=cmd_due)
+
+    p = sub.add_parser("opponents",
+                       help="recurring opponent setups across your "
+                            "corpus (W3.3: minimum-N gated, counts cite "
+                            "games)")
+    p.add_argument("pgn")
+    p.add_argument("--cache", default=None, metavar="FILE",
+                   help="persistent JSON analysis cache")
+    p.add_argument("--player", default=None, metavar="NAME",
+                   help="analyze the games NAME played (header match, "
+                        "case-insensitive); the opponent is the other "
+                        "side in each")
+    p.add_argument("--color", default=None,
+                   choices=("white", "black", "w", "b"),
+                   help="the side YOU played (the opponent is the "
+                        "other side); without --player/--color both "
+                        "sides are reported")
+    _add_review_time(p)
+    p.set_defaults(func=cmd_opponents)
 
     p = sub.add_parser("summary",
                        help="one-page overview across all games in a PGN "

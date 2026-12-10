@@ -41,6 +41,13 @@ versions [SemVer](https://semver.org/).
   single game is never called a repeat; undrilled positions claim no
   history.
 
+- **W3.3 — the opponent model**: new `teacher opponents <pgn>`
+  reports the setups opponents actually bring against you — their
+  first moves, the defenses they choose (bundled ECO tables), and
+  where they crack (their weak moves' verified causes).  Every count
+  cites its games; a setup seen in fewer than 3 distinct games is
+  never called a pattern.
+
 ### Fixed
 
 - **W1.5 — the fork detector (the confidence floor's first finding)**:

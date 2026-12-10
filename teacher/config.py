@@ -56,6 +56,11 @@ SM2_INTERVAL_START = 1    # first solve: review tomorrow
 SM2_INTERVAL_SECOND = 6   # second consecutive solve: six days
 SM2_MAX_INTERVAL_DAYS = 365
 
+# --- W3.3 opponent-model notes (teacher/opponents.py) ------------------------
+# No invented trends from thin data: a setup or a weak-cause pattern is
+# only claimed when it appears in at least this many DISTINCT games.
+OPPONENT_MIN_GAMES = 3
+
 # --- adaptive analysis time (opt-in, experimental) ---------------------------
 # When enabled (review_pgn(..., adaptive=True) or `review --adaptive`),
 # tactically loaded positions get ADAPTIVE_TIME_MULTIPLIER times the review

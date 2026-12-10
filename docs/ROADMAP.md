@@ -112,7 +112,7 @@ pasted evidence:
 |---|------|--------|---------------------|------|
 | W3.1 | Repertoire extraction from the user's corpus: most-played positions where eval dropped, grouped into named lines | train YOUR openings, not generic ones | every "you deviated here" claim replays on the board | large |
 | W3.2 | Deviation drills: replay the line, the drill fires on the move where YOUR eval collapsed (not the "book" move blindly) | deviations judged by engine, not by book | the collapse is the published win% delta | medium |
-| W3.3 | Opponent-model notes: recurring opponent setups in the corpus (from the same games, same fact rules) | prepare for the positions you actually face | counts cite games; no invented "trends" from thin data (minimum-N gate) | medium |
+| W3.3 | ✅ **DONE 2026-12-10** — `teacher opponents` (teacher/opponents.py): recurring opponent setups from the SAME games and the SAME fact rules — first moves (their choice as White), defense names (their choice as Black, bundled ECO tables, unnamed lines skipped not guessed), and where opponents crack (their weak moves' verified causes via entry_causes); every count CITES its games ("- e4 -- 3 game(s) (games 1, 2, 3)"); the minimum-N gate (OPPONENT_MIN_GAMES=3, config) means nothing below it is called a pattern; --player/--color place the opponent (the other side), no flags report BOTH sides symmetrically | prepare for the positions you actually face | counts cite games; no invented trends from thin data (gate pinned by tests: 2 games -> nothing claimed, 3 -> listed) | medium |
 
 ## W4 — Endgame technique module (tablebase-verified)
 
