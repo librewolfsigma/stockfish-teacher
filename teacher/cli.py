@@ -40,6 +40,7 @@ from .opponents import opponents_report
 from .deviations import deviation_drills, deviation_report
 from .repertoire import repertoire_lines, repertoire_report
 from .tablebase import Tablebase, endgame_probes, endgame_report
+from .drift import drift_drills, drift_report, user_result
 from .export import export_to_file
 from .serve import serve as serve_run
 from .filecache import FileAnalysisCache
@@ -366,6 +367,63 @@ def cmd_endgame(args: argparse.Namespace) -> int:
             cache.save()
     tb = Tablebase(args.syzygy)
     print(endgame_report(endgame_probes(tb, reviews), tb))
+    return 0
+
+
+def cmd_drift(args: argparse.Namespace) -> int:
+    """W4.2: convert/defend drills -- decisive evals that drifted (the
+    winning technique that failed, the draw-necessary defense that
+    held), measured by the same win% engine."""
+    with Engine() as engine:
+        reviews, cache, pgn_text = _review_with_cache(args, engine)
+        if cache is not None:
+            cache.save()
+    try:
+        headers = read_game_headers_from_text(pgn_text)
+    except (OSError, ValueError):
+        headers = []
+    results = [(headers[i].get("Result") if i < len(headers) else None)
+               for i in range(len(reviews))]
+    player = getattr(args, "player", None)
+    color = getattr(args, "color", None)
+    excluded_note = None
+    if color:
+        is_black = [color.lower() in ("b", "black")] * len(reviews)
+        drills = drift_drills(reviews, results, is_black)
+        skipped = sum(1 for r in results if user_result(r, is_black[0])
+                      is None)
+    elif player:
+        wanted = player.strip().lower()
+        kept, is_black, kept_results = [], [], []
+        for index, entries in enumerate(reviews):
+            header = headers[index] if index < len(headers) else {}
+            white = str(header.get("White", "")).lower()
+            black = str(header.get("Black", "")).lower()
+            result = (header.get("Result")
+                      if index < len(headers) else None)
+            if wanted == white:
+                kept.append(entries)
+                is_black.append(False)
+                kept_results.append(result)
+            elif wanted == black:
+                kept.append(entries)
+                is_black.append(True)
+                kept_results.append(result)
+        drills = drift_drills(kept, kept_results, is_black)
+        skipped = sum(1 for r in kept_results
+                      if user_result(r, False) is None)
+        if len(reviews) and len(kept) < len(reviews):
+            excluded_note = (f"excluded {len(reviews) - len(kept)} of "
+                             f"{len(reviews)} game(s): {player!r} is not "
+                             "in the headers (case-insensitive)")
+    else:
+        drills = (drift_drills(reviews, results, [False] * len(reviews))
+                  + drift_drills(reviews, results, [True] * len(reviews)))
+        skipped = sum(1 for r in results if r not in
+                      ("1-0", "0-1", "1/2-1/2"))
+    if excluded_note:
+        print(excluded_note)
+    print(drift_report(drills, len(reviews), skipped))
     return 0
 
 
@@ -954,6 +1012,23 @@ def build_parser() -> argparse.ArgumentParser:
                    help="the drill stats file (default drill_stats.json -- "
                         "the same file teacher drill --stats writes)")
     p.set_defaults(func=cmd_due)
+
+    p = sub.add_parser("drift",
+                       help="convert/defend drills: decisive evals "
+                            "that drifted (W4.2: winning technique "
+                            "failed, draw-necessary defense held)")
+    p.add_argument("pgn")
+    p.add_argument("--cache", default=None, metavar="FILE",
+                   help="persistent JSON analysis cache")
+    p.add_argument("--player", default=None, metavar="NAME",
+                   help="analyze the games NAME played (header match, "
+                        "case-insensitive)")
+    p.add_argument("--color", default=None,
+                   choices=("white", "black", "w", "b"),
+                   help="the side YOU played in every game; without "
+                        "--player/--color both sides are reported")
+    _add_review_time(p)
+    p.set_defaults(func=cmd_drift)
 
     p = sub.add_parser("endgame",
                        help="probe <= 7-men positions against a local "

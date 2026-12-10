@@ -59,6 +59,12 @@ SM2_MAX_INTERVAL_DAYS = 365
 # --- W3.3 opponent-model notes (teacher/opponents.py) ------------------------
 # No invented trends from thin data: a setup or a weak-cause pattern is
 # only claimed when it appears in at least this many DISTINCT games.
+# W4.2 convert/defend drills: "decisive" for the drift check.  A win
+# the review scored at/above CONVERT_WIN_PCT that did not end in a win
+# drifted; a position at/below DEFEND_WIN_PCT that still drew held.
+CONVERT_WIN_PCT = 90.0
+DEFEND_WIN_PCT = 10.0
+
 OPPONENT_MIN_GAMES = 3
 
 # --- adaptive analysis time (opt-in, experimental) ---------------------------

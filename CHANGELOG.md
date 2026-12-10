@@ -66,6 +66,12 @@ versions [SemVer](https://semver.org/).
   verdict and the engine's win% wherever the two disagree — each with
   the exact FEN, so the claim replays on the board.
 
+- **W4.2 — convert/defend drills**: new `teacher drift <pgn>` finds
+  the games where a decisive eval drifted — the winning technique that
+  failed and the draw-necessary defense that held — each drill citing
+  the crossing position (FEN), the published win%, and the final
+  result.
+
 ### Fixed
 
 - **W1.5 — the fork detector (the confidence floor's first finding)**:

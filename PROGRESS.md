@@ -3325,3 +3325,38 @@ Full suite result appended below.
 
 Full suite (SF19): 629 passed, 4 skipped in 686.97s (0:11:26) — 619 +
 the ten new W4.1 tests, exit 0.
+
+## S31 (2026-12-10): W4.2 — convert/defend drills: the phase where points are actually won
+
+A decisive eval that DRIFTED is the most valuable drill there is:
+`teacher drift <pgn>` (teacher/drift.py) finds the two kinds.
+
+- **Convert**: the user's standing reached win% >= CONVERT_WIN_PCT
+  (90, config) but the game ended in a draw or a loss for them — the
+  winning technique failed.  **Defend**: the standing fell to win%
+  <= DEFEND_WIN_PCT (10, config) and the game still drew — the
+  draw-necessary defense held.  Both measured by the SAME win% engine
+  as everything else (the review's win_pct_before; the user's
+  standing is the mover's number on their own moves).
+- **The drill fires at the FIRST crossing of the user's own moves**
+  and carries the crossing position's FEN, the san, the published
+  win%, and the final result: "win% 95.0 at 1.Qb3+ (the position was
+  winning) -- the game ended in a draw; replay the technique from:
+  <fen>".  A converted win (result win) and a lost position that was
+  lost anyway (result loss) fire nothing — no invented heroics.
+- **Honesty**: games with no Result header make no drift claim
+  (skipped, counted: "N game(s) skipped: no Result header, so no
+  drift claim is possible"); the user side comes from --player
+  (headers) or --color; without either, both sides are reported
+  symmetrically.
+```
+11 passed (tests/test_drift.py: result translation, convert on the
+           drawn win, converted-win silence, defend on the held draw,
+           lost-defense silence, first-crossing-only, no-Result skip
+           counting, both-sides symmetry, report lines, empty case,
+           CLI end-to-end on a decisive-but-drawn KQvK corpus)
+```
+Full suite result appended below.
+
+Full suite (SF19): 640 passed, 4 skipped in 699.11s (0:11:39) — 629 +
+the eleven new W4.2 tests, exit 0.
