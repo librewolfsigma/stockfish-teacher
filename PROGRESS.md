@@ -3287,3 +3287,41 @@ Full suite result appended below.
 
 Full suite (SF19): 619 passed, 4 skipped in 680.92s (0:11:20) — 611 +
 the eight new W3.1 tests, exit 0.
+
+## S30 (2026-12-10): W4.1 — the Syzygy tablebase as a SECOND oracle for endgame facts
+
+The engine's endgame evals are heuristics; a tablebase is PROOF.
+`teacher endgame <pgn> --syzygy DIR` (teacher/tablebase.py) makes the
+absolute truth available wherever the review produced a position the
+tablebase can judge:
+
+- **Probing**: every position with <= 7 men is probed with
+  chess.syzygy (local .rtbw/.rtbz files, no network); the raw WDL
+  (2/0/-2, side-to-move perspective) becomes a verdict
+  (win/draw/loss), and DTZ is quoted when the .rtbz files are
+  installed ("DTZ 11 plies to zeroing").
+- **Disagreements published, never hidden**: the verdict is compared
+  to the engine's win% in the SAME categorical language
+  (winning >= 67 / drawish / losing <= 33 vs win/draw/loss); a
+  mismatch is printed side by side -- "the tablebase says win (DTZ 11
+  plies to zeroing); the engine said win% 50.0 (drawish) -- set up:
+  8/8/8/8/8/2k5/8/K2Q4 w - - 0 1" -- the FEN makes the claim replay on
+  the board.  Agreements are counted, not printed.
+- **Honesty**: a missing or unreadable tablebase directory means
+  endgame claims stay engine-only (stated plainly, exit 0); uncovered
+  material (KeyError) and crowded positions never probe; the header
+  states the <= 7-men rule.  Fixtures: KvK/KQvK/KRvK .rtbw + KQvK
+  .rtbz (5.9 KB total) from the lichess tablebase mirror, committed
+  under tests/data/syzygy/ -- the tests probe REAL tablebases, and
+  the first empirical check pinned probe_wdl semantics (side-to-move
+  perspective; KvK probes to 0 with NO file present).
+```
+10 passed (tests/test_tablebase.py: known-endgame probes, crowded/
+           missing-dir honesty, category thresholds, undervalued-win
+           and overclaimed-draw disagreements, agreement non-finding,
+           report lines, honest empty cases, CLI end-to-end)
+```
+Full suite result appended below.
+
+Full suite (SF19): 629 passed, 4 skipped in 686.97s (0:11:26) — 619 +
+the ten new W4.1 tests, exit 0.

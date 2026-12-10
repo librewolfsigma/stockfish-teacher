@@ -118,7 +118,7 @@ pasted evidence:
 
 | # | Item | Target | Verified-fact guard | Size |
 |---|------|--------|---------------------|------|
-| W4.1 | Syzygy tablebase (local, selected 3-4-5-piece) as a SECOND oracle for endgame facts: WDL/DTM claims are provable, not heuristic | endgame sentences carry absolute truth | a tablebase fact cites the exact position; out-of-tablebase positions never claim | large |
+| W4.1 | ✅ **DONE 2026-12-10** — Syzygy tablebase as a SECOND oracle (teacher/tablebase.py + `teacher endgame <pgn> --syzygy DIR`): every position with <= 7 men in the reviewed corpus is probed against the local .rtbw/.rtbz files (chess.syzygy, no network); the WDL verdict is compared to the engine's win% in the same categorical language (winning/drawish/losing vs win/draw/loss) and DISAGREEMENTS are published side by side — "the tablebase says win (DTZ 11 plies to zeroing); the engine said win% 50.0 (drawish) -- set up: <FEN>" — so the claim replays on the board; a missing or broken tablebase dir means endgame claims stay engine-only (stated plainly); uncovered material and crowded positions are never probed; test fixtures: KvK/KQvK/KRvK .rtbw + KQvK .rtbz committed under tests/data/syzygy/ | endgame sentences carry absolute truth | a tablebase fact cites the exact position; out-of-tablebase positions never claim | large |
 | W4.2 | "Convert/defend" drills: positions where the eval was decisive but the game drifted (draw-necessary defense, winning technique) | teach the phase where points are actually won | drift measured by the same win% engine | medium |
 
 ## W5 — Adaptive weekly plan

@@ -60,6 +60,12 @@ versions [SemVer](https://semver.org/).
   the replay line and the published win% delta, so every claim can be
   set up on the board.
 
+- **W4.1 — tablebase probing**: new `teacher endgame <pgn> --syzygy
+  DIR` probes every <= 7-men position in the reviewed corpus against
+  the local Syzygy files and publishes, side by side, the absolute WDL
+  verdict and the engine's win% wherever the two disagree — each with
+  the exact FEN, so the claim replays on the board.
+
 ### Fixed
 
 - **W1.5 — the fork detector (the confidence floor's first finding)**:

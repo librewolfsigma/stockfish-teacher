@@ -39,6 +39,7 @@ from .explorer import fetch_stats, format_stats, weak_move_fens
 from .opponents import opponents_report
 from .deviations import deviation_drills, deviation_report
 from .repertoire import repertoire_lines, repertoire_report
+from .tablebase import Tablebase, endgame_probes, endgame_report
 from .export import export_to_file
 from .serve import serve as serve_run
 from .filecache import FileAnalysisCache
@@ -352,6 +353,19 @@ def cmd_repertoire(args: argparse.Namespace) -> int:
     if excluded_note:
         print(excluded_note)
     print(repertoire_report(lines))
+    return 0
+
+
+def cmd_endgame(args: argparse.Namespace) -> int:
+    """W4.1: endgame check -- positions with <= 7 men probed against
+    the local Syzygy tablebase; disagreements with the engine's eval
+    are published side by side (FEN included, so the claim replays)."""
+    with Engine() as engine:
+        reviews, cache, pgn_text = _review_with_cache(args, engine)
+        if cache is not None:
+            cache.save()
+    tb = Tablebase(args.syzygy)
+    print(endgame_report(endgame_probes(tb, reviews), tb))
     return 0
 
 
@@ -940,6 +954,19 @@ def build_parser() -> argparse.ArgumentParser:
                    help="the drill stats file (default drill_stats.json -- "
                         "the same file teacher drill --stats writes)")
     p.set_defaults(func=cmd_due)
+
+    p = sub.add_parser("endgame",
+                       help="probe <= 7-men positions against a local "
+                            "Syzygy tablebase and publish disagreements "
+                            "with the engine (W4.1)")
+    p.add_argument("pgn")
+    p.add_argument("--syzygy", default=None, metavar="DIR",
+                   help="directory with the Syzygy .rtbw/.rtbz files "
+                        "(local, no network)")
+    p.add_argument("--cache", default=None, metavar="FILE",
+                   help="persistent JSON analysis cache")
+    _add_review_time(p)
+    p.set_defaults(func=cmd_endgame)
 
     p = sub.add_parser("repertoire",
                        help="your openings from YOUR corpus, ranked "
