@@ -1162,8 +1162,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("deviations",
                        help="drills that fire where YOUR eval collapsed "
-                            "out of book (W3.2: engine-judged, win% delta "
-                            "published)")
+                            "out of book (W3.2: engine-judged, win%% "
+                            "delta published)")
     p.add_argument("pgn")
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")
@@ -1263,7 +1263,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_drill_queue)
 
     p = sub.add_parser("confidence",
-                       help="the 80% confidence floor report: per-kind "
+                       help="the 80%% confidence floor report: per-kind "
                             "oracle-audit agreement, needs-fix playbook; "
                             "exit 1 while a measured kind is below the "
                             "floor")

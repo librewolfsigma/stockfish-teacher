@@ -3697,3 +3697,46 @@ that does not replay, or the report's SAN text is the verifier's own
 re-derivation of a wrong from-square.  The fact is counted, printed,
 and the verifier exits 1 — never hidden.  4 -> 1 is the honest state of
 this slice; 1 -> 0 needs the repro slice.
+
+## S39 (2026-12-10): CI triage — nightly oracle-audit entry + engine-robust queue test + the `--help` crash they uncovered
+
+Three failures, one slice:
+
+- nightly.yml oracle-audit: the confidence step ran the bare console
+  script `teacher confidence --audit audit.json`, but the job installs
+  only chess+pytest — never the package — so the runner died with
+  "teacher: command not found" (exit 127).  Fixed: `python -m teacher
+  confidence --audit audit.json` (the same CLI entry through
+  teacher/__main__.py, no install needed); the coverage job's commands
+  already worked this way.
+- macos CI (run 48625495666, everything else green): 
+  test_queue_lists_the_missed_mate asserted the EXACT header count
+  ("drill queue: 2 actionable position(s)") — a number the CI engine
+  build is free to disagree with (a border-line move classifies
+  differently).  The test's contract is the queue CONTENT (the missed
+  mate IS queued with the verified explanation), not the engine's
+  tally: the header is now asserted as format only.
+
+```
+tests/test_drill_queue.py (SF19)
+  3 passed in 14.91s
+```
+
+- The nightly fix's entry point (`python -m teacher --help`) exposed a
+  REAL user-facing crash the suites never hit (no test builds help
+  text): argparse interpolates %-specifiers in help strings at FORMAT
+  time, and a bare `win% delta` in the deviations subcommand's listing
+  help is read as a %d conversion against a dict ->
+  "TypeError: %d format: a real number is required, not dict", exit 1
+  on `teacher --help` while every actual command kept working.  Fixed
+  (win%% escaped; the 80%% floor help had the same latent bug), pinned
+  TWICE: the known offenders render, and a SWEEP formats the main
+  parser plus every subcommand recursively — a future bare % in any
+  help string fails CI here instead of on a user's terminal.
+
+```
+tests/test_cli_help.py
+  2 passed
+$ python -m teacher --help / confidence --help / deviations --help
+  all exit 0; format_help sweep over all 30 subcommands: all clean
+```
