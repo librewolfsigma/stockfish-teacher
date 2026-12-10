@@ -3253,3 +3253,37 @@ Full suite result appended below.
 
 Full suite (SF19): 611 passed, 4 skipped in 703.07s (0:11:43) — 602 +
 the nine new W3.2 tests, exit 0.
+
+## S29 (2026-12-10): W3.1 — repertoire extraction: your openings from YOUR corpus
+
+W3 complete.  The corpus knows which openings the user actually plays
+and where their eval drops; nothing grouped those facts into lines.
+`teacher repertoire <pgn>` (teacher/repertoire.py) does:
+
+- **Named lines, ranked most-played first**: opening_for names each
+  game's line from the bundled ECO tables; a line the tables cannot
+  name goes into an "unnamed line" bucket, never guessed; every line
+  cites its games ("Evans Gambit (C51) as White -- 2 game(s) (games
+  1, 2)").
+- **Collapse spots**: the USER's weak moves in that line (the
+  opponent's collapses are theirs, not repertoire problems), IN BOOK
+  OR OUT — unlike the W3.2 deviation drills, the repertoire owns every
+  collapse inside its lines.  Each spot carries the FEN (the claim
+  replays on the board), the replay movetext up to and including the
+  collapse move, and the published win% delta.
+- **Sides**: --player resolves the user's side per game from the
+  headers (with the excluded-game count stated); --color fixes one
+  side; without either, BOTH sides are reported symmetrically.  A
+  line with no collapse says "(no eval collapse recorded in this
+  line)" instead of inventing a problem.
+
+```
+8 passed  (tests/test_repertoire.py: grouping by opening+side, FEN
+           replayability, user-side filtering of spots, in-book spots,
+           unnamed bucket, report citations, honest empty line, CLI
+           end-to-end with both of the player's sides)
+```
+Full suite result appended below.
+
+Full suite (SF19): 619 passed, 4 skipped in 680.92s (0:11:20) — 611 +
+the eight new W3.1 tests, exit 0.

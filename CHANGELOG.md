@@ -54,6 +54,12 @@ versions [SemVer](https://semver.org/).
   and the line to replay.  Collapses inside the book line stay with
   the normal drills.
 
+- **W3.1 — repertoire extraction**: new `teacher repertoire <pgn>`
+  groups your corpus into your most-played NAMED lines and lists, per
+  line, the positions where YOUR eval collapsed — each with the FEN,
+  the replay line and the published win% delta, so every claim can be
+  set up on the board.
+
 ### Fixed
 
 - **W1.5 — the fork detector (the confidence floor's first finding)**:

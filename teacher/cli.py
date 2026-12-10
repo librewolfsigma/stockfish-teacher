@@ -38,6 +38,7 @@ from .explain import format_report, review_pgn_all
 from .explorer import fetch_stats, format_stats, weak_move_fens
 from .opponents import opponents_report
 from .deviations import deviation_drills, deviation_report
+from .repertoire import repertoire_lines, repertoire_report
 from .export import export_to_file
 from .serve import serve as serve_run
 from .filecache import FileAnalysisCache
@@ -303,6 +304,54 @@ def cmd_deviations(args: argparse.Namespace) -> int:
             cache.save()
     reviews = _filter_sides(reviews, args, pgn_text)
     print(deviation_report(deviation_drills(reviews)))
+    return 0
+
+
+def cmd_repertoire(args: argparse.Namespace) -> int:
+    """W3.1: the repertoire -- the user's most-played openings from
+    their corpus, ranked, with the collapse spots (FEN + replay line)
+    so every claim replays on the board."""
+    with Engine() as engine:
+        reviews, cache, pgn_text = _review_with_cache(args, engine)
+        if cache is not None:
+            cache.save()
+    total = len(reviews)
+    player = getattr(args, "player", None)
+    color = getattr(args, "color", None)
+    excluded_note = None
+    if color:
+        user_is_black = [color.lower() in ("b", "black")] * total
+        lines = repertoire_lines(reviews, user_is_black)
+    elif player:
+        wanted = player.strip().lower()
+        try:
+            headers = read_game_headers_from_text(pgn_text)
+        except (OSError, ValueError):
+            headers = []
+        kept: list[list] = []
+        user_is_black = []
+        for index, entries in enumerate(reviews):
+            header = headers[index] if index < len(headers) else {}
+            white = str(header.get("White", "")).lower()
+            black = str(header.get("Black", "")).lower()
+            if wanted == white:
+                kept.append(entries)
+                user_is_black.append(False)
+            elif wanted == black:
+                kept.append(entries)
+                user_is_black.append(True)
+        lines = repertoire_lines(kept, user_is_black)
+        if total and len(kept) < total:
+            excluded_note = (f"excluded {total - len(kept)} of {total} "
+                             f"game(s): {player!r} is not in the headers "
+                             "(case-insensitive)")
+    else:
+        # no user identity given: BOTH sides, symmetrically
+        lines = (repertoire_lines(reviews, [False] * total)
+                 + repertoire_lines(reviews, [True] * total))
+    if excluded_note:
+        print(excluded_note)
+    print(repertoire_report(lines))
     return 0
 
 
@@ -891,6 +940,24 @@ def build_parser() -> argparse.ArgumentParser:
                    help="the drill stats file (default drill_stats.json -- "
                         "the same file teacher drill --stats writes)")
     p.set_defaults(func=cmd_due)
+
+    p = sub.add_parser("repertoire",
+                       help="your openings from YOUR corpus, ranked "
+                            "most-played first, with the collapse spots "
+                            "(W3.1: every claim replays on the board)")
+    p.add_argument("pgn")
+    p.add_argument("--cache", default=None, metavar="FILE",
+                   help="persistent JSON analysis cache")
+    p.add_argument("--player", default=None, metavar="NAME",
+                   help="analyze the games NAME played (header match, "
+                        "case-insensitive); their side per game comes "
+                        "from the headers")
+    p.add_argument("--color", default=None,
+                   choices=("white", "black", "w", "b"),
+                   help="the side YOU played in every game; without "
+                        "--player/--color both sides are reported")
+    _add_review_time(p)
+    p.set_defaults(func=cmd_repertoire)
 
     p = sub.add_parser("deviations",
                        help="drills that fire where YOUR eval collapsed "
