@@ -160,8 +160,8 @@ pasted evidence:
 
 | # | Item | Target | Verified-fact guard | Size |
 |---|------|--------|---------------------|------|
-| W10.1 | Corpus A/B: users' repeat-cause rate before vs after drill exposure, computed by `trends` over time buckets | the efficacy NUMBER for definition #3 | same-corpus, same-engine comparison; n stated; no claim under n=5 | medium |
-| W10.2 | Publish the lab in the report ("your back-rank misses fell 3 -> 1 since drilling") | motivation from truth | counts from the stored stats + corpus only | small |
+| W10.1 | ✅ **DONE 2026-12-10** — teacher/lab.py: the corpus splits on the learner's FIRST DRILL DAY (the earliest date in the stats' W2.3 per-position history) vs the games' PGN Date headers; a weak move REPEATS when its verified cause kind was already seen in an earlier game of the same bucket; the rate is quoted only at n>=5 cause-carrying weak moves (the row's guard), undated games are excluded and counted, never guessed; `teacher lab <pgn> --stats` renders it | the efficacy NUMBER for definition #3 | same-corpus, same-engine comparison; n stated; no claim under n=5 | medium |
+| W10.2 | ✅ **DONE 2026-12-10** — `teacher report --stats` embeds the lab as an 'Evidence lab' card (the same <pre> pattern as the accuracy card): the repeat-cause rates, per-kind counts before/after, and one falling-kind sentence ('your hanging misses fell 6 -> 5 since drilling') rendered only when BOTH buckets clear n>=5 and the count actually fell | motivation from truth | counts from the stored stats + corpus only | small |
 
 ## Build order (dependency-driven)
 

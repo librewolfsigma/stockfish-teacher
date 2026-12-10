@@ -31,6 +31,7 @@ from .confidence import (NEEDS_FIX_PLAYBOOK, THRESHOLD, floor_report)
 from .config import find_stockfish, DEFAULT_HASH_MB, REVIEW_TIME_S
 from .cache import AnalysisCache
 from .doctor import package_version, run as doctor_run
+from .lab import lab_report
 from .drill import (build_drills, drill_context, due_fens,
                     load_stats, queue_report, run_socratic_session, run_session)
 from .engine import Engine
@@ -429,6 +430,25 @@ def cmd_drift(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_lab(args: argparse.Namespace) -> int:
+    """W10.1: the evidence lab -- the repeat-cause rate before vs
+    after the learner's first drill day (the corpus splits by dates;
+    no claim under n=5 weak moves with verified causes)."""
+    with Engine() as engine:
+        reviews, cache, pgn_text = _review_with_cache(args, engine)
+        if cache is not None:
+            cache.save()
+    try:
+        headers = read_game_headers_from_text(pgn_text)
+    except (OSError, ValueError):
+        headers = []
+    dates = [(headers[i].get("Date") if i < len(headers) else None)
+             for i in range(len(reviews))]
+    stats = load_stats(args.stats) if args.stats else {}
+    print(lab_report(reviews, dates, stats))
+    return 0
+
+
 def cmd_goals(args: argparse.Namespace) -> int:
     """W5.1: plan evolution -- weekly goals from the cause-count
     trends, graded next week from the same data."""
@@ -616,6 +636,22 @@ def _explorer_for_games(reviews, ratings, speeds, limit):
     return humans_per_game, fetched, wanted
 
 
+def _lab_dates(all_headers: list[dict], player: str | None,
+               count_full: int) -> list[str | None]:
+    """Game dates aligned with the (possibly --player-filtered)
+    reviews: the filter keeps a subset in order, so the lab walks the
+    SAME predicate -- a date is never guessed for a dropped game."""
+    if player:
+        wanted = player.strip().lower()
+        keep = [i for i, h in enumerate(all_headers)
+                if wanted in (str(h.get("White", "")).lower(),
+                              str(h.get("Black", "")).lower())]
+    else:
+        keep = list(range(count_full))
+    return [(all_headers[i].get("Date") if i < len(all_headers) else None)
+            for i in keep]
+
+
 def cmd_report(args: argparse.Namespace) -> int:
     with Engine(**_engine_kwargs(args)) as engine:
         reviews, cache, pgn_text = _review_with_cache(
@@ -633,6 +669,18 @@ def cmd_report(args: argparse.Namespace) -> int:
         headers = None
         clocks_per_game = None
     reviews = _filter_sides(reviews, args, pgn_text)
+    lab_text = None
+    if getattr(args, "stats", None):
+        # W10.2: the lab ships with the report when drill stats exist
+        lab_stats = load_stats(args.stats)
+        try:
+            lab_headers = (headers if headers is not None
+                           else read_game_headers_from_text(pgn_text))
+        except (OSError, ValueError):
+            lab_headers = []
+        lab_text = lab_report(
+            reviews, _lab_dates(lab_headers, getattr(args, "player", None),
+                                len(reviews)), lab_stats)
     humans_per_game = None
     if getattr(args, "explorer", False):
         ratings = _parse_ratings(getattr(args, "ratings", "1400"))
@@ -650,6 +698,7 @@ def cmd_report(args: argparse.Namespace) -> int:
                   "answer) -- report built without the human-moves panel")
     size = report_to_file(reviews, args.out, title=args.title,
                           game_headers=headers,
+                  lab_text=lab_text,
                           interactive=not getattr(args, "no_board", False),
                           humans_per_game=humans_per_game,
                           clocks_per_game=clocks_per_game,
@@ -1033,6 +1082,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--title", default="Game review report")
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")
+    p.add_argument("--stats", default=None, metavar="FILE",
+                   help="publish the evidence lab (W10) from the drill "
+                        "stats file: the repeat-cause rate before vs "
+                        "after the first drill day")
     p.add_argument("--no-board", action="store_true",
                    help="omit the interactive step-through board "
                         "(plain static tables only)")
@@ -1239,6 +1292,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cache", default=None, metavar="FILE",
                    help="persistent JSON analysis cache")
     p.set_defaults(func=cmd_trends)
+
+    p = sub.add_parser("lab",
+                       help="W10.1 evidence lab: the repeat-cause rate "
+                            "before vs after your first drill day "
+                            "(one corpus, dates do the split)")
+    p.add_argument("pgn")
+    p.add_argument("--stats", default=None, metavar="FILE",
+                   help="the drill stats file (drill --stats writes "
+                        "it); its earliest drill date splits the "
+                        "corpus -- without it there is no split")
+    _add_review_time(p)
+    p.set_defaults(func=cmd_lab)
 
     p = sub.add_parser("bestmove",
                        help="one-shot: the engine's best move and eval "

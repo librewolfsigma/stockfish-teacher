@@ -3774,3 +3774,40 @@ Full re-run (38 seeded+benchmark games, SF19, 0.4s/move):
 facts checked: 43733 (mate flags self-consistency: 162)
 unverifiable facts: 0 (target 0)   exit 0
 ```
+
+## S41 (2026-12-10): W10 — the evidence lab; the lab ships in the report
+
+W10.1 (teacher/lab.py): the corpus splits on the learner's FIRST
+DRILL DAY — the earliest date in the drill stats' per-position
+history (W2.3's record) — against the games' PGN Date headers.  A
+weak move REPEATS when one of its verified cause kinds was already
+seen in an EARLIER game of the same bucket (the seen-set updates
+after each game: repeats across games, not within one).  Honesty
+guards straight from the row: the rate is quoted only at n>=5
+cause-carrying weak moves (smaller buckets print "too few weak moves
+for a claim (no rate)"); undated games are excluded and counted, a
+date is never guessed; fork-by-the-mover demonstrates the side
+convention (an opportunity is not a danger cause).  `teacher lab
+<pgn> --stats` renders it.
+
+W10.2: `teacher report --stats` embeds the lab as an "Evidence lab"
+card (the same escaped <pre> pattern as the accuracy card): bucket
+sizes, the repeat rates, per-kind counts before -> after, and ONE
+falling-kind sentence ("your hanging misses fell 6 -> 5 since
+drilling") — rendered only when BOTH buckets clear n>=5 and the
+count actually fell.  The lab dates follow the --player keep rule so
+a filtered report never quotes a dropped game's date.
+
+Fixture lessons recorded: PGN Date headers use DOTS ("2026.12.05")
+while the stats history is ISO ("2026-12-01") — parse_pgn_date
+normalizes the header side only; lab dates are PER GAME (every entry
+of a game shares the game's date); a fork BY the mover carries no
+danger cause (the side convention), so such weak moves count toward
+n but never as causes.
+
+```
+tests/test_lab.py
+  15 passed in 5.06s
+full suite (SF19): 715 passed, 4 skipped in 969.27s (0:16:09)
+  -- 694 + test_cli_help 2 + test_lab 15 + test_verify_promotions 4
+```

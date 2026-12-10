@@ -251,7 +251,8 @@ def build_report(games: list[list[ReviewEntry]], title: str,
                  humans_per_game: list[dict[str, list[dict]] | None] | None = None,
                  clocks_per_game: list[list[str | None] | None] | None = None,
                  review_time_s: float | None = None,
-                 adaptive: bool = False) -> str:
+                 adaptive: bool = False,
+                 lab_text: str | None = None) -> str:
     """The full HTML document (deterministic, no wall-clock data).
 
     `game_headers`, when given, carries the PGN headers per game (player
@@ -281,6 +282,12 @@ def build_report(games: list[list[ReviewEntry]], title: str,
                   "position on lichess.org's analysis board.</p>"]
     body_parts.append("<h2>Accuracy per game</h2>"
                       f"<pre>{html.escape(accuracy_report(games))}</pre>")
+    if lab_text:
+        # W10.2: the evidence lab published with the review -- measured
+        # counts from the stored stats + this corpus, honesty guards
+        # included (n<5 buckets state they carry no claim)
+        body_parts.append("<h2>Evidence lab</h2>"
+                          f"<pre>{html.escape(lab_text)}</pre>")
     for index, entries in enumerate(games):
         headers = game_headers[index] if game_headers and index < len(game_headers) else None
         humans = (humans_per_game[index]
@@ -357,7 +364,8 @@ def report_to_file(games: list[list[ReviewEntry]], out_path: str,
                    humans_per_game: list[dict[str, list[dict]] | None] | None = None,
                    clocks_per_game: list[list[str | None] | None] | None = None,
                    review_time_s: float | None = None,
-                   adaptive: bool = False) -> int:
+                   adaptive: bool = False,
+                   lab_text: str | None = None) -> int:
     """Write the report; returns its byte size (so callers can prove the
     file is real and non-empty)."""
     document = build_report(games, title, game_headers=game_headers,
@@ -365,6 +373,7 @@ def report_to_file(games: list[list[ReviewEntry]], out_path: str,
                             humans_per_game=humans_per_game,
                             clocks_per_game=clocks_per_game,
                             review_time_s=review_time_s,
+                            lab_text=lab_text,
                             adaptive=adaptive)
     with open(out_path, "w", encoding="utf-8") as handle:
         handle.write(document)

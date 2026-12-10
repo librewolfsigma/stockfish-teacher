@@ -106,6 +106,10 @@ versions [SemVer](https://semver.org/).
   prompt with the verified cause's question; the reveal stays the
   existing verified answer.
 
+- **W10 — evidence lab**: `teacher lab` + `teacher report --stats`
+  measure the repeat-cause rate before vs after the learner's first
+  drill day (dates split the corpus; no claim under n=5).
+
 ### Fixed
 
 - **W1.5 — the fork detector (the confidence floor's first finding)**:
