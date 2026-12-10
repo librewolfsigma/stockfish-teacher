@@ -3220,3 +3220,36 @@ Full suite result appended below.
 
 Full suite (SF19): 602 passed, 4 skipped in 692.72s (0:11:32) — 593 +
 the nine new W3.3 tests, exit 0.
+
+## S28 (2026-12-10): W3.2 — deviation drills: the drill fires where YOUR eval collapsed
+
+A naive deviation drill would fire on the move where you left the
+opening table — "the book move blindly".  W3.2 inverts the authority:
+the ENGINE judges the collapse (the review's weak labels), the opening
+tables only supply the CONTEXT (the line name, how much was still in
+book, the replay movetext up to and including the collapse move).
+
+- **deviation_drills(games)** (teacher/deviations.py): for each game,
+  opening_for names the line and counts the book plies (an unnamed
+  line gets book 0 and still fires — a bad move is bad whether or not
+  a table knows the position); every weak-labeled entry at ply >=
+  book_plies becomes a DeviationDrill carrying the published win%
+  delta (before -> after, the loss), the opening name/ECO, and the
+  line to replay.  A collapse while still IN book is NOT a deviation —
+  the normal drills already cover it.
+- **`teacher deviations <pgn>`** (CLI): reviews (same knobs as the
+  other commands: --cache/--review-time/--player/--color), applies the
+  standard side filter (whose mistakes), and prints the report:
+  "game 1, Evans Gambit (C51), book 7 plies: 4...Bxb4 (blunder) --
+  win% 54.0 -> 21.3 (-32.7); replay: 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5
+  4.b4 Bxb4".  The empty case says plainly that no eval collapse
+  outside the book line exists in the corpus.
+```
+9 passed  (tests/test_deviations.py: out-of-book fire, in-book skip,
+           unnamed line fires, no-collapse honesty, ordering, report
+           lines, CLI end-to-end)
+```
+Full suite result appended below.
+
+Full suite (SF19): 611 passed, 4 skipped in 703.07s (0:11:43) — 602 +
+the nine new W3.2 tests, exit 0.

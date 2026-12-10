@@ -37,6 +37,7 @@ from .engine import Engine
 from .explain import format_report, review_pgn_all
 from .explorer import fetch_stats, format_stats, weak_move_fens
 from .opponents import opponents_report
+from .deviations import deviation_drills, deviation_report
 from .export import export_to_file
 from .serve import serve as serve_run
 from .filecache import FileAnalysisCache
@@ -290,6 +291,18 @@ def cmd_opponents(args: argparse.Namespace) -> int:
     print(opponents_report(reviews, pgn_text,
                            player=getattr(args, "player", None),
                            color=getattr(args, "color", None)))
+    return 0
+
+
+def cmd_deviations(args: argparse.Namespace) -> int:
+    """W3.2: deviation drills -- replay the line, the drill fires on
+    the move where YOUR eval collapsed (engine-judged, not book)."""
+    with Engine() as engine:
+        reviews, cache, pgn_text = _review_with_cache(args, engine)
+        if cache is not None:
+            cache.save()
+    reviews = _filter_sides(reviews, args, pgn_text)
+    print(deviation_report(deviation_drills(reviews)))
     return 0
 
 
@@ -878,6 +891,22 @@ def build_parser() -> argparse.ArgumentParser:
                    help="the drill stats file (default drill_stats.json -- "
                         "the same file teacher drill --stats writes)")
     p.set_defaults(func=cmd_due)
+
+    p = sub.add_parser("deviations",
+                       help="drills that fire where YOUR eval collapsed "
+                            "out of book (W3.2: engine-judged, win% delta "
+                            "published)")
+    p.add_argument("pgn")
+    p.add_argument("--cache", default=None, metavar="FILE",
+                   help="persistent JSON analysis cache")
+    p.add_argument("--player", default=None, metavar="NAME",
+                   help="analyze the games NAME played (header match, "
+                        "case-insensitive)")
+    p.add_argument("--color", default=None,
+                   choices=("white", "black", "w", "b"),
+                   help="whose mistakes are analyzed (default: both)")
+    _add_review_time(p)
+    p.set_defaults(func=cmd_deviations)
 
     p = sub.add_parser("opponents",
                        help="recurring opponent setups across your "

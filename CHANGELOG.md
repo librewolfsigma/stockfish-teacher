@@ -48,6 +48,12 @@ versions [SemVer](https://semver.org/).
   cites its games; a setup seen in fewer than 3 distinct games is
   never called a pattern.
 
+- **W3.2 — deviation drills**: new `teacher deviations <pgn>` replays
+  your opening lines and fires on the move where YOUR eval collapsed
+  (engine-judged, not book-judged), quoting the published win% delta
+  and the line to replay.  Collapses inside the book line stay with
+  the normal drills.
+
 ### Fixed
 
 - **W1.5 — the fork detector (the confidence floor's first finding)**:
