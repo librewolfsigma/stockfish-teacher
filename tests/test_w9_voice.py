@@ -181,6 +181,10 @@ def test_socratic_prompt_deterministic() -> None:
 def test_cli_drill_socratic_flag_end_to_end(tmp_path, capsys,
                                             monkeypatch) -> None:
     from teacher import cli
+    from tests.conftest import require_stockfish
+    require_stockfish()  # the engine resolves from the environment;
+    # a hardcoded sandbox path fails on CI where the binary lives
+    # elsewhere (S38 lesson)
     called: dict[str, bool] = {}
     monkeypatch.setattr(cli, "run_session", lambda *a, **k: "0/0")
 
@@ -189,8 +193,6 @@ def test_cli_drill_socratic_flag_end_to_end(tmp_path, capsys,
         return "0/0"
 
     monkeypatch.setattr(cli, "run_socratic_session", fake_socratic)
-    monkeypatch.setenv("STOCKFISH_PATH",
-                       "/tmp/my-project/bin/stockfish")
     pgn = tmp_path / "g.pgn"
     pgn.write_text(
         '[Event "e"]\n[White "W"]\n[Black "B"]\n[Result "1-0"]\n\n'
@@ -204,13 +206,13 @@ def test_cli_drill_socratic_flag_end_to_end(tmp_path, capsys,
 def test_cli_drill_without_socratic_keeps_the_plain_session(
         tmp_path, capsys, monkeypatch) -> None:
     from teacher import cli
+    from tests.conftest import require_stockfish
+    require_stockfish()
     called: dict[str, bool] = {}
     monkeypatch.setattr(cli, "run_socratic_session",
                         lambda *a, **k: called.setdefault("socratic", True))
     monkeypatch.setattr(cli, "run_session",
                         lambda *a, **k: called.setdefault("plain", True))
-    monkeypatch.setenv("STOCKFISH_PATH",
-                       "/tmp/my-project/bin/stockfish")
     pgn = tmp_path / "g.pgn"
     pgn.write_text(
         '[Event "e"]\n[White "W"]\n[Black "B"]\n[Result "1-0"]\n\n'
