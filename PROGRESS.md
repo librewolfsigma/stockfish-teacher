@@ -3443,3 +3443,39 @@ timing.
 Full suite for the combined W5.1+W5.2 state (SF19): 659 passed,
 4 skipped in 675.75s (0:11:15) — 650 + the nine new W5.2 tests,
 exit 0.
+
+## S33 (2026-12-10): W6.2 — in-browser drill mode: the report becomes the trainer
+
+W6.1 turned out to be already landed (the step-through viewer and the
+Confidence column ship in the interactive report) -- the roadmap row
+is now marked done with the pointer.  W6.2 was the real gap: the
+drill ask/reveal loop in the browser.
+
+- **One formatter, no drift**: drill_prompt()/reveal_line() extracted
+  into teacher/drill.py; the CLI session and the report's drill mode
+  render the SAME strings ("drill 1/1: your move 1. e4 was a
+  blunder", "Not this one. Better: Nf3 -- it hangs the queen.").
+- **Client-side grading without an engine**: the embedded payload
+  carries every legal move of the drill position (board facts
+  computed at build time -- SAN normalized for 0/O and +/#); the
+  page grades legality + the exact stored best move; anything else
+  shows the stored answer ("reveal"), which the user self-grades --
+  the honest scope of "no new engine calls" at view time.
+- **Safety + determinism**: the payload travels through the viewer's
+  _json_embed escaping (< -> \\u003c), every dynamic string inserted
+  via textContent; no timestamps, byte-identical output across runs.
+- **Selection parity**: the embedded drills are exactly
+  build_drills' default selection (blunders), in game order; the
+  empty case is honest ("no drills: no matching weak moves in these
+  games").
+```
+6 passed (tests/test_report_drills.py: formatter parity, selection
+           parity, answer key in payload, escaped+deterministic
+           section, honest empty case, CLI end-to-end shipping
+           brd-data); the 8 existing drill-session tests pass
+           unchanged against the refactor (14 total in the two files)
+```
+Full suite result appended below.
+
+Full suite for the W6.2 state (SF19): 665 passed, 4 skipped in
+678.45s (0:11:18) — 659 + the six new W6.2 tests, exit 0.

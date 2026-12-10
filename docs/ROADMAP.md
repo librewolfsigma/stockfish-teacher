@@ -132,8 +132,8 @@ pasted evidence:
 
 | # | Item | Target | Verified-fact guard | Size |
 |---|------|--------|---------------------|------|
-| W6.1 | Clickable board replay per weak move (already-drawn diagrams become step-through), confidence column (W1.6) | a report you can STUDY in | interaction renders only the stored lines; no new engine calls | medium |
-| W6.2 | In-browser drill mode (the drill ask/reveal loop client-side against the stored data) | the report becomes the trainer | the drill's answer key ships in the file (already offline) | medium |
+| W6.1 | ✅ **DONE (verified 2026-12-10)** — landed with the interactive report: the per-game step-through board viewer (teacher/reviewboard.py: classification chips, win% graph, best/played arrows, danger marks, coach card whose every sentence is the CLI's own render()) and the Confidence column in the per-move table (fact_confidence, W1.6) | a report you can STUDY in | interaction renders only the stored lines; no new engine calls | medium |
+| W6.2 | ✅ **DONE 2026-12-10** — in-browser drill mode (drills_section in teacher/reviewboard.py + drill_prompt/reveal_line extracted into teacher/drill.py as the single source): the report ships the drill ask/reveal loop client-side — exactly build_drills' default selection (blunders), each with the CLI's own prompt line; the client grades legality + the exact stored best move (legal moves embedded as board facts, NOT engine calls; SAN normalized for 0/O and +/#), anything else shows the stored answer for self-grading; the answer key ships in the file BY DESIGN (the reveal is the stored explanation); payload escaped with the viewer's \u003c rule, textContent only, byte-deterministic | the report becomes the trainer | the drill's answer key ships in the file (already offline) | medium |
 
 ## W7 — Ingest expansion
 

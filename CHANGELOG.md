@@ -83,6 +83,12 @@ versions [SemVer](https://semver.org/).
   play the full best line — each question with its answer on a
   separate line, all content from facts the review already produced.
 
+- **W6.2 — in-browser drill mode**: the interactive report now ships
+  the drill ask/reveal loop client-side — the same prompts the CLI
+  session prints (one shared formatter), legality + exact-best
+  grading in the page, the stored answer for self-grading; the
+  answer key is in the file by design.
+
 ### Fixed
 
 - **W1.5 — the fork detector (the confidence floor's first finding)**:

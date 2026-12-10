@@ -24,7 +24,7 @@ from .accuracy import accuracy_report
 from .confidence import THRESHOLD, fact_confidence
 from .explain import ReviewEntry, _headline_entry
 from .patterns import pattern_report
-from .reviewboard import board_section
+from .reviewboard import board_section, drills_section
 
 _CSS = """
 :root { --ink:#1a1d21; --muted:#5c6470; --line:#e3e6ea; --card:#f7f8fa; }
@@ -290,6 +290,8 @@ def build_report(games: list[list[ReviewEntry]], title: str,
         body_parts.append(_game_section(index, entries, headers,
                                         humans=humans, clocks=clocks,
                                         interactive=interactive))
+    if interactive:
+        body_parts.append(drills_section(games))
     from . import __version__
     note = _depth_note(review_time_s, adaptive)
     depth_html = f'<p class="note">{note}</p>' if note else ""

@@ -619,3 +619,139 @@ def board_section(index: int, entries: list[ReviewEntry],
 def _esc(text: str) -> str:
     import html
     return html.escape(text, quote=True)
+
+
+def _san_lookup(fen: str) -> dict[str, str]:
+    """normalized SAN -> canonical SAN for every legal move in the
+    position (board facts computed at build time -- not engine calls,
+    so the client can grade legality without any engine)."""
+    board = chess.Board(fen)
+    out: dict[str, str] = {}
+    for move in board.legal_moves:
+        san = board.san(move)
+        norm = san.replace("0", "O").replace("+", "").replace("#", "")
+        out[norm] = san
+    return out
+
+
+def drill_payload(games: list[list[ReviewEntry]],
+                  labels: tuple[str, ...] = ("blunder",)) -> list[dict]:
+    """The drill ask/reveal data for the browser: EXACTLY the drills
+    `teacher drill` selects by default (build_drills, game order),
+    each with the CLI's own prompt line and the stored answer key."""
+    from .drill import build_drills, drill_prompt, reveal_line
+    all_drills: list[tuple[int, object]] = []
+    for game_index, entries in enumerate(games):
+        for drill in build_drills(entries, labels):
+            all_drills.append((game_index, drill))
+    items: list[dict] = []
+    for index, (game_index, drill) in enumerate(all_drills):
+        items.append({
+            "game": game_index + 1,
+            "prompt": drill_prompt(drill, index + 1, len(all_drills)),
+            "fen": drill.fen_before,
+            "san": drill.san,
+            "label": drill.label,
+            "best_san": drill.best_san,
+            "best_uci": drill.best_uci,
+            "explanation": drill.explanation,
+            "reveal": reveal_line(drill),
+            "move_number": drill.move_number,
+            "is_black": drill.is_black,
+            "causes": sorted(drill.causes),
+            "legal": _san_lookup(drill.fen_before),
+        })
+    return items
+
+
+_DRILLS_CSS = """
+.brd { border: 1px solid var(--line); border-radius: .5rem;
+       padding: .75rem; margin: 1rem 0; background: var(--card); }
+.brd pre { white-space: pre-wrap; margin: .25rem 0; }
+.brd input { padding: .3rem .5rem; margin-right: .4rem; }
+.brd button { margin-right: .4rem; }
+"""
+
+_DRILLS_JS = """
+(function () {
+  var DATA = JSON.parse(document.getElementById('brd-data').textContent);
+  var count = document.getElementById('brd-count');
+  var promptEl = document.getElementById('brd-prompt');
+  var fenEl = document.getElementById('brd-fen');
+  var input = document.getElementById('brd-input');
+  var fb = document.getElementById('brd-fb');
+  var i = 0;
+  function norm(s) { return s.replace(/0/g, 'O').replace(/[+#]/g, ''); }
+  function show() {
+    var d = DATA[i];
+    count.textContent = 'drill ' + (i + 1) + '/' + DATA.length +
+        ' (game ' + d.game + ')';
+    promptEl.textContent = d.prompt;
+    fenEl.textContent = 'position (FEN): ' + d.fen;
+    input.value = '';
+    fb.textContent = '';
+  }
+  function check() {
+    var d = DATA[i];
+    var text = input.value.trim();
+    if (!text) { return; }
+    var canon = d.legal[norm(text)];
+    if (!canon) {
+      fb.textContent = "could not parse '" + text + "' as a legal move in this position; enter SAN like Nf3 (or 'skip')";
+      return;
+    }
+    if (canon === d.best_san) {
+      fb.textContent = 'Correct -- ' + d.best_san + ' is what the engine prefers.';
+    } else {
+      fb.textContent = d.reveal;
+    }
+  }
+  document.getElementById('brd-check').addEventListener('click', check);
+  input.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') { check(); }
+  });
+  document.getElementById('brd-reveal').addEventListener('click', function () {
+    fb.textContent = DATA[i].reveal;
+  });
+  document.getElementById('brd-skip').addEventListener('click', function () {
+    i = (i + 1) % DATA.length;
+    show();
+  });
+  show();
+})();
+"""
+
+
+def drills_section(games: list[list[ReviewEntry]]) -> str:
+    """W6.2: the in-browser drill mode -- the ask/reveal loop rendered
+    client-side against the stored data.  The answer key ships in the
+    file BY DESIGN (no engine call exists at view time: the client
+    grades legality + the exact stored best move; anything else shows
+    the stored answer for self-grading)."""
+    payload = drill_payload(games)
+    if not payload:
+        return ("<h2>Drill mode</h2><p class='note'>(no drills: no "
+                "matching weak moves in these games)</p>")
+    return (
+        "<h2>Drill mode</h2>"
+        "<p class='note'>The drill ask/reveal loop, client-side against "
+        "the stored data: find the better move (SAN), 'skip' to pass.  "
+        "The answer key ships in this file by design; alternatives are "
+        "NOT engine-graded here (no engine in the browser) -- the "
+        "reveal shows the stored answer for self-grading.</p>"
+        f"<style>{_DRILLS_CSS}</style>"
+        "<div class='brd' id='brd-root'>"
+        "<p><b id='brd-count'></b></p>"
+        "<pre id='brd-prompt'></pre>"
+        "<pre id='brd-fen'></pre>"
+        "<input id='brd-input' placeholder='SAN, e.g. Nf3' "
+        "aria-label='your move in SAN'>"
+        "<button id='brd-check' type='button'>check</button>"
+        "<button id='brd-reveal' type='button'>reveal answer</button>"
+        "<button id='brd-skip' type='button'>skip to next</button>"
+        "<pre id='brd-fb'></pre>"
+        "</div>"
+        f"<script type=\"application/json\" id=\"brd-data\">"
+        f"{_json_embed({'drills': payload})}</script>"
+        f"<script>{_DRILLS_JS}</script>"
+    )

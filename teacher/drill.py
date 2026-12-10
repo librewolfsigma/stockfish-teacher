@@ -118,6 +118,24 @@ def build_drills(
     return drills
 
 
+def drill_prompt(drill: Drill, index: int, total: int,
+                 context_kind: str | None = None) -> str:
+    """The session prompt line -- the single source the CLI session and
+    the in-browser drill mode (W6.2) both render."""
+    dots = "..." if drill.is_black else "."
+    tag = (f" [{context_kind}]"
+           if context_kind and context_kind in drill.causes else "")
+    return (f"drill {index}/{total}{tag}: your move "
+            f"{drill.move_number}{dots} {drill.san} was a {drill.label}")
+
+
+def reveal_line(drill: Drill) -> str:
+    """The stored answer ("Not this one. Better: ...") -- also the
+    report's answer key (W6.2); one source, no drift."""
+    return (f"Not this one. Better: {drill.best_san} -- "
+            f"{drill.explanation}".rstrip())
+
+
 def drill_context(drills: list[Drill],
                   games: list[list[ReviewEntry]]) -> tuple[str, str] | None:
     """(kind, one-line context) tying the session to the plan's teaching
@@ -230,8 +248,7 @@ def ask_once(drill: Drill, reply_text: str,
                           f"winning (win chance {candidate_pct:.0f}% vs "
                           f"the best line's {drill.best_win_pct:.0f}%), "
                           "accepted.")
-    return False, (f"Not this one. Better: {drill.best_san} -- "
-                   f"{drill.explanation}".rstrip())
+    return False, reveal_line(drill)
 
 
 def load_stats(path: str) -> dict:
@@ -390,11 +407,7 @@ def run_session(
         say(context)
     correct = asked = 0
     for index, drill in enumerate(drills, start=1):
-        dots = "..." if drill.is_black else "."
-        tag = (f" [{context_kind}]"
-               if context_kind and context_kind in drill.causes else "")
-        say(f"drill {index}/{len(drills)}{tag}: your move "
-            f"{drill.move_number}{dots} {drill.san} was a {drill.label}")
+        say(drill_prompt(drill, index, len(drills), context_kind))
         say(f"  position (FEN): {drill.fen_before}")
         say("  find the better move (SAN), 'skip' to pass, 'q' to quit:")
         drill_asked = 0
