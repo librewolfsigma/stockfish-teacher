@@ -106,3 +106,20 @@ def test_site_import_line_uses_the_same_counts(tmp_path, capsys,
                    str(tmp_path / "o.pgn")])
     out = capsys.readouterr().out
     assert rc == 0 and "imported 1 game(s)" in out
+
+
+def test_import_file_never_demands_an_engine(tmp_path, capsys,
+                                            monkeypatch) -> None:
+    """nosf-CI regression (S35): import-file is a pure file
+    operation -- main() must not call find_stockfish for it."""
+    from teacher import cli
+
+    def no_engine():
+        raise AssertionError("find_stockfish called for import-file")
+
+    monkeypatch.setattr(cli, "find_stockfish", no_engine)
+    one = tmp_path / "a.pgn"
+    one.write_text(GAME_A, encoding="utf-8")
+    rc = cli.main(["import-file", str(one), "-o",
+                   str(tmp_path / "o.pgn")])
+    assert rc == 0 and "imported 1 game(s)" in capsys.readouterr().out

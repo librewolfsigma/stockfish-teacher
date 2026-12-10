@@ -32,7 +32,7 @@ from .config import find_stockfish, DEFAULT_HASH_MB, REVIEW_TIME_S
 from .cache import AnalysisCache
 from .doctor import package_version, run as doctor_run
 from .drill import (build_drills, drill_context, due_fens,
-                    load_stats, queue_report, run_session)
+                    load_stats, queue_report, run_socratic_session, run_session)
 from .engine import Engine
 from .explain import format_report, review_pgn_all
 from .explorer import fetch_stats, format_stats, weak_move_fens
@@ -560,10 +560,13 @@ def cmd_drill(args: argparse.Namespace) -> int:
         context = drill_context(drills, reviews)
         # the session runs INSIDE the engine context: alternative-answer
         # grading evaluates the candidate with this engine
-        run_session(drills, stats_path=args.stats, engine=engine,
-                    cache=cache,
-                    context=context[1] if context else None,
-                    context_kind=context[0] if context else None)
+        # W9.2: --socratic leads each prompt with the cause's
+        # question; the reveal and the grading are unchanged
+        (run_socratic_session if args.socratic else run_session)(
+            drills, stats_path=args.stats, engine=engine,
+            cache=cache,
+            context=context[1] if context else None,
+            context_kind=context[0] if context else None)
     return 0
 
 
@@ -1006,6 +1009,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--stats", default=None, metavar="FILE",
                    help="persist solve rates per position and print an "
                         "all-time summary (e.g. drill_stats.json)")
+    p.add_argument("--socratic", action="store_true",
+                   help="lead each prompt with the cause's Socratic "
+                        "question; the reveal stays the verified answer")
     _add_review_time(p)
     _add_side_filters(p)
     p.set_defaults(func=cmd_drill)
@@ -1285,7 +1291,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    if args.command not in ("doctor", "import", "openings"):
+    if args.command not in ("doctor", "import", "import-file",
+                         "openings"):
+        # import-file is a pure file operation: same class as
+        # import -- no engine, so it must not demand one
         find_stockfish()  # fail early with the clear download message
     return args.func(args)
 

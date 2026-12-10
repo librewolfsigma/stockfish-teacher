@@ -3522,3 +3522,128 @@ Full suite result appended below.
 
 Full suite for the W7 state (SF19): 678 passed, 4 skipped in
 678.84s (0:11:18) — 665 + the 13 new W7 tests, exit 0.
+
+## S35 (2026-12-10): audit-response round — the external audit's five chess-logic findings vs this repo
+
+The 2026-12-10 external audit (two uploaded repository archives, 120/127
+files, 313 recorded tests) reported five high-priority chess-logic bugs.
+This repo is far ahead of those archives (228 tracked files, 678+ tests):
+every finding is ALREADY fixed in this tree, each with a dedicated
+regression pin in tests/test_audit_group5.py (the earlier audit round
+this project already ran):
+
+- A back-rank turn-dependence: _has_safe_king_move probes on a copy with
+  probe.turn = side (teacher/features/king.py) — pinned by
+  test_back_rank_not_to_move_king_with_escape_not_reported +
+  test_back_rank_still_reported_when_genuinely_boxed_in.
+- B king forks + pinned defenders: king targets are reached via a
+  king-removed reach-probe (reaching the king's square IS giving check);
+  undefended = no LEGAL recapture (_live_defenders) — pinned by
+  test_king_target_fork_via_checking_attack +
+  test_target_defended_only_by_pinned_piece_counts_as_undefended.
+- C trapped while in check: pieces WITH evasions are evaluated normally;
+  only unmovable pieces are skipped (not evidence of a trap) — pinned by
+  test_trapped_piece_with_only_covered_evasion_while_in_check +
+  test_immovable_piece_while_in_check_not_reported_trapped.
+- D pattern side attribution: pattern_counts judges causes with
+  is_danger_for (a mate_threat BY the mover is an opportunity) — pinned
+  by test_mate_threat_is_danger_for_the_threatened_side_only +
+  test_patterns_use_same_relevance_and_danger_rules +
+  test_patterns_count_opponent_mate_threat_as_danger.
+- E mobility metric: _legal_destinations counts LEGAL moves with the
+  turn flipped (pins included), provenance stored on the fact — pinned
+  by the legal-mobility cases in tests/test_positional.py (must NOT fire
+  under the old attacks_mask metric).
+
+Evidence for the five mappings (run 2026-12-10):
+
+```
+tests/test_audit_group5.py tests/test_import_file.py
+  24 passed in 0.39s
+```
+
+The audit's "older issues" are also already closed here: the cache key
+carries the engine identity (filecache.py), a loaded cache is trimmed to
+max_entries (test_filecache_load_trims_to_max_entries), custom Maia
+weights are trusted (test_maia_custom_weights_file_is_trusted), and
+docs/POSITIONAL_REVIEW.md exists (COVERAGE.md was the missing piece and
+is added by this slice with freshly generated evidence below).
+The 241/72-vs-73 skipped-count mismatch the audit found lives in the
+ARCHIVED repo's progress file, not in this one; this repo records exact
+counts per slice.
+
+CI lesson from THIS audit round (caught before the reply went out): the
+new import-file command was missing from main()'s engine-exemption
+tuple ("doctor", "import", "openings"), so the nosf CI job (suite with
+Stockfish hidden, 0 failed required) raised StockfishNotFoundError from
+a pure file operation -- the local runs always carried STOCKFISH_PATH,
+so only CI caught it.  Fixed: import-file exempted (same class as
+import), pinned by test_import_file_never_demands_an_engine which
+monkeypatches find_stockfish with a raiser and still expects rc 0.
+CI evidence: actions/runs/48606405031 (nosf job FAILED before the fix;
+test (3.11)/test (3.12)/windows/macos/packaging/gates/claims passed).
+After the fix, with the engine hidden:
+
+```
+tests/test_import_file.py (env -u STOCKFISH_PATH)
+  23 passed in 6.34s  (with tests/test_w9_voice.py)
+```
+
+Note (open, not fixed here): the P6.1 claim verifier re-run for this
+slice (scripts/verify_claims.py, 38 games, Stockfish 19, 0.4s/move)
+checked 43732 facts and found 4 UNVERIFIABLE, all promotion-shaped
+(seeded-23 gxf8=B+/Rhxg8 trade_quality, h8=Q pin_change; seeded-26
+bxa1=B trade_quality).  Reproduction in progress (S37): the
+verifier's trade_quality branch re-derives the played move WITHOUT
+the promotion field while the pawn_structure_change branch right
+below it carries the documented retry; the detector's own
+pre-move-board reconstruction reads the PAWN as the attacker, which
+is the chess-correct reading.  Fix + full re-run land in S37.
+
+## S36 (2026-12-10): W9.1 + W9.2 — coach voice v2; W9 complete
+
+W9.1 'tone' (teacher/tone.py): three bands from the SAME measured
+accuracy the accuracy report already prints (accuracy.py, Lichess
+formula; TONE_ENCOURAGE_BELOW=40.0 / TONE_PRECISION_ABOVE=70.0 in
+config, documented there) -- encourage / grow / precision.  The
+band's framing line is rendered by accuracy_report right after the
+overall line, quoting the measured number ("tone: precision --
+precision framing; the numbers carry the coaching (accuracy 78.4)").
+Zero LLM, template-selected.  The A3 wording audit re-run as a TEST:
+SHAME_WORDS scanned over the tone notes AND the whole shared
+sentence table (MOVE_HEADER, WHAT_HAPPENED, WHY_IT_MATTERS, BETTER,
+the mate sentences, every KIND_TEMPLATES value) -- a wording
+regression now fails CI.
+
+W9.2 'teacher drill --socratic': SOCRATIC_TEMPLATES in drill.py map
+a verified cause to one honest question (hanging -> "which of your
+pieces was left attacked and undefended?", back_rank, fork, trapped,
+mate_threat, pins, skewer).  The question is asked BEFORE the reveal
+through run_session's new prompt_fn hook -- ONE loop, not two:
+grading, stats, engine context and the alternative-answer path are
+unchanged.  The reveal stays EXACTLY reveal_line (the verified
+answer, single source with the report's answer key).  A cause with
+no honest template renders the plain drill prompt with the gap
+stated ("no socratic question for this cause") -- no invented
+questions.  Opt-in flag; the plain session is the default.
+
+Test-fixture lessons recorded: run_session's while-loop quits on
+'q'/EOF -- an endless empty reply hangs the test (EOFError is the
+clean exit); 'skip' passes WITHOUT revealing -- the reveal prints
+after a wrong GUESS; game_accuracy takes a FLAT entry list while
+accuracy_report takes games-of-games; and the K-vs-k fixture king on
+a1 cannot "move" to Ke1 (or to the fixture's own best Kc1 -- the
+reveal string needs no legality, the typed guess does).
+Tests (test-first): tone bands 8 (thresholds from config, measured
+module, note lines, report integration, tone_line quotes the number,
+shame scan x2), socratic 7 (known causes, unknown None, deterministic
+first-known-cause preference, reveal parity + ordering, honest
+fallback, CLI --socratic wiring, plain-session default) -- 15 new.
+Full suite result appended below.
+
+```
+tests/test_w9_voice.py
+  15 passed in 5.06s
+full suite (SF19): 694 passed, 4 skipped in 855.49s (0:14:15)
+  -- 678 + the 15 new W9 tests + the nosf regression pin, exit 0
+```
