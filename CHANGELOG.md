@@ -72,6 +72,17 @@ versions [SemVer](https://semver.org/).
   the crossing position (FEN), the published win%, and the final
   result.
 
+- **W5.1 — plan evolution**: new `teacher goals <pgn>` turns the
+  weekly cause-count trends into stated reduction goals ("cut it in
+  half") and grades each goal against the next week's data with the
+  same counting function — achieved / not yet, no invention.
+
+- **W5.2 — difficulty tiers**: new `teacher tiers <pgn>` renders
+  every cause-carrying weak move as three escalating drills —
+  recognise the danger, explain the mistake (with the win% delta),
+  play the full best line — each question with its answer on a
+  separate line, all content from facts the review already produced.
+
 ### Fixed
 
 - **W1.5 — the fork detector (the confidence floor's first finding)**:

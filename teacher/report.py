@@ -300,8 +300,9 @@ def build_report(games: list[list[ReviewEntry]], title: str,
 
 
 def read_game_headers_from_text(pgn_text: str) -> list[dict]:
-    """White/Black (+ Elo, Result) headers per game of PGN text
-    (user-controlled text; the report renders them only escaped)."""
+    """White/Black (+ Elo, Result, Date) headers per game of PGN
+    text (user-controlled text; the report renders them only
+    escaped)."""
     import io
 
     import chess.pgn
@@ -317,7 +318,8 @@ def read_game_headers_from_text(pgn_text: str) -> list[dict]:
                         "Event": game.headers.get("Event", "?"),
                         "WhiteElo": game.headers.get("WhiteElo", ""),
                         "BlackElo": game.headers.get("BlackElo", ""),
-                        "Result": game.headers.get("Result", "*")})
+                        "Result": game.headers.get("Result", "*"),
+                        "Date": game.headers.get("Date", "?")})
     return headers
 
 

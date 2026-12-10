@@ -65,6 +65,11 @@ SM2_MAX_INTERVAL_DAYS = 365
 CONVERT_WIN_PCT = 90.0
 DEFEND_WIN_PCT = 10.0
 
+# W5.1 plan evolution: the weekly goal target is "cut the cause count
+# in half" -- GOAL_CUT is the divisor (2 = halve, rounded down; a
+# single occurrence targets 0).
+GOAL_CUT = 2
+
 OPPONENT_MIN_GAMES = 3
 
 # --- adaptive analysis time (opt-in, experimental) ---------------------------

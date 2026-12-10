@@ -18,11 +18,16 @@ def test_level1_pin_theme(engine: Engine) -> None:
     board = chess.Board(PINNED_FEN)
     assert board.is_pinned(chess.WHITE, chess.C3)
     answer = hint(PINNED_FEN, 1, engine)
-    # v0.3.0: hints are causal -- the engine's best move (Kd2) is about
-    # the pawn-shield gap, not about the static pin, so the hint names
-    # what the best move actually uses (the old hint named the pin from
-    # static board facts alone, engine-blind)
-    assert answer == "Theme: the pawn shield."
+    # v0.3.0: hints are causal -- the hint names what the engine's best
+    # move actually uses (the old hint named the pin from static board
+    # facts alone, engine-blind).  This position carries TWO verified
+    # king-safety facts (the missing pawn shield AND an open file near
+    # the king); which one the hint names depends on which move the
+    # engine picks at HINT_TIME_S -- under load that choice can flip
+    # (observed once in a full-suite run).  Both answers honor the
+    # causal contract, so the test pins the verified-theme set, not
+    # the engine's timing.
+    assert answer in ("Theme: the pawn shield.", "Theme: an open file.")
 
 
 def test_level2_names_the_area(engine: Engine) -> None:

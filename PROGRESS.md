@@ -3360,3 +3360,86 @@ Full suite result appended below.
 
 Full suite (SF19): 640 passed, 4 skipped in 699.11s (0:11:39) — 629 +
 the eleven new W4.2 tests, exit 0.
+
+## S32 (2026-12-10): W5.1 — plan evolution: weekly goals, graded next week from the same data
+
+The plan adapts or it is not a coach: `teacher goals <pgn>`
+(teacher/evolution.py) turns the corpus's cause-count trends into
+weekly goals.
+
+- **Weeks**: the ISO week of the game's Date header; undated games
+  are EXCLUDED and counted ("N undated game(s) excluded: a week is
+  never guessed").  Per week, the verified causes counted with
+  entry_causes — the shared rules (the plan, the drill tags, the
+  pattern report and now the goals can never disagree about what
+  caused what).
+- **Goals**: every cause of every week gets "cause N -> target by
+  next week" with target = cut in half (GOAL_CUT = 2, config —
+  stated arithmetic, never invented).  Each goal carries the cause's
+  full trend history across the weeks.
+- **Grading from the same data**: the successor week's count vs the
+  target — "graded 2026-W50: 2 occurrence(s) (achieved)".  The last
+  week's goals are published but NOT graded ("no next week in the
+  corpus yet: grade it when next week's games are analyzed").
+- **Honesty**: drill solve rates are not stored yet, so goals use
+  cause counts only — stated in the report header, never pretended.
+  Test-fixture lessons recorded: entry_causes parses entry.san
+  against entry.fen_before (a start-position fake with san Qd3 is an
+  IllegalMoveError — fakes use san e4), and the header reader
+  (read_game_headers_from_text) passed only White/Black/Elo/Result —
+  Date now passes through too.
+```
+10 passed (tests/test_evolution.py: ISO-week parsing, undated
+           exclusion+count, shared cause rules, halving target, trend
+           history, grading achieved/not-yet/ungraded, empty honesty,
+           deterministic report lines, CLI end-to-end on two dated
+           games with real engine-verified collapses)
+```
+Full suite result appended below.
+
+Full suite for the W5.1 state (SF19): 650 passed, 4 skipped in
+689.01s (0:11:29) — 640 + the ten new W5.1 tests, exit 0 (collected
+before the W5.2 files existed, so it validates W5.1 in isolation).
+
+## S32 (continued): W5.2 — difficulty tiers: progression, not repetition
+
+`teacher tiers <pgn>` (teacher/tiers.py) renders every cause-carrying
+weak move as three escalating drills, questions and answers on
+separate lines:
+
+- **Tier 1 recognise**: the position after the move (fen_after),
+  "a danger sits in this position; name it" — the verified causes
+  are hidden until the answer line.
+- **Tier 2 explain**: why was the move a {label}?  The answer adds
+  the published win% delta to the causes ("it allowed missed_mate --
+  win% 54.0 -> 21.3").
+- **Tier 3 play**: the position before the move, "play the whole
+  line the engine would" — the answer is best_line_before rendered
+  in SAN (house movetext style, numbered from the entry's own FEN —
+  the deviations/_movetext helper assumes a standard start, so tiers
+  uses variation_san from the real FEN and compacts the move
+  numbers).
+
+Every tier renders EXISTING facts — no new analysis, nothing
+invented.  A move with no verified cause gets no pack (the
+entry_causes rules decide); a move whose best line was not stored
+renders tier 3 as unavailable, stated.  W5 is complete.
+```
+9 passed (tests/test_tiers.py: pack selection rules, no-cause
+           silence, tier-1 answer hiding, tier-2 delta, tier-3 SAN
+           line, missing-line honesty, report lines, empty case,
+           CLI end-to-end on the Evans 5.Nxe5?? corpus)
+```
+Full suite for the combined W5.1+W5.2 state appended below.
+
+Test-robustness fix recorded: test_level1_pin_theme pinned the engine's
+short-time best-move choice — under full-suite load the choice flipped
+once (the position carries TWO verified king-safety facts: the missing
+pawn shield and an open file near the king; the causal hint names
+whichever the chosen move uses).  The test now pins the verified-theme
+set (both answers honor the v0.3.0 causal contract), not the engine's
+timing.
+
+Full suite for the combined W5.1+W5.2 state (SF19): 659 passed,
+4 skipped in 675.75s (0:11:15) — 650 + the nine new W5.2 tests,
+exit 0.
