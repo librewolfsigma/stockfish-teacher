@@ -16,12 +16,16 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import date, timedelta
 
 import chess
 from dataclasses import dataclass
 
 from .classify import line_win_percent
-from .config import DRILL_CHECK_TIME_S, WIN_PCT_THRESHOLDS
+from .config import (DRILL_CHECK_TIME_S, SM2_EASE_INIT, SM2_EASE_MIN,
+                     SM2_EASE_STEP, SM2_INTERVAL_SECOND,
+                     SM2_INTERVAL_START, SM2_MAX_INTERVAL_DAYS,
+                     WIN_PCT_THRESHOLDS)
 from .confidence import THRESHOLD, floor_check, kind_rate
 from .engine import Engine
 from .cache import AnalysisCache
@@ -261,6 +265,73 @@ def _record(stats: dict, drill: Drill, asked: int, solved: bool,
     entry["label"] = drill.label
     entry["last"] = ("skipped" if skipped else
                      "solved" if solved else "missed")
+    # W2.1: the memory schedule reacts to the verdict (skips do not
+    # move it); schedule fields ride on the same entry
+    schedule_update(entry, solved, skipped)
+
+
+def schedule_update(entry: dict, solved: bool, skipped: bool,
+                    today: date | None = None) -> dict:
+    """SM-2-lite (W2.1): evolve one stats entry's SCHEDULE fields in
+    place -- interval (days), ease, streak and due (ISO date).
+
+    A skip is not a verdict: only real answers move the schedule.  A
+    solve climbs the ladder 1 -> 6 -> interval * ease (rounded); a miss
+    resets to one day and costs one ease step (floored).  Schedule
+    changes never touch a drill's verified content -- the counters and
+    label belong to _record; this writes only the four schedule fields."""
+    if today is None:
+        today = date.today()
+    interval = int(entry.get("interval", 0))
+    ease = float(entry.get("ease", SM2_EASE_INIT))
+    streak = int(entry.get("streak", 0))
+    if skipped:
+        entry.setdefault("interval", interval)
+        entry.setdefault("ease", ease)
+        entry.setdefault("streak", streak)
+        return entry
+    if solved:
+        streak += 1
+        if interval <= 0:
+            interval = SM2_INTERVAL_START
+        elif interval < SM2_INTERVAL_SECOND:
+            interval = SM2_INTERVAL_SECOND
+        else:
+            interval = round(interval * ease)
+    else:
+        streak = 0
+        interval = SM2_INTERVAL_START
+        ease = max(SM2_EASE_MIN, ease - SM2_EASE_STEP)
+    interval = min(interval, SM2_MAX_INTERVAL_DAYS)
+    entry["interval"] = interval
+    entry["ease"] = round(ease, 2)
+    entry["streak"] = streak
+    entry["due"] = (today + timedelta(days=interval)).isoformat()
+    return entry
+
+
+def due_fens(stats: dict, today: date | None = None) -> list[str]:
+    """The FENs whose schedule says review today or earlier (W2.2),
+    oldest first.  Entries from before W2.1 have no due date: they are
+    OVERDUE by definition (the schedule never existed for them); a
+    corrupt due date fails open to due -- a broken schedule never
+    silently hides a position.  Skipped-only entries (never really
+    drilled) are not scheduled and not listed."""
+    if today is None:
+        today = date.today()
+    out: list[str] = []
+    for fen, entry in stats.items():
+        if not entry.get("asked"):
+            continue
+        due = entry.get("due")
+        try:
+            is_due = (due is None
+                      or date.fromisoformat(str(due)) <= today)
+        except ValueError:
+            is_due = True
+        if is_due:
+            out.append(fen)
+    return sorted(out, key=lambda f: (str(stats[f].get("due") or ""), f))
 
 
 def stats_summary(stats: dict) -> str:

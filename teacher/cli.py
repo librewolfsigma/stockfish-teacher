@@ -31,7 +31,8 @@ from .confidence import (NEEDS_FIX_PLAYBOOK, THRESHOLD, floor_report)
 from .config import find_stockfish, DEFAULT_HASH_MB, REVIEW_TIME_S
 from .cache import AnalysisCache
 from .doctor import package_version, run as doctor_run
-from .drill import build_drills, drill_context, queue_report, run_session
+from .drill import (build_drills, drill_context, due_fens,
+                    load_stats, queue_report, run_session)
 from .engine import Engine
 from .explain import format_report, review_pgn_all
 from .explorer import fetch_stats, format_stats, weak_move_fens
@@ -469,7 +470,34 @@ def cmd_plan(args: argparse.Namespace) -> int:
         if cache is not None:
             cache.save()
     reviews = _filter_sides(reviews, args, pgn_text)
-    print(plan_text(reviews))
+    stats = load_stats(args.stats) if getattr(args, "stats", None) else None
+    print(plan_text(reviews, stats))
+    return 0
+
+
+def cmd_due(args: argparse.Namespace) -> int:
+    """W2.2: the day's memory review -- positions the SM-2-lite
+    schedule says are due (today or overdue).  Due counts are facts
+    from the stats file; no engine is needed."""
+    stats = load_stats(args.stats)
+    due = due_fens(stats)
+    if not due:
+        print("nothing due: your memory schedule has no position due "
+              "today (drill with --stats to build one)")
+        return 0
+    print(f"due today: {len(due)} position(s) from your drill history "
+          "(SM-2-lite schedule; solve these before new material)")
+    for index, fen in enumerate(due, start=1):
+        entry = stats[fen]
+        label = entry.get("label", "drill")
+        streak = entry.get("streak", 0)
+        interval = entry.get("interval", "?")
+        shown_due = entry.get("due", "overdue (pre-schedule stats)")
+        print(f"- #{index} [{label}] streak {streak}, "
+              f"interval {interval}d, due {shown_due}")
+        print(f"  FEN: {fen}")
+    print("run: teacher drill imported_games.pgn --stats "
+          f"{args.stats} --labels blunder,mistake")
     return 0
 
 
@@ -816,6 +844,18 @@ def build_parser() -> argparse.ArgumentParser:
     _add_review_time(p)
     _add_side_filters(p)
     p.set_defaults(func=cmd_plan)
+    p.add_argument("--stats", default=None, metavar="FILE",
+                   help="drill stats file: with one, the plan leads with "
+                        "the due drills from your memory schedule (W2.2)")
+    p.set_defaults(func=cmd_plan)
+
+    p = sub.add_parser("due",
+                       help="positions your drill schedule says to review "
+                            "today (SM-2-lite, W2.2)")
+    p.add_argument("--stats", default="drill_stats.json", metavar="FILE",
+                   help="the drill stats file (default drill_stats.json -- "
+                        "the same file teacher drill --stats writes)")
+    p.set_defaults(func=cmd_due)
 
     p = sub.add_parser("summary",
                        help="one-page overview across all games in a PGN "

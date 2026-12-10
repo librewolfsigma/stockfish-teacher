@@ -3036,3 +3036,44 @@ CLI exit code -> nightly enforcement -> learner-facing surfaces.
 
 Full suite (SF19): 566 passed, 4 skipped in 682.42s (0:11:22) — 564 +
 the two new W1.6 tests, exit 0.
+
+## S23 (2026-12-10): W2.1 + W2.2 — the memory loop: SM-2-lite schedules and the day's due review
+
+The habit loop is closed: drills now return right before forgetting.
+
+- **W2.1** (`teacher/drill.py` + `teacher/config.py`): every stats
+  entry gains four schedule fields — `interval` (days), `ease`,
+  `streak`, `due` (ISO date) — evolved by `schedule_update` and wired
+  into `_record`, so any drill session with `--stats` maintains the
+  schedule automatically.  SM-2-lite: first solve reviews tomorrow,
+  second at six days, then interval x ease (rounded); a miss resets to
+  one day and costs one ease step (floor 1.3, standard SM-2); the cap
+  is one year.  A SKIP IS NOT A VERDICT: only real answers move the
+  schedule.  The schedule never touches the verified content of a
+  drill — the entry's counters, label and last-result are written by
+  `_record` as before, and the tests pin both halves separately.
+- **W2.2** (`teacher/cli.py` + `teacher/plan.py`): `teacher due`
+  (engine-free, default stats file drill_stats.json) lists the due
+  positions with their streaks and intervals.  Failure policy: entries
+  from before W2.1 (no `due`) are OVERDUE by definition; a corrupt due
+  date fails OPEN to due — a broken schedule never silently hides a
+  position; skipped-only entries are excluded (never really drilled).
+  With `--stats`, `teacher plan` LEADS with a "review your due drills"
+  block that takes the drill slot (the plan still sums to 15 minutes,
+  pinned by tests) and points new positions to `teacher drill-queue`.
+
+TESTS (test-first: 11 written before the implementation, all failing
+on the missing API first):
+```
+40 passed  (test_drillstats + test_plan + test_drill + test_drill_queue + test_mate_drills)
+```
+new: the schedule ladder (1 -> 6 -> 15 at ease 2.5), the miss/ease
+floor, skip neutrality, the one-year cap, session integration (due is
+a real ISO date while counters stay untouched), due_fens selection
+(overdue / today / future / skipped-only / legacy / corrupt) with the
+deterministic order, the `teacher due` report (counts, streak line,
+FEN, future excluded), and the plan reordering (due leads, 15 minutes,
+no-stats plans unchanged).  Full suite result appended below.
+
+Full suite (SF19): 578 passed, 4 skipped in 691.85s (0:11:31) — 566 +
+the twelve new W2.1/W2.2 tests, exit 0.

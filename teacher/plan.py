@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .accuracy import game_accuracy
-from .drill import build_drills
+from .drill import build_drills, due_fens
 from .explain import ReviewEntry
 from .patterns import pattern_counts, weak_moves
 
@@ -34,9 +34,16 @@ def top_patterns(games: list[list[ReviewEntry]], count: int = 3):
     return [(kind, c, example) for kind, (c, example) in ordered[:count]]
 
 
-def build_plan(games: list[list[ReviewEntry]]) -> list[PlanItem]:
-    """Deterministic 15-minute plan: patterns -> drills -> play."""
+def build_plan(games: list[list[ReviewEntry]],
+               stats: dict | None = None) -> list[PlanItem]:
+    """Deterministic 15-minute plan: memory -> patterns -> drills -> play.
+
+    With a drill stats file (W2.2), the day LEADS with the due drills --
+    they take the drill block (new positions stay in the drill-queue),
+    so the total stays 15 minutes.  Due counts are facts from the stats
+    file, never invented."""
     items: list[PlanItem] = []
+    due = due_fens(stats) if stats else []
     entries = [e for game in games for e in game]
     weak = [e for e in entries if e.classification.label in WEAK_LABELS]
     if not entries:
@@ -61,12 +68,23 @@ def build_plan(games: list[list[ReviewEntry]]) -> list[PlanItem]:
             5, "study your top recurring causes",
             "for each pattern, set up the FEN, find what the fact sees, then "
             "find the move that removes it:\n" + "\n".join(detail_lines)))
-    drills = [d for game in games for d in build_drills(game)]
+    drills = [] if due else [d for game in games
+                             for d in build_drills(game)]
     if drills:
         items.append(PlanItem(
             5, f"drill your own mistakes ({len(drills)} queued)",
-            "run: teacher drill imported_games.pgn --labels blunder,mistake "
-            "-- until you solve every position without the hint."))
+            "run: teacher drill imported_games.pgn --labels "
+            "blunder,mistake -- until you solve every position "
+            "without the hint."))
+    # W2.2: the day LEADS with the memory schedule -- the due item goes
+    # first (before the baseline), ahead of new causes
+    if due:
+        items.insert(0, PlanItem(
+            5, f"review your due drills ({len(due)} due)",
+            "your memory schedule says these positions are right before "
+            "forgetting -- solve them before new material.\n"
+            "run: teacher due (then teacher drill imported_games.pgn); "
+            "new positions stay in the queue: teacher drill-queue"))
     # the focused game gets whatever the other blocks left: never zero
     items.append(PlanItem(
         max(3, 15 - sum(i.minutes for i in items)),
@@ -76,8 +94,9 @@ def build_plan(games: list[list[ReviewEntry]]) -> list[PlanItem]:
     return items
 
 
-def plan_text(games: list[list[ReviewEntry]]) -> str:
-    items = build_plan(games)
+def plan_text(games: list[list[ReviewEntry]],
+              stats: dict | None = None) -> str:
+    items = build_plan(games, stats)
     lines = []
     # A5 cold open: the day's single teaching idea, derived from the top
     # verified pattern, stated BEFORE the item list.  With no patterns

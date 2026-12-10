@@ -6,6 +6,18 @@ versions [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **W2.1/W2.2 — spaced-repetition memory (the habit loop)**: drill
+  results now carry an SM-2-lite schedule on the same stats entry
+  (`interval`/`ease`/`streak`/`due`; ladder 1 -> 6 -> interval*ease, a
+  miss resets to one day and costs one ease step, skips move nothing).
+  `teacher due` lists the positions the schedule says to review today
+  (engine-free, fail-open on pre-schedule and corrupt entries); with
+  `--stats`, `teacher plan` LEADS with the due-drill block — the total
+  stays 15 minutes and schedule changes never touch a drill's verified
+  content.
+
 ### Fixed
 
 - **W1.5 — the fork detector (the confidence floor's first finding)**:

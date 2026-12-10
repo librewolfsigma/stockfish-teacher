@@ -102,8 +102,8 @@ pasted evidence:
 
 | # | Item | Target | Verified-fact guard | Size |
 |---|------|--------|---------------------|------|
-| W2.1 | Retention model on drills (SM-2-lite: interval, ease, due date — stored in the existing stats file) | drills return right before forgetting | schedule changes NEVER alter the verified content of a drill | medium |
-| W2.2 | `teacher due` + plan integration: the day's plan leads with due drills, then new causes | a daily habit, not a chore | due counts are facts from the stats file | small |
+| W2.1 | ✅ **DONE 2026-12-10** — SM-2-lite retention on drills: interval/ease/streak/due live on the SAME stats entry (`schedule_update`), wired into `_record` (a skip is not a verdict); ladder 1 -> 6 -> interval*ease, miss resets to 1 day and costs one ease step (floor 1.3, cap 365d) | drills return right before forgetting | schedule changes NEVER alter the verified content of a drill (only the four schedule fields; the drill's verified content is untouched — tests pin both) | medium |
+| W2.2 | ✅ **DONE 2026-12-10** — `teacher due` (engine-free, default stats drill_stats.json; lists due/overdue/corrupt-due fail-open, skipped-only excluded) + plan integration: with --stats the plan LEADS with the due-drill block (takes the drill slot, total stays 15 minutes) | a daily habit, not a chore | due counts are facts from the stats file (pre-W2.1 entries are overdue by definition; a corrupt due date never hides a position) | small |
 | W2.3 | Repeat-cause detector upgrade: flag causes that RECUR across sessions with their drill history attached ("third back-rank miss — your drills on Dec 3 and Dec 7 did not hold") | the coach remembers | recurrence counts replayable from the corpus + stats | medium |
 
 ## W3 — Opening repertoire trainer

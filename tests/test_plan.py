@@ -76,3 +76,23 @@ def test_plan_on_real_reviewed_games() -> None:
         games = review_pgn_all(pgn, engine)
     text = plan_text(games)
     assert "15 minutes" in text and "teacher drill" in text
+
+
+def test_plan_leads_with_due_drills_and_keeps_15_minutes() -> None:
+    # W2.2: with a memory schedule, the day's plan LEADS with the due
+    # drills (they take the drill slot; new causes stay in the queue)
+    games = [[fake_entry("blunder", ("hanging",)), fake_entry("best")]]
+    stats = {"fenA": {"asked": 2, "due": "2020-01-01"}}
+    items = build_plan(games, stats=stats)
+    assert sum(i.minutes for i in items) == 15
+    assert items[0].activity.startswith("review your due drills")
+    assert "teacher due" in items[0].detail
+    assert items[1].activity == "baseline check"  # then the rest
+    assert not any(i.activity.startswith("drill your own") for i in items)
+
+
+def test_plan_without_stats_is_unchanged() -> None:
+    games = [[fake_entry("blunder", ("hanging",))]]
+    items = build_plan(games)
+    assert items[0].activity == "baseline check"
+    assert not any("due" in i.activity for i in items)

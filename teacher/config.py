@@ -45,6 +45,17 @@ DRILL_CHECK_TIME_S = 1.0  # quick eval of a drill answer that is not the
                       # stored best move: accepts alternatives that stay
                       # inside the "good" band (drop < LABELS["good"])
 
+# --- W2.1 spaced repetition (SM-2-lite, teacher/drill.py schedule_update) ---
+# The standard SM-2 defaults, lite: one ease step per miss, a 1-6-N ladder
+# for consecutive solves.  These shape WHEN a drill returns; they never
+# touch a drill's verified content (label/best move/explanation).
+SM2_EASE_INIT = 2.5
+SM2_EASE_MIN = 1.3        # ease floor (standard SM-2)
+SM2_EASE_STEP = 0.2       # ease lost per missed answer
+SM2_INTERVAL_START = 1    # first solve: review tomorrow
+SM2_INTERVAL_SECOND = 6   # second consecutive solve: six days
+SM2_MAX_INTERVAL_DAYS = 365
+
 # --- adaptive analysis time (opt-in, experimental) ---------------------------
 # When enabled (review_pgn(..., adaptive=True) or `review --adaptive`),
 # tactically loaded positions get ADAPTIVE_TIME_MULTIPLIER times the review
