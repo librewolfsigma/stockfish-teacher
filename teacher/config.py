@@ -65,6 +65,14 @@ SM2_MAX_INTERVAL_DAYS = 365
 CONVERT_WIN_PCT = 90.0
 DEFEND_WIN_PCT = 10.0
 
+# W7.1 measured reliability: the import HTTP layer retries transient
+# failures (429/5xx/network) with exponential backoff; Retry-After is
+# honored and capped (a server asking for an hour gets the cap, not
+# a hung process).
+RETRY_ATTEMPTS = 3
+RETRY_BACKOFF_S = 1.0
+RETRY_AFTER_CAP_S = 30.0
+
 # W5.1 plan evolution: the weekly goal target is "cut the cause count
 # in half" -- GOAL_CUT is the divisor (2 = halve, rounded down; a
 # single occurrence targets 0).

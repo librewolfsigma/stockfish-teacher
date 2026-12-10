@@ -47,7 +47,7 @@ from .export import export_to_file
 from .serve import serve as serve_run
 from .filecache import FileAnalysisCache
 from .hints import hint
-from .import_games import import_games, save_pgn
+from .import_games import import_games, save_pgn_report
 from .openings import openings_report
 from .patterns import pattern_report
 from .plan import plan_text
@@ -495,11 +495,43 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return doctor_run()
 
 
+def _import_line(out_path: str, count: int, dupes: int,
+                 malformed: int) -> str:
+    """The one success line both import paths print (W7.2 parity)."""
+    line = f"imported {count} game(s) to {out_path}"
+    if dupes or malformed:
+        line += (f" (skipped {dupes} duplicate(s), "
+                 f"{malformed} malformed)")
+    return line
+
+
 def cmd_import(args: argparse.Namespace) -> int:
     text = import_games(args.site, args.user, max_games=args.games,
                         since_days=args.since)
-    count = save_pgn(text, args.out)
-    print(f"imported {count} game(s) to {args.out}")
+    count, dupes, malformed = save_pgn_report(text, args.out)
+    print(_import_line(args.out, count, dupes, malformed))
+    return 0
+
+
+def cmd_import_file(args: argparse.Namespace) -> int:
+    """W7.2: import a PGN file or a directory of .pgn files with the
+    same dedup + validity rules as the site imports."""
+    import pathlib
+    path = pathlib.Path(args.path)
+    if path.is_dir():
+        files = sorted(path.glob("*.pgn"))
+        if not files:
+            print(f"no .pgn files in {path}")
+            return 1
+        text = "\n\n".join(f.read_text(encoding="utf-8")
+                           for f in files)
+    elif path.is_file():
+        text = path.read_text(encoding="utf-8")
+    else:
+        print(f"not a file or directory: {path}")
+        return 1
+    count, dupes, malformed = save_pgn_report(text, args.out)
+    print(_import_line(args.out, count, dupes, malformed))
     return 0
 
 
@@ -937,6 +969,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default="imported_games.pgn",
                    help="output PGN path (default imported_games.pgn)")
     p.set_defaults(func=cmd_import)
+
+    p = sub.add_parser("import-file",
+                       help="import a PGN file or a directory of .pgn "
+                            "files with the same dedup + validity "
+                            "rules as the site imports (W7.2)")
+    p.add_argument("path",
+                   help="a .pgn file, or a directory whose .pgn files "
+                        "are imported in sorted order")
+    p.add_argument("-o", "--out", default="imported_games.pgn",
+                   help="output PGN path (default imported_games.pgn)")
+    p.set_defaults(func=cmd_import_file)
 
     p = sub.add_parser("patterns",
                        help="recurring verified causes behind the weak moves "

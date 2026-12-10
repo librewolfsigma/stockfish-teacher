@@ -139,8 +139,8 @@ pasted evidence:
 
 | # | Item | Target | Verified-fact guard | Size |
 |---|------|--------|---------------------|------|
-| W7.1 | chess.com import via the public API with retry/backoff (the documented Cloudflare 403 affects web pages, not the games API — verify, then build) | second platform, measured reliability | import success/failure counts pasted like lichess | medium |
-| W7.2 | PGN file/dir import (upload a tournament file) | zero-platform-lock coaching | same dedup + validity rules as site imports | small |
+| W7.1 | ✅ **DONE 2026-12-10** — the chess.com fetch (archives walk, monthly, UA-set) landed earlier; this slice completed the row's contract: retry/backoff inside _get (RETRY_ATTEMPTS=3, exponential RETRY_BACKOFF_S, Retry-After honored and capped at RETRY_AFTER_CAP_S) on 429/5xx and network errors — a non-retryable HTTPError (403 datacenter Cloudflare block, 404) raises immediately because retrying cannot fix it; exhausted retries raise the LAST error, never a swallowed one; the import line counts successes AND skips (duplicates, malformed) | second platform, measured reliability | import success/failure counts pasted like lichess | medium |
+| W7.2 | ✅ **DONE 2026-12-10** — `teacher import-file <path>`: a .pgn file or a directory of them (sorted, deterministic), through the SAME dedup + validity rules as the site imports — dedup_pgn/save_pgn_report in import_games.py are the one rule set: a game's identity is (players, date, result, moves), the first occurrence wins, malformed games are dropped and counted, the strict non-empty rule still fails loudly | zero-platform-lock coaching | same dedup + validity rules as site imports | small |
 
 ## W8 — Performance: parallel + incremental
 

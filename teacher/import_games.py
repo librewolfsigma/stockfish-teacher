@@ -19,16 +19,57 @@ from __future__ import annotations
 
 import json
 import time
+import urllib.error
 import urllib.request
 
+from .config import RETRY_AFTER_CAP_S, RETRY_ATTEMPTS, RETRY_BACKOFF_S
+
 USER_AGENT = "stockfish-teacher/0.1 (https://github.com/librewolfsigma/stockfish-teacher)"
+
+RETRYABLE_CODES = {429, 500, 502, 503, 504}
+
+
+def _retry_delay_s(attempt: int,
+                   error: urllib.error.HTTPError | None) -> float:
+    """Retry-After when the server sent one (capped), else exponential
+    backoff RETRY_BACKOFF_S * 2**attempt."""
+    if error is not None:
+        raw = error.headers.get("Retry-After") if error.headers else None
+        if raw:
+            try:
+                return min(float(raw), RETRY_AFTER_CAP_S)
+            except ValueError:
+                pass
+    return min(RETRY_BACKOFF_S * (2 ** attempt), RETRY_AFTER_CAP_S)
 
 
 def _get(url: str, headers: dict[str, str] | None = None,
          timeout: float = 30.0) -> str:
-    request = urllib.request.Request(url, headers=headers or {})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.read().decode("utf-8")
+    """GET with retry/backoff on transient failures: 429/5xx and
+    network errors retry (RETRY_ATTEMPTS attempts, exponential
+    backoff); a non-retryable HTTPError (403 -- the documented
+    datacenter Cloudflare block, 404 -- unknown user) raises
+    immediately, because retrying cannot fix it; exhausted retries
+    raise the LAST error, never a swallowed one."""
+    last_error: Exception | None = None
+    for attempt in range(RETRY_ATTEMPTS):
+        try:
+            request = urllib.request.Request(url, headers=headers or {})
+            with urllib.request.urlopen(request,
+                                        timeout=timeout) as response:
+                return response.read().decode("utf-8")
+        except urllib.error.HTTPError as exc:
+            if exc.code not in RETRYABLE_CODES:
+                raise
+            last_error = exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_error = exc
+        if attempt + 1 < RETRY_ATTEMPTS:
+            http_error = (last_error if isinstance(
+                last_error, urllib.error.HTTPError) else None)
+            time.sleep(_retry_delay_s(attempt, http_error))
+    assert last_error is not None
+    raise last_error
 
 
 def fetch_lichess(username: str, max_games: int = 10,
@@ -125,3 +166,63 @@ def save_pgn(pgn_text: str, out_path: str) -> int:
     with open(out_path, "w", encoding="utf-8") as handle:
         handle.write(pgn_text)
     return count
+
+
+def _game_key(game) -> tuple[str, str, str, str, str]:
+    """A game's identity for dedup: players, date, result, moves."""
+    import chess
+
+    board = game.board()
+    sans: list[str] = []
+    for move in game.mainline_moves():
+        sans.append(board.san(move))
+        board.push(move)
+    headers = game.headers
+    return (headers.get("White", "?"), headers.get("Black", "?"),
+            headers.get("Date", "?"), headers.get("Result", "?"),
+            " ".join(sans))
+
+
+def dedup_pgn(pgn_text: str) -> tuple[str, int, int, int]:
+    """(deduped_pgn, kept, duplicates, malformed) -- the ONE rule set
+    for site and file imports: a game's identity is its (players,
+    date, result, moves); the first occurrence wins.  Malformed games
+    (moves that stop parsing) are dropped and counted, never
+    imported.  Games are re-serialized canonically, so output is
+    deterministic."""
+    import io
+
+    import chess.pgn
+
+    stream = io.StringIO(pgn_text)
+    kept: list[str] = []
+    seen: set[tuple[str, str, str, str, str]] = set()
+    duplicates = malformed = 0
+    while True:
+        try:
+            game = chess.pgn.read_game(stream)
+        except Exception:
+            malformed += 1
+            break  # unreadable stream: cannot resync, count and stop
+        if game is None:
+            break
+        if game.errors:
+            malformed += 1
+            continue
+        key = _game_key(game)
+        if key in seen:
+            duplicates += 1
+            continue
+        seen.add(key)
+        kept.append(str(game))
+    text = "\n\n".join(kept) + ("\n" if kept else "")
+    return text, len(kept), duplicates, malformed
+
+
+def save_pgn_report(pgn_text: str, out_path: str) -> tuple[int, int, int]:
+    """Dedup + validity in one pass, then write: (imported, duplicates,
+    malformed).  save_pgn still enforces the strict non-empty rule on
+    the deduped text, so a truly empty source still fails loudly."""
+    deduped, _kept, duplicates, malformed = dedup_pgn(pgn_text)
+    count = save_pgn(deduped, out_path)
+    return count, duplicates, malformed

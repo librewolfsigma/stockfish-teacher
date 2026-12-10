@@ -3479,3 +3479,46 @@ Full suite result appended below.
 
 Full suite for the W6.2 state (SF19): 665 passed, 4 skipped in
 678.45s (0:11:18) — 659 + the six new W6.2 tests, exit 0.
+
+## S34 (2026-12-10): W7.1 + W7.2 — second platform's reliability + zero-platform-lock import; W7 complete
+
+W7.1's fetch had landed earlier (the chess.com archives walk with the
+UA header); the row's remaining contract is now real:
+
+- **Retry/backoff inside _get** (teacher/import_games.py): 429/5xx
+  and network errors retry RETRY_ATTEMPTS=3 times with exponential
+  backoff (RETRY_BACKOFF_S * 2**attempt); a Retry-After header wins
+  and is capped (RETRY_AFTER_CAP_S=30 -- a server asking for an hour
+  gets the cap, not a hung process); a non-retryable HTTPError
+  (403 -- the documented datacenter Cloudflare block, 404) raises
+  immediately because retrying cannot fix it; exhausted retries
+  raise the LAST error.  Offline tests: urlopen + sleep
+  monkeypatched (the live endpoints were probed 2026-12-04; from
+  this sandbox chess.com is Cloudflare-blocked, so CI stays
+  offline).
+- **One import rule set, two surfaces** (W7.2): dedup_pgn() +
+  save_pgn_report() in import_games.py -- a game's identity is
+  (players, date, result, moves), the first occurrence wins;
+  malformed games (moves that stop parsing) are dropped and
+  counted; save_pgn keeps its strict non-empty raise so a broken
+  source still fails loudly.  `teacher import-file <path>` reads a
+  file or a sorted directory of .pgn files; BOTH import paths print
+  the same line: "imported N game(s) to PATH (skipped D duplicate(s),
+  M malformed)".
+```
+22 passed (tests/test_import_retry.py 6: retry-then-succeed, doubling
+           backoff, Retry-After cap, 403 fail-fast, exhausted raises
+           last error, URLError retry; tests/test_import_file.py 7:
+           first-occurrence dedup, malformed counting, report
+           counts, CLI file + dir end-to-end, malformed line,
+           honest empty-dir/missing-file exit 1, site-line parity)
+           + the 9 existing import tests unchanged
+```
+Test-fixture lesson recorded: the dir-import test's own -o output
+lived in the directory being globbed and was read back -- outputs now
+live in a separate directory; and the site import parser has --out
+with no -o alias (the test used the long form).
+Full suite result appended below.
+
+Full suite for the W7 state (SF19): 678 passed, 4 skipped in
+678.84s (0:11:18) — 665 + the 13 new W7 tests, exit 0.

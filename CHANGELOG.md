@@ -89,6 +89,16 @@ versions [SemVer](https://semver.org/).
   grading in the page, the stored answer for self-grading; the
   answer key is in the file by design.
 
+- **W7.1 — measured reliability**: the import HTTP layer now retries
+  transient failures (429/5xx/network) with exponential backoff and
+  honors Retry-After (capped); permanent blocks (403) fail fast, and
+  exhausted retries raise the real last error.  The import line
+  reports imported + skipped (duplicate, malformed) counts.
+- **W7.2 — PGN file/dir import**: new `teacher import-file <path>`
+  imports a tournament file or a directory of .pgn files through the
+  same dedup + validity rules as the site imports (one shared code
+  path).
+
 ### Fixed
 
 - **W1.5 — the fork detector (the confidence floor's first finding)**:
