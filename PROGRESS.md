@@ -3937,3 +3937,34 @@ Recovered into this commit: scripts/s43_release_prep.py (the S43
 version/changelog/README edit script — it lived only as the harness's
 bare-UUID worktree snapshot, the same recovery pattern as S36's
 patch_w9.py) and scripts/s44_rehearsal.sh (this slice's journey).
+
+## S45 (2026-12-11): the nightly red-lined on the WRONG engine — the audit now measures with the calibrated binary
+
+The 2026-12-11 nightly (run 48865311778, on the 0.8.0 release-prep
+commit) failed at the confidence step BY DESIGN — but the design was
+measuring in the wrong environment: the oracle-audit job installs apt's
+stockfish (a different engine version from SF19, on which EVERY floor
+constant was calibrated: local SF19, full pool, 2026-12-10).  The
+fresh apt-engine rates — hanging 66/84 = 78.6%, fork 3/4 = 75% — sit
+3.2 and 12.5 points under the stored SF19 rates (81.8%, 87.5%); that
+is engine-version noise, the exact class the nightly's own header
+warns about ("an engine build can flip a quiet-move verdict"; NOT a
+PR gate).  Measuring below-floor with a different engine than the
+floor was calibrated on makes the red meaningless in BOTH directions.
+
+Fixed at the measurement source: the nightly's oracle-audit job now
+downloads the OFFICIAL SF19 binary (stockfish-linux-x86-64-universal,
+sf_19 release) and puts it on PATH before the audit — same engine as
+the KIND_AGREEMENT calibration — while the coverage job keeps apt
+stockfish (a runtime benchmark, not accuracy).  The confidence step's
+fresh-only rule is untouched: W1.4's design (a fresh audit dipping
+below the floor goes red) stays exactly as built.
+
+Evidence for the environment claim (nightly job log, run 48865311778):
+
+```
+fork      3/4    75.0%  NEEDS FIX (below floor)      # apt stockfish
+hanging   66/84  78.6%  NEEDS FIX (below floor)
+KIND_AGREEMENT (confidence.py, SF19 full pool 2026-12-10):
+fork 7/8 = 87.5%; hanging 144/176 = 81.8%
+```
