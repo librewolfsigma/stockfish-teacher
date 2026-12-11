@@ -108,3 +108,34 @@ def test_windows_pathext_lookup_faked_on_posix(monkeypatch, tmp_path) -> None:
     # may be stockfish.EXE for a file created as stockfish.exe — compare
     # file identity, not spelling (normcase is a no-op on POSIX)
     assert os.path.samefile(found, str(fake))
+
+
+def test_env_var_case_insensitive_fallback(monkeypatch, tmp_path) -> None:
+    # Windows builds ship stockfish.exe, but hand-unzipped archives are
+    # seen as Stockfish.EXE / STOCKFISH.EXE; on a case-SENSITIVE
+    # filesystem (Linux, case-sensitive APFS) a STOCKFISH_PATH spelled
+    # with the wrong case must not die with "file does not exist" while
+    # the binary sits right there: probe the parent directory for a
+    # case-insensitive match before giving up (the S42 audit item).
+    real = tmp_path / "Stockfish.EXE"
+    real.write_bytes(b"binary")
+    monkeypatch.setenv("STOCKFISH_PATH", str(tmp_path / "stockfish.exe"))
+    assert os.path.samefile(config.find_stockfish(), real)
+
+
+def test_env_var_case_fallback_is_not_a_guess(monkeypatch, tmp_path) -> None:
+    # no case variant of the engine in the directory: the error still
+    # raises -- the fallback never points at an unrelated file
+    (tmp_path / "not-the-engine").write_bytes(b"x")
+    monkeypatch.setenv("STOCKFISH_PATH", str(tmp_path / "stockfish.exe"))
+    with pytest.raises(config.StockfishNotFoundError):
+        config.find_stockfish()
+
+
+def test_env_var_case_fallback_skips_directories(monkeypatch, tmp_path) -> None:
+    # a DIRECTORY named like the engine must not be returned as the
+    # binary (isfile guard)
+    (tmp_path / "Stockfish.EXE").mkdir()
+    monkeypatch.setenv("STOCKFISH_PATH", str(tmp_path / "stockfish.exe"))
+    with pytest.raises(config.StockfishNotFoundError):
+        config.find_stockfish()

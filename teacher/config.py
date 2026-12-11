@@ -155,7 +155,10 @@ def find_stockfish() -> str:
     """Locate the Stockfish binary.
 
     Priority:
-      1. the STOCKFISH_PATH environment variable (absolute path),
+      1. the STOCKFISH_PATH environment variable (absolute path; when the
+         spelled file is missing, the parent directory is probed once for
+         a case-insensitive match -- Windows archives ship Stockfish.EXE
+         spellings that die on case-sensitive filesystems),
       2. whatever "stockfish" resolves to on PATH,
       3. otherwise raise StockfishNotFoundError with a clear fix.
     """
@@ -163,6 +166,21 @@ def find_stockfish() -> str:
     if env_path:
         if os.path.isfile(env_path):
             return env_path
+        # S42: a case-SENSITIVE filesystem (Linux, case-sensitive APFS)
+        # fails the spelling, not the existence -- probe the parent
+        # directory for the same NAME in any case; a directory named like
+        # the engine never counts (isfile guard), and with no match the
+        # honest error below still raises (never point at a guess).
+        parent = os.path.dirname(os.path.abspath(env_path))
+        wanted = os.path.basename(env_path).lower()
+        try:
+            entries = sorted(os.listdir(parent))
+        except OSError:
+            entries = []
+        for name in entries:
+            candidate = os.path.join(parent, name)
+            if name.lower() == wanted and os.path.isfile(candidate):
+                return candidate
         raise StockfishNotFoundError(
             f"STOCKFISH_PATH is set to {env_path!r} but that file does not exist. "
             f"Download Stockfish from {STOCKFISH_DOWNLOAD_URL} and point the "

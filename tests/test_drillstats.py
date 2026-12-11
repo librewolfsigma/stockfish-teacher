@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, timedelta
 
 from teacher.drill import Drill, load_stats, run_session, stats_summary
 
@@ -205,12 +205,16 @@ def test_due_report_lists_due_positions(tmp_path, capsys) -> None:
     from teacher.cli import cmd_due
     path = tmp_path / "stats.json"
     path.write_text(json.dumps({
+        # dues RELATIVE to the real clock: cmd_due uses date.today() and
+        # the calendar rolled over mid-project (2026-12-10 -> 12-11),
+        # turning yesterday's "future" position due -- the contract is
+        # one due + one future, on every calendar day
         "fenA": {"asked": 2, "solved": 2, "skipped": 0, "label": "blunder",
                  "last": "solved", "interval": 6, "ease": 2.5, "streak": 2,
-                 "due": "2026-12-09"},
+                 "due": (date.today() - timedelta(days=2)).isoformat()},
         "fenB": {"asked": 1, "solved": 1, "skipped": 0, "label": "mistake",
                  "last": "solved", "interval": 1, "ease": 2.5, "streak": 1,
-                 "due": "2026-12-11"},  # future: not listed
+                 "due": (date.today() + timedelta(days=1)).isoformat()},  # future: not listed
     }), encoding="utf-8")
     rc = cmd_due(type("A", (), {"stats": str(path)})())
     out = capsys.readouterr().out

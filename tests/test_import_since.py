@@ -40,7 +40,11 @@ def test_lichess_without_since_has_no_since_param() -> None:
 def test_chesscom_since_stops_at_older_archive_month() -> None:
     now = time.time()
     this_month = time.strftime("%Y/%m", time.gmtime(now))
-    older = time.strftime("%Y/%m", time.gmtime(now - 40 * 86400))
+    # 70 days back: 40 landed INSIDE the 30-day cutoff's month when
+    # the calendar rolled (a month is <= 31 days, so today-70 and
+    # today-30 can never share one) -- the stop must not depend on
+    # where the month boundary falls
+    older = time.strftime("%Y/%m", time.gmtime(now - 70 * 86400))
     recent = time.strftime("%Y/%m", time.gmtime(now - 5 * 86400))
     archives = [f"https://api.chess.com/pub/player/u/games/{older}",
                 f"https://api.chess.com/pub/player/u/games/{recent}"]

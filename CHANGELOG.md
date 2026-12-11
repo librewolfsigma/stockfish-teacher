@@ -110,6 +110,11 @@ versions [SemVer](https://semver.org/).
   measure the repeat-cause rate before vs after the learner's first
   drill day (dates split the corpus; no claim under n=5).
 
+- **find_stockfish case fallback**: a `STOCKFISH_PATH` spelled with
+  the wrong case (Windows `Stockfish.EXE` on a case-sensitive
+  filesystem) now resolves the real binary instead of dying; no match
+  still raises honestly.
+
 ### Fixed
 
 - **W1.5 — the fork detector (the confidence floor's first finding)**:

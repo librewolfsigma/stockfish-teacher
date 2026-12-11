@@ -3811,3 +3811,44 @@ tests/test_lab.py
 full suite (SF19): 715 passed, 4 skipped in 969.27s (0:16:09)
   -- 694 + test_cli_help 2 + test_lab 15 + test_verify_promotions 4
 ```
+
+## S42 (2026-12-10): the audit round's last open item — STOCKFISH_PATH case-insensitive fallback
+
+S35 closed the external audit's five chess-logic findings (each already
+landed here, pinned in test_audit_group5.py) and the tech-debt list;
+one audit item stayed open: a STOCKFISH_PATH spelled with the wrong
+case dies on a case-SENSITIVE filesystem ("file does not exist") while
+the binary sits right there — Windows archives ship Stockfish.EXE /
+STOCKFISH.EXE spellings, and Linux or case-sensitive APFS take the
+spelling literally.  find_stockfish now probes the parent directory
+once for the same NAME in any case (sorted scan, deterministic), a
+DIRECTORY named like the engine never counts (isfile guard), and with
+no match the honest error still raises — the fallback never points at
+a guess.
+
+```
+tests/test_config.py
+  10 passed in 0.20s  (3 new: the case-mismatch resolves to the real
+  file; no variant -> the error still raises; a directory named like
+  the engine is never returned)
+$ STOCKFISH_PATH=/tmp/my-project/bin/stockfish python -c find_stockfish
+  resolves the real engine unchanged
+```
+
+The same run caught the calendar rollover (2026-12-10 -> 12-11) doing
+exactly what it does to every project on every month boundary: two
+tests pinned to the real clock broke while NOTHING changed.  Both
+contracts survive, only the calendar-pinning dies:
+
+- test_due_report_lists_due_positions: cmd_due reads date.today(), so
+  the "future: not listed" position due 2026-12-11 became due today
+  and the count moved 1 -> 2.  The dues are now RELATIVE to the real
+  clock (today-2 overdue, today+1 future) -- one due + one future on
+  every calendar day.  (The schedule_update tests were never exposed:
+  they pass an explicit today=.)
+- test_chesscom_since_stops_at_older_archive_month: the 40-day offset
+  landed INSIDE the 30-day cutoff's month on the rollover (40 days
+  back from Dec 11 is Nov 1; the cutoff is Nov 11 -- same month), so
+  the walk no longer stopped before it.  The offset is 70 days: a
+  month is at most 31 days, so today-70 and today-30 can never share
+  one, and the stop no longer depends on where the boundary falls.
