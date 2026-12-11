@@ -6,6 +6,10 @@ versions [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.8.0] - 2026-12-11
+
 ### Added
 
 - **W2.1/W2.2 — spaced-repetition memory (the habit loop)**: drill
@@ -17,6 +21,22 @@ versions [SemVer](https://semver.org/).
   `--stats`, `teacher plan` LEADS with the due-drill block — the total
   stays 15 minutes and schedule changes never touch a drill's verified
   content.
+
+- **The confidence system — the 80% floor** (maintainer directive
+  2026-12-09: everything the coach chooses must be highest confidence,
+  measured, and anything below 80% needs an immediate fix).  Every
+  teaching claim's score is the weakest of its measured components:
+  pooled oracle-audit agreement for its fact kind, the magnitude band
+  from the published classification buckets, binary replayability.
+  `teacher confidence` prints the per-kind table with the needs-fix
+  playbook and exits 1 while any measured kind is below the floor; the
+  drill queue refuses below-floor drills (escalated in the text with
+  their measured rates, never silently dropped); the nightly audit
+  writes its table as JSON and the confidence step fails the job while
+  a kind is below the floor.  First real finding, shipped with the
+  system: the fork detector measures 70% pooled (14/20 across both
+  Dec-9 audits) — its fix is ROADMAP W1.5.  Unmeasured kinds are never
+  claimed as measured (fail-closed).  Design: `docs/CONFIDENCE.md`.
 
 ### Changed
 
@@ -110,10 +130,6 @@ versions [SemVer](https://semver.org/).
   measure the repeat-cause rate before vs after the learner's first
   drill day (dates split the corpus; no claim under n=5).
 
-- **find_stockfish case fallback**: a `STOCKFISH_PATH` spelled with
-  the wrong case (Windows `Stockfish.EXE` on a case-sensitive
-  filesystem) now resolves the real binary instead of dying; no match
-  still raises honestly.
 
 ### Fixed
 
@@ -127,23 +143,10 @@ versions [SemVer](https://semver.org/).
   carried on the fact).  Re-audited on the full pool (2026-12-10):
   fork 7/8 = **87.5%** — floor cleared, `teacher confidence` exits 0.
 
-### Added
-
-- **The confidence system — the 80% floor** (maintainer directive
-  2026-12-09: everything the coach chooses must be highest confidence,
-  measured, and anything below 80% needs an immediate fix).  Every
-  teaching claim's score is the weakest of its measured components:
-  pooled oracle-audit agreement for its fact kind, the magnitude band
-  from the published classification buckets, binary replayability.
-  `teacher confidence` prints the per-kind table with the needs-fix
-  playbook and exits 1 while any measured kind is below the floor; the
-  drill queue refuses below-floor drills (escalated in the text with
-  their measured rates, never silently dropped); the nightly audit
-  writes its table as JSON and the confidence step fails the job while
-  a kind is below the floor.  First real finding, shipped with the
-  system: the fork detector measures 70% pooled (14/20 across both
-  Dec-9 audits) — its fix is ROADMAP W1.5.  Unmeasured kinds are never
-  claimed as measured (fail-closed).  Design: `docs/CONFIDENCE.md`.
+- **find_stockfish case fallback**: a `STOCKFISH_PATH` spelled with
+  the wrong case (Windows `Stockfish.EXE` on a case-sensitive
+  filesystem) now resolves the real binary instead of dying; no match
+  still raises honestly.
 
 ## [0.7.1] - 2026-12-09
 

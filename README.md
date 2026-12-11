@@ -11,10 +11,9 @@ Runs **fully offline**. No LLM, no internet inside the product: every
 sentence is assembled from templates filled with *verified facts* (each fact
 carries a move sequence that can be replayed to prove it).
 
-Release-ready: the v0.1.1 sdist + wheel build with the correct version
-(0.0.0 packaging blocker fixed), pass `twine check` with no warnings, and
-install cleanly into a fresh venv — publish steps in
-[`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md).
+Release-ready: the 0.8.0 sdist + wheel build with the correct version,
+pass `twine check` with no warnings, and install cleanly into a fresh venv —
+publish steps in [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md).
 
 ## How it works
 

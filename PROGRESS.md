@@ -3852,3 +3852,45 @@ contracts survive, only the calendar-pinning dies:
   the walk no longer stopped before it.  The offset is 70 days: a
   month is at most 31 days, so today-70 and today-30 can never share
   one, and the stop no longer depends on where the boundary falls.
+
+## S43 (2026-12-11): release prep — 0.8.0 cut, packaged, and verified (publish stays with the maintainer)
+
+The W-series is complete, so this slice PREPARES the release without
+publishing it: the version source bumps 0.7.1 -> 0.8.0 (single source
+teacher/__init__.py; the packaging pin in test_packaging.py moves with
+it), CHANGELOG's [Unreleased] becomes [0.8.0] - 2026-12-11 (the
+stray second Added block merged into the first; the find_stockfish
+case fallback re-filed under Fixed where it belongs; [Unreleased] left
+honest: "Nothing yet."), README's stale v0.1.1 release sentence
+updated, RELEASE_NOTES_v0.8.0.md written (user-facing highlights:
+habit loop, repertoire/opponents/deviations, endgame/drift,
+goals/tiers, workers + incremental coverage, import-file + retry,
+adaptive tone + socratic, evidence lab, the 80% floor), and
+docs/RELEASE_CHECKLIST.md rewritten for 0.8.0 with THIS slice's fresh
+evidence instead of the 0.1.1-era claims.
+
+```
+python -m build
+  Successfully built stockfish_teacher-0.8.0.tar.gz and
+  stockfish_teacher-0.8.0-py3-none-any.whl
+twine check dist/*
+  PASSED (both artifacts, no warnings)
+fresh venv (py3.12, repo code NOT on the path):
+  pip install dist/stockfish_teacher-0.8.0-py3-none-any.whl
+  teacher --version  ->  teacher 0.8.0
+  teacher doctor (no engine) -> honest PROBLEM/FIX download message,
+  exit 0 — a clean machine never crashes
+sdist content policy (CI-job parity, by hand): LICENSE, CHANGELOG.md,
+  README, examples/ present; no .env / *.db / *.pb.gz / weights/ /
+  >1 MB entries
+teacher --version works with NO engine configured (argparse prints
+  before any engine resolution)
+```
+
+Full suite for the 0.8.0 release-prep state (SF19): 718 passed,
+4 skipped in 701.32s (0:11:41), exit 0 — identical counts to S42 (no
+code changed; the version pin moved with the version).
+
+Publish steps stay in the checklist for the maintainer (tag v0.8.0,
+gh release create with dist/* and the notes file, optional twine
+upload — credentials never live in the sandbox).

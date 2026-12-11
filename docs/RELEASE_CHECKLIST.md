@@ -1,34 +1,41 @@
-# Release checklist — v0.1.1
+# Release checklist — v0.8.0
 
-Everything below was verified in this repository before this checklist was
-committed; the maintainer only executes the publish steps (they need
-GitHub/PyPI credentials that must not live in the sandbox).
+Everything below was verified in this repository on 2026-12-11 before this
+checklist was committed; the maintainer only executes the publish steps
+(they need GitHub/PyPI credentials that must not live in the sandbox).
 
-## 1. Verified before this checklist (evidence in PROGRESS.md)
+## 1. Verified before this checklist (evidence in PROGRESS.md, S43)
 
-- [x] Full test suite green locally, including lc0/Maia tests
-      (233 passed, 0 skipped — round 3b).
-- [x] CI on the release-commit SHA: windows / test(3.11) / test(3.12) /
-      packaging = success. macOS may sit "queued" on GitHub runner
-      capacity — that is a runner-availability issue, not a code gate.
-- [x] `python3 -m build` produces sdist + wheel; `twine check dist/*`
-      passes; the wheel installs into a fresh venv and `teacher --version`
-      prints 0.1.1.
-- [x] Packaging content policy (CI job): sdist has LICENSE, no `.env`,
-      no `*.db`, no `*.pb.gz`, no `weights/`, nothing over 1 MB.
-- [x] Live end-to-end: `import` (lichess) → `plan` → `report` on real
-      imported games; `doctor` reports a healthy install.
+- [x] Full test suite green locally: **718 passed, 4 skipped, exit 0**
+      (Stockfish 19, 12:03) — includes the packaging guards
+      (tests/test_packaging.py) and the calendar-rollover fixes.
+- [x] CI green on the last feature commit (`c17046e`, S42): all 8 jobs —
+      windows / test(3.11) / test(3.12) / macos / nosf / packaging /
+      gates / claims.  Release prep (S43) re-runs the suite and CI.
+- [x] `python3 -m build` produces sdist + wheel with the correct version
+      (single source `teacher.__version__ = "0.8.0"`, dynamic wiring
+      pinned by test_packaging.py since the 0.0.0 blocker).
+- [x] `twine check dist/*` — PASSED for both artifacts, no warnings.
+- [x] The wheel installs into a fresh venv (Python 3.12, no repo code on
+      the path): `teacher --version` prints `teacher 0.8.0`; `teacher
+      doctor` without an engine prints the honest PROBLEM/FIX download
+      message and exits 0 (no crash on a clean machine).
+- [x] Packaging content policy (CI job parity, checked by hand): sdist
+      carries LICENSE, CHANGELOG.md, README, examples/; no `.env`, no
+      `*.db`, no `*.pb.gz`, no `weights/`, nothing over 1 MB.
+- [x] `teacher --version` works with NO engine configured (argparse
+      prints before any engine resolution).
 
 ## 2. Publish steps (maintainer, with credentials)
 
 ```bash
 # tag the release commit (the SHA that CI verified)
-git tag -a v0.1.1 -m "v0.1.1: verified explanations, import/plan/report, doctor" <sha>
-git push origin v0.1.1
+git tag -a v0.8.0 -m "v0.8.0: the coaching round — habit loop, repertoire/opponents/deviations, tiers, evidence lab, 80% confidence floor" <sha>
+git push origin v0.8.0
 
 # GitHub release with the built artifacts
-gh release create v0.1.1 dist/* --title "v0.1.1" \
-  --notes-file RELEASE_NOTES_v0.1.1.md
+gh release create v0.8.0 dist/* --title "v0.8.0" \
+  --notes-file RELEASE_NOTES_v0.8.0.md
 
 # optional, when PyPI credentials exist:
 python3 -m twine upload dist/*
@@ -36,21 +43,25 @@ python3 -m twine upload dist/*
 
 ## 3. After publishing
 
-- [ ] Fresh venv: `pip install stockfish-teacher==0.1.1` (or from the
-      GitHub release wheel), then `teacher doctor` — expect version 0.1.1
+- [ ] Fresh venv: `pip install stockfish-teacher==0.8.0` (or from the
+      GitHub release wheel), then `teacher doctor` — expect version 0.8.0
       and a clear Stockfish-download message on a clean machine.
 - [ ] Confirm the GitHub release page renders the notes and the two
       artifacts (sdist + wheel).
-- [ ] Bump `__version__` in `teacher/__init__.py` on main to 0.1.2.dev
-      only when the next round starts (not before release).
+- [ ] Bump `__version__` in `teacher/__init__.py` (and the pin in
+      tests/test_packaging.py) only when the next round starts, not
+      before release.
 
 ## Honest gaps documented at release time
 
-- macOS CI proof pending GitHub runner capacity (never failed — never ran).
-  ✅ RESOLVED 2026-12-09: the `macos` CI job now runs green on every push
-  (first green run 48322230536 on b3d6070; green again in 48328976359 and
-  48343377158) — the capacity problem did not return after the macOS-13
-  retirement fix (ROADMAP C1).
-- chess.com import returns 403 from datacenter IPs (Cloudflare); lichess
-  import is reliable. Documented in README and the import module.
-- No reminder scheduling inside the tool; `teacher plan` prints the plan.
+- chess.com import returns 403 from datacenter IPs (Cloudflare);
+  lichess import and PGN file/dir import are reliable.  Documented in
+  README and the import module.
+- PyPI upload is optional and untested from this project (no
+  credentials in the sandbox); the GitHub release + wheel is the
+  supported install path until then.
+- The evidence lab (repeat-cause rates) quotes numbers only at n ≥ 5
+  cause-carrying weak moves per bucket; smaller corpora print the
+  honest "too few weak moves for a claim" line instead of a rate.
+- No reminder scheduling inside the tool; `teacher plan` prints the
+  plan (the habit loop's `teacher due` is the daily entry point).
