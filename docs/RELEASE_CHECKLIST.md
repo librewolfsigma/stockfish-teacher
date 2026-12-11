@@ -60,6 +60,15 @@ python3 -m twine upload dist/*
 
 ## Honest gaps documented at release time
 
+- The nightly-audit is an engine-noise signal, not a release gate (its
+  own header: "an engine build can flip a quiet-move verdict").  Since
+  S45 (2026-12-11) it audits with the CALIBRATED engine (official SF19)
+  instead of apt's stockfish, so a below-floor dip is now comparable
+  with the stored KIND_AGREEMENT rates; the 2026-12-11 dip (hanging
+  78.6%, fork 75% on apt stockfish) was engine-version noise, not a
+  detector regression.  A red nightly on SF19 still deserves a look —
+  the confidence step reds BY DESIGN.
+
 - chess.com import returns 403 from datacenter IPs (Cloudflare);
   lichess import and PGN file/dir import are reliable.  Documented in
   README and the import module.
