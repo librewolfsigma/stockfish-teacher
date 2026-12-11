@@ -23,6 +23,12 @@ checklist was committed; the maintainer only executes the publish steps
 - [x] Packaging content policy (CI job parity, checked by hand): sdist
       carries LICENSE, CHANGELOG.md, README, examples/; no `.env`, no
       `*.db`, no `*.pb.gz`, no `weights/`, nothing over 1 MB.
+- [x] Live end-to-end rehearsal (S44): the whole user journey through
+      the 0.8.0 wheel in a fresh venv on a real 12-game corpus —
+      review/drill/due/plan/repertoire/deviations/opponents/tiers/goals/
+      lab/report/confidence/doctor all exit 0 (evidence in
+      PROGRESS.md); the rehearsal found and fixed plan's crash on
+      header-only games before release.
 - [x] `teacher --version` works with NO engine configured (argparse
       prints before any engine resolution).
 

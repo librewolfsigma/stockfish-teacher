@@ -151,3 +151,16 @@ def test_plan_without_history_has_no_drill_claim() -> None:
     games = [[fake_entry("blunder", ("hanging",))],
              [fake_entry("mistake", ("hanging",))]]
     assert "drilled on" not in plan_text(games, None)
+
+
+def test_plan_skips_header_only_game() -> None:
+    # caught by the 0.8.0 release rehearsal (a real 12-game corpus with a
+    # header-only game crashed plan with "ValueError: no reviewed moves"):
+    # accuracy_report's rule (audit item 16/31 -- an empty game carries no
+    # signal, it is labelled, never crashed on) applies to the plan's
+    # baseline accuracy too
+    real = fake_entry("blunder", ("hanging",))
+    items = build_plan([[real], []])
+    baseline = [i for i in items if i.activity == "baseline check"]
+    assert baseline and "verified accuracy is" in baseline[0].detail
+    assert "header-only" in baseline[0].detail

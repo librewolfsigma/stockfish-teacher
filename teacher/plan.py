@@ -101,12 +101,21 @@ def build_plan(games: list[list[ReviewEntry]],
         return [PlanItem(15, "import and review a game first",
                          "run: teacher import lichess <user> then "
                          "teacher review imported_games.pgn")]
-    accuracy = sum(game_accuracy(game) for game in games) / len(games)
+    # accuracy_report's rule (audit item 16/31): a header-only game
+    # carries no accuracy signal -- it is skipped, never crashed on
+    # (the 0.8.0 release rehearsal caught plan crashing where the
+    # accuracy report already labelled).  The `not entries` guard above
+    # keeps `scored` non-empty.
+    scored = [game_accuracy(game) for game in games if game]
+    accuracy = sum(scored) / len(scored)
+    skipped = len(games) - len(scored)
+    skip_note = (f" ({skipped} header-only game(s) skipped: no accuracy signal)"
+                 if skipped else "")
     items.append(PlanItem(
         2, "baseline check",
         f"your verified accuracy is {accuracy:.1f}% over {len(entries)} "
-        f"moves ({len(weak)} weak moves). Rerun after training to see the "
-        "trend (teacher accuracy imported_games.pgn)."))
+        f"moves ({len(weak)} weak moves){skip_note}. Rerun after training to "
+        "see the trend (teacher accuracy imported_games.pgn)."))
     patterns = top_patterns(games)
     if patterns:
         # W2.3: the coach remembers -- causes recurring across games

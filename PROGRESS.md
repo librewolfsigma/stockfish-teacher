@@ -3894,3 +3894,46 @@ code changed; the version pin moved with the version).
 Publish steps stay in the checklist for the maintainer (tag v0.8.0,
 gh release create with dist/* and the notes file, optional twine
 upload — credentials never live in the sandbox).
+
+## S44 (2026-12-11): the 0.8.0 release rehearsal — 13 commands on a real corpus; plan's header-only crash found and fixed
+
+The S43 checklist verified packaging; the ONE 0.1.1-era item it had not
+re-verified was the LIVE end-to-end journey.  This slice runs the whole
+user journey with the 0.8.0 WHEEL from a FRESH venv (py3.12, no repo
+code on the path) on a 12-game cut of tests/data/real_games.pgn
+(119 games, engine Stockfish 19, workers=2):
+
+```
+review       rc=0  (2375 lines)      repertoire   rc=0  (139)
+drill        rc=0  (307, session)     deviations   rc=0  (114)
+due          rc=0  ("nothing due")    opponents    rc=0  (20)
+plan         rc=1 -> FIXED            tiers        rc=0  (521)
+goals        rc=0  (7)                lab          rc=0  (10)
+report       rc=0  (HTML 1973103 B)   confidence   rc=0  (8)
+doctor       rc=0  (9)
+lab honesty: "repeat-cause rate before: n=0 ... too few weak moves for
+  a claim (no rate)" — the n>=5 guard renders on real data
+confidence: "confidence floor: 80% ... all measured kinds clear the
+  floor"
+```
+
+THE REHEARSAL CAUGHT A REAL CRASH: `teacher plan` died with
+"ValueError: no reviewed moves" when the corpus contains games with no
+reviewable moves (the rehearsal cut carried header-only / illegal-SAN
+games — exactly what a real import can look like).  accuracy_report
+already had the rule (audit item 16/31: an empty game is labelled,
+never crashed on); build_plan predated it.  Fixed with the SAME rule:
+scored = [game_accuracy(g) for g in games if g], and the baseline line
+states the exclusion honestly — "12 header-only game(s) skipped: no
+accuracy signal".  Post-fix, the SAME command through the REBUILT
+wheel: rc=0, the note renders, accuracy comes from the real games.
+
+Tests (test-first, red for the crash): test_plan_skips_header_only_game
+— build_plan([[real], []]) no longer raises, the note appears; plan +
+accuracy + pipeline = 30 passed.  Full suite (SF19): 719 passed,
+4 skipped in 719.67s (0:11:59), exit 0 — 718 + the new regression test.
+
+Recovered into this commit: scripts/s43_release_prep.py (the S43
+version/changelog/README edit script — it lived only as the harness's
+bare-UUID worktree snapshot, the same recovery pattern as S36's
+patch_w9.py) and scripts/s44_rehearsal.sh (this slice's journey).
