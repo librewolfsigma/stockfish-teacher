@@ -42,7 +42,7 @@ jobs:
           python -m pip install --quiet "chess>=1.10,<2.0" pytest
           curl -sL -o sf19.tar.gz https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
           tar xzf sf19.tar.gz
-          sudo install stockfish/stockfish /usr/local/bin/stockfish
+          sudo install stockfish/stockfish-linux-x86-64-universal /usr/local/bin/stockfish
           stockfish --version | head -1 || true
       - name: Engine-as-oracle audit (200 sampled facts)
         run: python scripts/oracle_audit.py --sample 200 --write-json audit.json

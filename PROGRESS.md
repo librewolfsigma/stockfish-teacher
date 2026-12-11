@@ -3968,3 +3968,10 @@ hanging   66/84  78.6%  NEEDS FIX (below floor)
 KIND_AGREEMENT (confidence.py, SF19 full pool 2026-12-10):
 fork 7/8 = 87.5%; hanging 144/176 = 81.8%
 ```
+
+The first dispatch of the pinned nightly failed in the INSTALL step
+(not the audit): the sf_19 universal tarball's binary is named
+stockfish/stockfish-linux-x86-64-universal, not stockfish/stockfish
+("install: cannot stat").  Install line fixed; the layout verified
+against the real tarball (extracted and executed locally: "Stockfish 19
+by the Stockfish developers").
