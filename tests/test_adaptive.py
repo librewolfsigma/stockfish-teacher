@@ -43,7 +43,10 @@ def test_cli_review_accepts_adaptive_flag() -> None:
 YOU_MISSED_PGN = "1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. a3 Nf6 5. h3 d6"
 
 
-def test_review_with_adaptive_smoke(engine: Engine) -> None:
+def test_review_with_adaptive_smoke(engine: Engine, monkeypatch) -> None:
+    # the gate is tested in tests/test_consequence.py; this pins the
+    # adaptive-time-budget mechanics under the documented kill-switch
+    monkeypatch.setenv("TEACHER_NO_CONSEQUENCE", "1")
     entries = review_pgn(YOU_MISSED_PGN, engine, adaptive=True)
     d6 = entries[9]
     assert d6.san == "d6"

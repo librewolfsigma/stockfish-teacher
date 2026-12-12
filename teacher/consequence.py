@@ -81,7 +81,12 @@ class ConsequenceProber:
         """White-POV cp of `board` at the oracle's depth, or 0 when the
         probe is unmeasurable (timeout, engine death twice)."""
         for attempt in (0, 1):
-            engine = self._engine or self._factory()
+            try:
+                engine = self._engine or self._factory()
+            except Exception:
+                # no probe engine constructible (the nosf CI job: no
+                # stockfish installed) — unmeasurable, claim kept
+                return 0
             self._engine = engine
             result: dict = {}
 
@@ -131,20 +136,23 @@ def _pov(cp_white: int, color: chess.Color) -> int:
 def gate_hanging_facts(
     facts: list[Fact],
     board: chess.Board,
-    before_cp: int,
     eval_after,
     *,
     tol_cp: int = HANGING_CONSEQUENCE_TOL_CP,
 ) -> tuple[list[Fact], list[dict]]:
     """Filter hanging facts by their engine-measured consequence.
 
-    `before_cp` is the White-POV eval of `board` (the review's own
-    analysis); `eval_after(board_after)` returns the White-POV cp of the
-    position after the capture (mate scores arrive as ±MATE_CP from the
-    closure).  Returns (kept_facts, dropped_reports) — the report
-    carries the evidence fields a PROGRESS entry or audit-style log
-    needs (fen, square, attacker, swing vs expected)."""
-    attacker = None
+    BOTH evals are measured by the SAME injected engine at the SAME
+    depth (S49.2): `eval_after` is called first on `board` itself (the
+    before-eval, cached for the whole call — one measurement per
+    position, not per fact) and then on each capture position; mixing
+    the review's time-based before-eval with a depth-12 probe produced
+    spurious catastrophes on the engine's own best moves.  Mate scores
+    arrive as ±MATE_CP from the closure.  Returns (kept_facts,
+    dropped_reports) — the report carries the evidence fields a
+    PROGRESS entry or audit-style log needs (fen, square, attacker,
+    swing vs expected)."""
+    before_eval = None
     kept: list[Fact] = []
     dropped: list[dict] = []
     for fact in facts:
@@ -156,10 +164,12 @@ def gate_hanging_facts(
         if cap is None:  # defensive: no legal attacker found (stale data)
             kept.append(fact)
             continue
+        if before_eval is None:
+            before_eval = eval_after(board)
         after_board = board.copy(stack=False)
         after_board.push(cap)
         after_cp = eval_after(after_board)
-        swing = _pov(after_cp, attacker) - _pov(before_cp, attacker)
+        swing = _pov(after_cp, attacker) - _pov(before_eval, attacker)
         expected = (PIECE_VALUES[board.piece_type_at(cap.to_square) or
                                  chess.PAWN]
                     - PIECE_VALUES[board.piece_at(cap.from_square).piece_type])

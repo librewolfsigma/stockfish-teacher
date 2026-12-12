@@ -93,6 +93,10 @@ def test_fact_confidence_replay_failure_scores_zero() -> None:
 def test_queue_escalates_below_floor_and_stays_visible(monkeypatch) -> None:
     from teacher import confidence
     from teacher.drill import queue_report
+    # the S49 consequence gate is tested in tests/test_consequence.py;
+    # this test pins the ESCALATION NAMING mechanics under the
+    # documented kill-switch
+    monkeypatch.setenv("TEACHER_NO_CONSEQUENCE", "1")
     # mechanism test: measured constants swapped for below-floor rates
     monkeypatch.setattr(confidence, "KIND_AGREEMENT",
                         {**confidence.KIND_AGREEMENT,

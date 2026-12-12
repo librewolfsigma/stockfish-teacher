@@ -436,15 +436,11 @@ def _review_game(
     def _gate(facts: list, position: chess.Board, analysis) -> list:
         if not consequence_on:
             return facts
-        line = analysis.best()
-        if line is None:
-            return facts
-        before_cp = (MATE_CP if (line.mate is not None and line.mate > 0)
-                     else -MATE_CP if (line.mate is not None
-                                       and line.mate < 0)
-                     else line.cp or 0)
-        kept, _dropped = gate_hanging_facts(facts, position, before_cp,
-                                            _eval_after)
+        # S49.2: the gate measures before AND after with the SAME probe
+        # engine at the oracle's depth — the review's own analysis is
+        # time-based and weaker, and mixing the two produced spurious
+        # catastrophes on the engine's own best moves
+        kept, _dropped = gate_hanging_facts(facts, position, _eval_after)
         return kept
 
     for ply, node in enumerate(game.mainline()):

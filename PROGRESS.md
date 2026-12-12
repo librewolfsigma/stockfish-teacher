@@ -4238,3 +4238,51 @@ Fix (TDD, tests/test_consequence.py = 16 passed):
 Evidence: pytest tests/test_consequence.py tests/test_oracle_audit_fix.py
 = 16 passed; smoke 2 games rc=0 in 20.7s (0 traceback lines).
 Gates: claims OK, hygiene OK.
+
+## S49.2 (2026-12-12): the gate measured evals from DIFFERENT search strengths — spurious catastrophes on the engine's own best moves
+
+The full-suite run after S49.1 exposed three CI-visible failures that
+were NOT test noise: with the gate on, the drill queue emptied (0
+actionable), and the OWNER REGRESSION contract
+(test_positional_explain: for 5...d6? the text must lead with "You
+missed") broke — the pawn-shield fact led instead.
+
+Instrumented review of the YOU_MISSED fixture (evidence: the dropped
+report `DROP e4(pawn) by f6 swing=-333` on the position
+`r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/P4N1P/1PPP1PP1/RNBQK2R b`) showed
+the gate calling the engine's OWN BEST MOVE (Nxe4, straight from the
+PV's head) a catastrophe.  Root cause: the review's before-eval is
+TIME-based (0.15 s budget) while the probe is DEPTH-12 — different
+search strengths produce different evals, and a 333 cp gap is not
+noise.  The audit never had this problem: it measures before and after
+at the same depth in the same engine session.
+
+FIX: gate_hanging_facts no longer consumes the review's own analysis —
+it measures BOTH sides with the same injected engine at the oracle's
+depth (the before-eval once per position, not per fact).  This also
+tightens audit-identity: gate and oracle now run the identical
+measurement.  explain.py's _gate passes only the eval callable.
+
+TDD: tests/test_consequence.py rewritten to the same-strength contract
+(18 passed; the _stack_eval fixture keys the eval by whether the
+capture has been played).  The drill/confidence/adaptive mechanics
+tests (drill floor, escalation naming, limit, CLI end-to-end, adaptive
+budget) run under TEACHER_NO_CONSEQUENCE=1 — their fixtures hinge on
+poisoned-pawn hanging claims the gate now honestly drops (the probe
+shows Qxe5/Bxf7 throw away a forced mate: swing −10000); the gate's
+behavior is pinned by its own tests.  The prober's factory failure
+(nosf CI: no engine installed) now degrades to neutral instead of
+crashing the review (test_prober_without_any_engine_yields_neutral).
+
+Verification: FULL local suite 748 passed, 4 skipped, exit 0 in
+699 s; the affected family
+(tests/test_consequence.py tests/test_oracle_audit_fix.py
+tests/test_positional_explain.py tests/test_drill_queue.py
+tests/test_confidence.py tests/test_adaptive.py tests/test_jobs.py
+tests/test_explain.py tests/test_parallel_review.py)
+= 67 passed.  Smoke review rc=0.
+
+Cost note: the recalibration audit that was running against the S49.1
+gate was killed — its fact pool was produced by the mixed-strength
+gate and would have poisoned the constants; it re-runs on this final
+code (S49.2) before S49b replaces KIND_AGREEMENT.
