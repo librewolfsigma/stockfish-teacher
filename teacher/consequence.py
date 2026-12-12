@@ -77,16 +77,23 @@ class ConsequenceProber:
             return MATE_CP if line.mate > 0 else -MATE_CP
         return line.cp or 0
 
-    def eval_cp(self, board: chess.Board) -> int:
-        """White-POV cp of `board` at the oracle's depth, or 0 when the
-        probe is unmeasurable (timeout, engine death twice)."""
+    def eval_cp(self, board: chess.Board) -> int | None:
+        """White-POV cp of `board` at the oracle's depth, or None when
+        the probe is unmeasurable (timeout, engine death twice, no
+        engine at all).
+
+        None is the honest signal (S50): the old neutral-0 read as
+        "measured, no consequence" and the gate KEPT claims it never
+        measured — the wedge-keep fail-open shipped unverifiable claims
+        and poisoned the calibration pool.  The gate fails closed on
+        None."""
         for attempt in (0, 1):
             try:
                 engine = self._engine or self._factory()
             except Exception:
                 # no probe engine constructible (the nosf CI job: no
-                # stockfish installed) — unmeasurable, claim kept
-                return 0
+                # stockfish installed) — unmeasurable
+                return None
             self._engine = engine
             result: dict = {}
 
@@ -106,11 +113,11 @@ class ConsequenceProber:
             runner.join(self._timeout_s)
             if not runner.is_alive() and result.get("a") is not None:
                 return self._convert(result["a"])
-            # dead or wedged: drop it; one recreation, then neutral
+            # dead or wedged: unmeasurable; one recreation, then None
             self._close()
             if attempt == 0:
                 self.recreates += 1
-        return 0
+        return None
 
 
 def _capture_move(board: chess.Board, fact: Fact) -> chess.Move | None:
@@ -153,6 +160,7 @@ def gate_hanging_facts(
     PROGRESS entry or audit-style log needs (fen, square, attacker,
     swing vs expected)."""
     before_eval = None
+    before_failed = False
     kept: list[Fact] = []
     dropped: list[dict] = []
     for fact in facts:
@@ -161,14 +169,39 @@ def gate_hanging_facts(
             continue
         attacker = not fact.side
         cap = _capture_move(board, fact)
-        if cap is None:  # defensive: no legal attacker found (stale data)
-            kept.append(fact)
+        if cap is None:
+            # no legal attacker replays on this board: the claim cannot
+            # be verified — fail closed (the old defensive keep was the
+            # same fail-open hole as the neutral-0 wedge)
+            dropped.append({"fen": board.fen(),
+                            "square": fact.data["square"],
+                            "piece": fact.data["piece"],
+                            "reason": "no_legal_capture"})
             continue
-        if before_eval is None:
+        if before_eval is None and not before_failed:
             before_eval = eval_after(board)
+            if before_eval is None:
+                before_failed = True
+        if before_failed:
+            # the position itself is unmeasurable: no hanging claim in
+            # it can be certified (S50 fail-closed)
+            dropped.append({"fen": board.fen(),
+                            "square": fact.data["square"],
+                            "piece": fact.data["piece"],
+                            "reason": "probe_unavailable",
+                            "when": "before"})
+            continue
         after_board = board.copy(stack=False)
         after_board.push(cap)
         after_cp = eval_after(after_board)
+        if after_cp is None:
+            dropped.append({"fen": board.fen(),
+                            "square": fact.data["square"],
+                            "piece": fact.data["piece"],
+                            "attacker_square": chess.square_name(cap.from_square),
+                            "reason": "probe_unavailable",
+                            "when": "after"})
+            continue
         swing = _pov(after_cp, attacker) - _pov(before_eval, attacker)
         expected = (PIECE_VALUES[board.piece_type_at(cap.to_square) or
                                  chess.PAWN]

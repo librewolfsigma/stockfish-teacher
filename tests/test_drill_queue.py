@@ -20,8 +20,13 @@ def test_queue_lists_the_missed_mate(monkeypatch) -> None:
     # the S49 consequence gate is tested in tests/test_consequence.py;
     # these tests pin the QUEUE MECHANICS (floor, visibility, limits) on
     # fixtures whose poisoned-pawn hanging claims the gate now honestly
-    # drops — so they run under the documented kill-switch
+    # drops — so they run under the documented kill-switch, and the
+    # above-floor path is pinned on swapped constants (the honest S49b
+    # hanging rate is 40.9%)
     monkeypatch.setenv("TEACHER_NO_CONSEQUENCE", "1")
+    from teacher import confidence
+    monkeypatch.setattr(confidence, "KIND_AGREEMENT",
+                        {**confidence.KIND_AGREEMENT, "hanging": (90, 100)})
     from teacher.drill import queue_report
     games = _review(MISSED_MATE_GAME)
     text = queue_report(games, labels=("missed_mate", "blunder"), limit=5)
@@ -42,8 +47,13 @@ def test_queue_respects_limit_and_reports_empty(monkeypatch) -> None:
     # the S49 consequence gate is tested in tests/test_consequence.py;
     # these tests pin the QUEUE MECHANICS (floor, visibility, limits) on
     # fixtures whose poisoned-pawn hanging claims the gate now honestly
-    # drops — so they run under the documented kill-switch
+    # drops — so they run under the documented kill-switch, and the
+    # above-floor path is pinned on swapped constants (the honest S49b
+    # hanging rate is 40.9%)
     monkeypatch.setenv("TEACHER_NO_CONSEQUENCE", "1")
+    from teacher import confidence
+    monkeypatch.setattr(confidence, "KIND_AGREEMENT",
+                        {**confidence.KIND_AGREEMENT, "hanging": (90, 100)})
     from teacher.drill import queue_report
     games = _review(MISSED_MATE_GAME)
     text = queue_report(games, labels=("missed_mate", "blunder"), limit=1)
@@ -68,6 +78,9 @@ def test_cli_drill_queue_end_to_end(capsys, tmp_path, monkeypatch) -> None:
     # CLI drill-queue mechanics (see the constant at file top of the
     # unit tests) under the documented kill-switch
     monkeypatch.setenv("TEACHER_NO_CONSEQUENCE", "1")
+    from teacher import confidence
+    monkeypatch.setattr(confidence, "KIND_AGREEMENT",
+                        {**confidence.KIND_AGREEMENT, "hanging": (90, 100)})
     # headers so the NEW --player flag has real names to match
     headed = '[Event "Missed mate"]\n[White "Tester"]\n[Black "Visitor"]\n' \
              '[Result "*"]\n\n1. e4 e5 2. Bc4 Bc5 3. Qh5 Nf6 4. d3 *\n'

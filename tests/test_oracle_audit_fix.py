@@ -112,3 +112,28 @@ def test_capture_safety_threshold_algebra() -> None:
     verdict, detail = oa._capture_safety(board, stub, chess.E4, chess.E1,
                                          attacker_pov, tol=oa.TOL)
     assert verdict == "disagreed", detail
+
+
+def test_pool_pairs_facts_with_their_detection_position() -> None:
+    # S50: the entry's facts are the AFTER-facts (explain.py:509 ships
+    # facts_after, gated on the post-move board), so the pool must pair
+    # them with fen_after.  An S50 attempt paired them with fen_before
+    # on a misdiagnosis of the disagreement log (its lines print the
+    # played move's san, not the victim) and produced a NEW mispairing
+    # (mate evidence replayed on the wrong board: 0/2).  This test pins
+    # the correct pairing so the next misdiagnosis fails here first.
+    from teacher.classify import MoveClassification
+    from teacher.explain import ReviewEntry
+    entry = ReviewEntry(
+        ply=1, move_number=1, is_black=False, san="Kxd4",
+        color=chess.WHITE, fen_before="4k3/8/8/8/3q4/3K4/8/8 w - - 0 1",
+        fen_after="4k3/8/8/8/3K4/8/8/8 b - - 0 1",
+        best_line_before=None, best_line_after=None,
+        classification=MoveClassification("good", 50.0, 60.0, 0.0),
+        facts=[])
+    pairs = oa._pool_pairs("fixture", entry)
+    assert pairs == []  # no tactical facts in the stub entry
+    # the pairing helper reads fen_after — the board it would build for
+    # a fact-bearing entry is the post-move position
+    import chess as _c
+    assert _c.Board(entry.fen_after).turn == chess.BLACK

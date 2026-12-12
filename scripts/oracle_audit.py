@@ -230,6 +230,24 @@ def oracle_check(fact, board: chess.Board, engine) -> tuple[str, str]:
     return "reported", "positional claim: no engine verdict defined"
 
 
+def _pool_pairs(name: str, entry) -> list[tuple]:
+    """(name, entry, fact, board) tuples for one reviewed move.
+
+    The board is FEN_AFTER: that is where the entry's facts were
+    detected (explain.py:509 ships facts_after, collected and gated on
+    the post-move board).  An S50 attempt paired them with fen_before
+    instead — a misdiagnosis of the disagreement log (its lines print
+    the PLAYED MOVE's san, not the victim square), which produced a
+    NEW mispairing (mate evidence replayed on the wrong board: 0/2).
+    Reverted; the log now prints the audited fen so the next reader
+    does not repeat the mistake."""
+    board = chess.Board(entry.fen_after)
+    return [(name, entry, fact, board.copy(stack=False))
+            for fact in entry.facts
+            if fact.kind in ("hanging", "fork", "trapped",
+                             "mate_in_1", "mate_threat")]
+
+
 def _collect_facts(args, sample_size: int):
     random.seed(SEED)
     import benchmark_review
@@ -253,12 +271,7 @@ def _collect_facts(args, sample_size: int):
         finally:
             signal.alarm(0)
         for entry in entries:
-            board = chess.Board(entry.fen_after)
-            for fact in entry.facts:
-                if fact.kind in ("hanging", "fork", "trapped",
-                                 "mate_in_1", "mate_threat"):
-                    pool.append((spec["name"], entry, fact,
-                                 board.copy(stack=False)))
+            pool.extend(_pool_pairs(spec["name"], entry))
     try:
         engine.__exit__(None, None, None)
     except Exception:
@@ -347,11 +360,15 @@ def main() -> int:
         stats[fact.kind][verdict] += 1
         print(f"  {i + 1}/{len(pool)} {fact.kind} {verdict}", flush=True)
         if verdict == "disagreed":
-            print(f"      detail: {detail} | fen_after "
-                  f"{entry.fen_after}", flush=True)
+            # the audited board is fen_after (the facts' detection
+            # position) — print THAT, not a hand-picked other fen: an
+            # S50 run printed fen_before here and the mismatch sent the
+            # investigation chasing a phantom pairing bug
+            print(f"      detail: {detail} | fen {entry.fen_after}",
+                  flush=True)
             disagreements.append(
                 (f"{name}: {entry.san} {fact.kind} @ {entry.fen_after}",
-                 detail, entry.fen_before))
+                 detail, entry.fen_after))
         if (i + 1) % 25 == 0:
             print(f"  {i + 1}/{len(pool)} facts done", flush=True)
     try:

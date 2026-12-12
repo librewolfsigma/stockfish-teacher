@@ -428,7 +428,17 @@ def _review_game(
     # S49.1: ONE probe engine per game (boot-per-probe was the CI cost
     # regression), recreated once on death, wedged probes bounded by a
     # thread timeout — and never the review's main engine
-    prober = ConsequenceProber(lambda: Engine(find_stockfish()))
+    # the factory must return an ENTERED engine: eval_cp probes run
+    # directly on the object, and an unentered Engine raises on
+    # analyse() — every probe failed since S49.1 (the neutral-keep
+    # masked it; the S50 fail-closed gate exposed it as wholesale
+    # probe_unavailable drops)
+    def _new_probe_engine():
+        probe_engine = Engine(find_stockfish())
+        probe_engine.__enter__()
+        return probe_engine
+
+    prober = ConsequenceProber(_new_probe_engine)
 
     def _eval_after(board: chess.Board) -> int:
         return prober.eval_cp(board)

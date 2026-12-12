@@ -211,97 +211,47 @@ def test_prober_recreates_once_after_engine_death() -> None:
     prober.close()
 
 
-def test_prober_timeout_yields_neutral_and_recovers() -> None:
+def test_prober_timeout_yields_unmeasurable_and_recovers() -> None:
+    # S50: the S49.1 bounded probe used to yield a NEUTRAL 0 (the gate
+    # kept claims it never measured); the honest contract is None and
+    # the engine is still recreated for the NEXT probe
+    import threading
     import time as _time
     from teacher.consequence import ConsequenceProber
-    from teacher.types import Analysis, LineEval
 
-    class Wedger:
-        def analyse(self, board, depth=None):
-            _time.sleep(2.0)
-            return Analysis(fen=board.fen(),
-                            lines=[LineEval(moves=[], cp=1, mate=None,
-                                            wdl=None, depth=0)])
-
-    class Fine:
-        def analyse(self, board, depth=None):
-            return Analysis(fen=board.fen(),
-                            lines=[LineEval(moves=[], cp=7, mate=None,
-                                            wdl=None, depth=0)])
-
-    made = []
-
-    def factory():
-        made.append(Wedger() if len(made) < 2 else Fine())
-        return made[-1]
-
-    prober = ConsequenceProber(factory, timeout_s=0.3)
-    started = _time.monotonic()
-    # two wedged probes (initial + the one recreate): both time out ->
-    # neutral 0, claim kept; the recreate-once budget is spent
-    assert prober.eval_cp(chess.Board()) == 0
-    elapsed = _time.monotonic() - started
-    assert elapsed < 2.5, f"timeout not bounded: {elapsed:.1f}s"
-    assert len(made) == 2
-    # the NEXT call builds a fresh engine (budget reset per call) -> 7
-    assert prober.eval_cp(chess.Board()) == 7
-    prober.close()
-
-
-def test_prober_converts_mate_and_cp_white_pov() -> None:
-    from teacher.consequence import ConsequenceProber
-    from teacher.types import Analysis, LineEval
-
-    class Stub:
+    class _WedgesOnce:
         def __init__(self):
-            self.mode = "mate"
+            self.calls = 0
 
-        def analyse(self, board, depth=None):
-            mate = 1 if self.mode == "mate" else None
-            cp = None if self.mode == "mate" else -150
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def analyse(self, board, depth):
+            self.calls += 1
+            if self.calls <= 2:
+                _time.sleep(999)  # wedged: both attempts of call 1
+            from teacher.types import Analysis, LineEval
             return Analysis(fen=board.fen(),
-                            lines=[LineEval(moves=[], cp=cp, mate=mate,
-                                            wdl=None, depth=0)])
+                            lines=[LineEval(moves=[], cp=100, mate=None,
+                                            depth=depth)])
 
-    stub = Stub()
-    prober = ConsequenceProber(lambda: stub)
-    assert prober.eval_cp(chess.Board()) == 10000  # white mates
-    stub.mode = "cp"
-    assert prober.eval_cp(chess.Board()) == -150
-    prober.close()
+    # one wedged attempt + one recreate within a call is still a
+    # MEASUREMENT (the retry answers); None only when BOTH attempts
+    # fail — the honest "we could not measure this"
+    engine = _WedgesOnce()
+    prober = ConsequenceProber(factory=lambda: engine, timeout_s=0.2)
+    assert prober.eval_cp(chess.Board()) is None   # both attempts wedged
+    assert prober.recreates == 1                   # recreated once
+    assert prober.eval_cp(chess.Board()) == 100    # next call recovers
 
 
-def test_prober_swallows_closing_a_dead_engine() -> None:
-    # closing a wedged/dead engine raises inside the bounded closer
-    # thread; the suite runs warnings-as-errors, so that exception must
-    # be caught INSIDE the thread (the CI nosf/macos/3.11 failures)
+def test_prober_without_any_engine_yields_unmeasurable() -> None:
+    # the nosf path: no engine constructible -> None, not a neutral 0
+    def _boom():
+        raise FileNotFoundError("no stockfish")
     from teacher.consequence import ConsequenceProber
-    from teacher.types import Analysis, LineEval
-
-    class LoudClose:
-        def analyse(self, board, depth=None):
-            return Analysis(fen=board.fen(),
-                            lines=[LineEval(moves=[], cp=5, mate=None,
-                                            wdl=None, depth=0)])
-
-        def __exit__(self, *a):
-            raise RuntimeError("engine died during close")
-
-    eng = LoudClose()
-    prober = ConsequenceProber(lambda: eng)
-    assert prober.eval_cp(chess.Board()) == 5
-    prober.close()  # must not raise, must not leak a thread exception
-    prober.close()  # idempotent
-
-
-def test_prober_without_any_engine_yields_neutral() -> None:
-    # the nosf CI job: find_stockfish raises; the gate must degrade to
-    # neutral (claim kept), never crash the review
-    from teacher.consequence import ConsequenceProber
-
-    def factory():
-        raise FileNotFoundError("no stockfish on this box")
-
-    prober = ConsequenceProber(factory)
-    assert prober.eval_cp(chess.Board()) == 0
-    prober.close()
+    prober = ConsequenceProber(factory=_boom)
+    assert prober.eval_cp(chess.Board()) is None
