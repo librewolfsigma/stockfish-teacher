@@ -4204,3 +4204,32 @@ proved SEE cannot even bite for win claims); root-cause-before-fixes
 turned "the detector overstates" (S46) into "the oracle measured the
 wrong direction" (S49); verification-before-completion kept every
 claim in this section cited.
+
+## S49.1 (2026-12-12): the CI cost regression from the S49 gate — bounded probes, visible timeouts
+
+The first CI run on c6d6e52 sat in_progress for hours on claims +
+test(3.11/3.12) (5 of 8 jobs green).  Root cause: the S49 gate's probes
+booted a THROWAWAY ENGINE PER PROBE; on 2-core runners the review-heavy
+paths (verify_claims --games 5, the suite's review tests) slowed past
+the jobs' implicit limits, and those jobs carry no timeout-minutes, so
+slow read as hung.  Two CI runs confirmed the pattern (cancelled the
+first; the rerun repeated it).
+
+Fix (TDD, tests/test_consequence.py = 16 passed):
+- teacher/consequence.py: ConsequenceProber — ONE probe engine per
+  review game (smoke: 62s -> 21s for 2 games; engine-heavy tests 126s
+  -> 31s), recreated ONCE on death (recreates counter), a wedged probe
+  bounded by a thread timeout (PROBE_TIMEOUT_S=30, neutral eval keeps
+  the claim), and the engine __exit__ itself runs on a bounded daemon
+  thread (closing a wedged engine can block forever — found by the
+  timeout test).  Probe exceptions are swallowed INSIDE the thread (no
+  traceback spam: the smoke log went 696 error lines -> 0).
+- explain.py: _eval_after delegates to the prober; prober.close() at
+  game end.  The review's main engine is never shared with probes.
+- ci.yml: timeout-minutes 40 on the test matrix + claims — a slow or
+  hung runner now fails visibly instead of blocking the run.
+- Smoke review rc=0 with 0 tracebacks.
+
+Evidence: pytest tests/test_consequence.py tests/test_oracle_audit_fix.py
+= 16 passed; smoke 2 games rc=0 in 20.7s (0 traceback lines).
+Gates: claims OK, hygiene OK.

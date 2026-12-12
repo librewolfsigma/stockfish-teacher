@@ -26,7 +26,7 @@ from queue import Queue
 import threading
 
 from .classify import MoveClassification, classify_move, line_win_percent
-from .consequence import gate_hanging_facts, MATE_CP
+from .consequence import ConsequenceProber, gate_hanging_facts, MATE_CP
 from .engine import Engine, find_stockfish
 from .features import DANGER_KINDS, collect_facts, is_danger_for, sort_facts
 from .features.positional import positional_reasons
@@ -425,26 +425,13 @@ def _review_game(
     # tolerance).  TEACHER_NO_CONSEQUENCE=1 is the kill-switch (the
     # TEACHER_NO_STRUCTURE precedent).
     consequence_on = os.environ.get("TEACHER_NO_CONSEQUENCE") != "1"
+    # S49.1: ONE probe engine per game (boot-per-probe was the CI cost
+    # regression), recreated once on death, wedged probes bounded by a
+    # thread timeout — and never the review's main engine
+    prober = ConsequenceProber(lambda: Engine(find_stockfish()))
 
     def _eval_after(board: chess.Board) -> int:
-        # the probe runs on a THROWAWAY engine: the known SF wedge kills
-        # the process, and a dead probe must never take the review's
-        # main engine down with it (the audit's hard-restart precedent,
-        # without the shared state).  Probes are sparse (~4 per game).
-        try:
-            with Engine(find_stockfish()) as probe:
-                analysis = probe.analyse(board, depth=12)
-        except Exception:
-            # wedge or protocol hiccup: an unmeasurable probe returns a
-            # neutral eval, which KEEPS the claim — the audit still
-            # judges it independently
-            return 0
-        line = analysis.best()
-        if line is None:
-            return 0
-        if line.mate is not None:
-            return MATE_CP if line.mate > 0 else -MATE_CP
-        return line.cp or 0
+        return prober.eval_cp(board)
 
     def _gate(facts: list, position: chess.Board, analysis) -> list:
         if not consequence_on:
@@ -528,6 +515,7 @@ def _review_game(
         )
         _fill_block(entry, board, after, best_san, reason, played=move, missed=missed)
         entries.append(entry)
+    prober.close()
     return entries
 
 

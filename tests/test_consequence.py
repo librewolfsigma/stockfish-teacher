@@ -149,3 +149,125 @@ def test_real_engine_keeps_a_genuinely_winning_capture() -> None:
 
 
 from conftest import require_stockfish  # noqa: E402
+
+
+# ---------------------------------------------------------------------------
+# S49.1: the prober — one engine per review game, recreated once on death,
+# a wedged probe bounded by a thread timeout (CI hang fix)
+
+
+def test_prober_reuses_one_engine_across_probes() -> None:
+    from teacher.consequence import ConsequenceProber
+    from teacher.types import Analysis, LineEval
+
+    class CPEngine:
+        def analyse(self, board, depth=None):
+            return Analysis(fen=board.fen(),
+                            lines=[LineEval(moves=[], cp=100, mate=None,
+                                            wdl=None, depth=0)])
+
+    made = []
+
+    def factory():
+        made.append("e")
+        return CPEngine()
+
+    prober = ConsequenceProber(factory)
+    for _ in range(3):
+        assert prober.eval_cp(chess.Board()) == 100
+    assert len(made) == 1
+    prober.close()
+
+
+def test_prober_recreates_once_after_engine_death() -> None:
+    from teacher.consequence import ConsequenceProber
+    from teacher.types import Analysis, LineEval
+
+    class DyingThenFine:
+        def __init__(self):
+            self.calls = 0
+
+        def analyse(self, board, depth=None):
+            self.calls += 1
+            if self.calls == 1:
+                raise RuntimeError("engine process died")
+            return Analysis(fen=board.fen(),
+                            lines=[LineEval(moves=[], cp=50, mate=None,
+                                            wdl=None, depth=0)])
+
+    class Holder:
+        def __init__(self):
+            self.eng = DyingThenFine()
+
+    holder = Holder()
+    made = []
+
+    def factory():
+        made.append("e")
+        return holder.eng
+
+    prober = ConsequenceProber(factory)
+    assert prober.eval_cp(chess.Board()) == 50
+    assert len(made) == 2  # the dead one, then the recreation
+    assert prober.recreates == 1
+    prober.close()
+
+
+def test_prober_timeout_yields_neutral_and_recovers() -> None:
+    import time as _time
+    from teacher.consequence import ConsequenceProber
+    from teacher.types import Analysis, LineEval
+
+    class Wedger:
+        def analyse(self, board, depth=None):
+            _time.sleep(2.0)
+            return Analysis(fen=board.fen(),
+                            lines=[LineEval(moves=[], cp=1, mate=None,
+                                            wdl=None, depth=0)])
+
+    class Fine:
+        def analyse(self, board, depth=None):
+            return Analysis(fen=board.fen(),
+                            lines=[LineEval(moves=[], cp=7, mate=None,
+                                            wdl=None, depth=0)])
+
+    made = []
+
+    def factory():
+        made.append(Wedger() if len(made) < 2 else Fine())
+        return made[-1]
+
+    prober = ConsequenceProber(factory, timeout_s=0.3)
+    started = _time.monotonic()
+    # two wedged probes (initial + the one recreate): both time out ->
+    # neutral 0, claim kept; the recreate-once budget is spent
+    assert prober.eval_cp(chess.Board()) == 0
+    elapsed = _time.monotonic() - started
+    assert elapsed < 2.5, f"timeout not bounded: {elapsed:.1f}s"
+    assert len(made) == 2
+    # the NEXT call builds a fresh engine (budget reset per call) -> 7
+    assert prober.eval_cp(chess.Board()) == 7
+    prober.close()
+
+
+def test_prober_converts_mate_and_cp_white_pov() -> None:
+    from teacher.consequence import ConsequenceProber
+    from teacher.types import Analysis, LineEval
+
+    class Stub:
+        def __init__(self):
+            self.mode = "mate"
+
+        def analyse(self, board, depth=None):
+            mate = 1 if self.mode == "mate" else None
+            cp = None if self.mode == "mate" else -150
+            return Analysis(fen=board.fen(),
+                            lines=[LineEval(moves=[], cp=cp, mate=mate,
+                                            wdl=None, depth=0)])
+
+    stub = Stub()
+    prober = ConsequenceProber(lambda: stub)
+    assert prober.eval_cp(chess.Board()) == 10000  # white mates
+    stub.mode = "cp"
+    assert prober.eval_cp(chess.Board()) == -150
+    prober.close()

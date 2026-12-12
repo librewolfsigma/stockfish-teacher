@@ -7,6 +7,9 @@ on:
 
 jobs:
   test:
+    # S49.1: bounded so a slow/hung runner fails visibly (the S49 gate
+    # made review tests engine-heavier; a hang must never block CI)
+    timeout-minutes: 40
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -84,6 +87,7 @@ jobs:
     # P6.1: the claim verifier — reviews the 6 benchmark games plus a
     # smaller seeded sample and re-derives EVERY printed fact with
     # independent probes; fails when any claim is unverifiable
+    timeout-minutes: 40
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

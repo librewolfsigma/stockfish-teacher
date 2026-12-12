@@ -18,6 +18,7 @@ TEACHER_NO_STRUCTURE precedent)."""
 from __future__ import annotations
 
 import chess
+import threading
 
 from .features.tactics import PIECE_VALUES
 from .types import Fact
@@ -30,6 +31,81 @@ ORACLE_DEPTH = 12
 # mate scores map to ±this cp so a forced-mate consequence dominates
 # any material comparison (the win% helper's saturation precedent)
 MATE_CP = 10000
+
+# a wedged probe engine must not hang the review (the CI incident of
+# S49.1): the probe thread is joined with this timeout, then abandoned
+PROBE_TIMEOUT_S = 30.0
+
+
+class ConsequenceProber:
+    """Bounded-cost engine probes for the consequence gate.
+
+    ONE probe engine per review game (engine boot was the S49 CI cost
+    regression — a fresh process per probe); recreated once when it
+    dies; a wedged probe is bounded by a thread timeout and yields a
+    NEUTRAL eval (which KEEPS the claim — the audit still judges it
+    independently).  The review's main engine is never shared with
+    probes, so a wedge there cannot take the review down."""
+
+    def __init__(self, factory, *, timeout_s: float = PROBE_TIMEOUT_S):
+        self._factory = factory
+        self._timeout_s = timeout_s
+        self._engine = None
+        self.recreates = 0
+
+    def _close(self) -> None:
+        if self._engine is not None:
+            engine, self._engine = self._engine, None
+            # __exit__ on a WEDGED engine can itself block forever —
+            # close it on a bounded daemon thread and abandon a stuck
+            # closer (the process leaks until the CLI exits; bounded by
+            # the number of wedged probes, which is rare)
+            closer = threading.Thread(
+                target=lambda: engine.__exit__(None, None, None),
+                daemon=True)
+            closer.start()
+            closer.join(1.0)
+
+    def close(self) -> None:
+        self._close()
+
+    def _convert(self, analysis) -> int:
+        line = analysis.best()
+        if line is None:
+            return 0
+        if line.mate is not None:
+            return MATE_CP if line.mate > 0 else -MATE_CP
+        return line.cp or 0
+
+    def eval_cp(self, board: chess.Board) -> int:
+        """White-POV cp of `board` at the oracle's depth, or 0 when the
+        probe is unmeasurable (timeout, engine death twice)."""
+        for attempt in (0, 1):
+            engine = self._engine or self._factory()
+            self._engine = engine
+            result: dict = {}
+
+            def _probe() -> None:
+                # a dying/wedged engine must not spam thread tracebacks
+                # into the review output: swallow, the empty result IS
+                # the signal (recreate-once, then neutral 0)
+                try:
+                    result.setdefault("a",
+                                      engine.analyse(board,
+                                                     depth=ORACLE_DEPTH))
+                except Exception:
+                    result.setdefault("a", None)
+
+            runner = threading.Thread(target=_probe, daemon=True)
+            runner.start()
+            runner.join(self._timeout_s)
+            if not runner.is_alive() and result.get("a") is not None:
+                return self._convert(result["a"])
+            # dead or wedged: drop it; one recreation, then neutral
+            self._close()
+            if attempt == 0:
+                self.recreates += 1
+        return 0
 
 
 def _capture_move(board: chess.Board, fact: Fact) -> chess.Move | None:
