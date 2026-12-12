@@ -4208,7 +4208,12 @@ claim in this section cited.
 ## S49.1 (2026-12-12): the CI cost regression from the S49 gate — bounded probes, visible timeouts
 
 The first CI run on c6d6e52 sat in_progress for hours on claims +
-test(3.11/3.12) (5 of 8 jobs green).  Root cause: the S49 gate's probes
+test(3.11/3.12) (5 of 8 jobs green)
+(observed via the Actions API on run 48986609057:
+https://api.github.com/repos/librewolfsigma/stockfish-teacher/actions/runs/48986609057/jobs
+— claims/test(3.11)/test(3.12) in_progress from 14:38 with
+macos/packaging/nosf/gates/windows success; the in-progress job-log
+fetch returned BlobNotFound).  Root cause: the S49 gate's probes
 booted a THROWAWAY ENGINE PER PROBE; on 2-core runners the review-heavy
 paths (verify_claims --games 5, the suite's review tests) slowed past
 the jobs' implicit limits, and those jobs carry no timeout-minutes, so
