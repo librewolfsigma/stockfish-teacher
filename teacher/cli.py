@@ -841,6 +841,13 @@ def cmd_bestmove(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_uci(args: argparse.Namespace) -> int:
+    # S48: the UCI loop (En Croissant / Arena / Cute Chess point at the
+    # teacher like at any engine).  Runs on stdin/stdout, never post.
+    from .uci import run_uci
+    return run_uci(sys.stdin, sys.stdout)
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     try:
         serve_run(args.host, args.port, args.fen)
@@ -1351,6 +1358,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--fen", default=None,
                    help="starting position FEN (default: standard start)")
     p.set_defaults(func=cmd_serve)
+
+    p = sub.add_parser("uci",
+                       help="UCI protocol mode: point a chess GUI (En "
+                            "Croissant, Arena, Cute Chess) at the "
+                            "teacher like at any engine.  Synchronous "
+                            "search: stop is honored at move boundaries "
+                            "and infinite searches cap at 5 s")
+    p.set_defaults(func=cmd_uci)
     return parser
 
 

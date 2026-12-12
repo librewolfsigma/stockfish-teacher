@@ -143,6 +143,7 @@ teacher drill-queue games.pgn    # top positions to replay today (FENs, no inter
 teacher confidence               # the 80% confidence floor: per-kind audit rates, needs-fix playbook (exit 1 below floor)
 teacher play --opponent maia --stats play_stats.json  # track your all-time record
 teacher bestmove "<fen>"         # one-shot: engine best move + eval for one position
+teacher uci                      # UCI protocol mode — chess GUIs plug in like any engine
 teacher serve                    # interactive analysis board in your browser (localhost)
 teacher serve --fen "<fen>" --port 8080  # start the board from any position
 teacher accuracy games.pgn       # Lichess-formula accuracy score
@@ -170,6 +171,19 @@ rejected silently.  Every position shows the engine's best move, eval
 button away.  The page is self-contained (no external fonts, scripts
 or images), positions live in the tab, and reviews/drills stay CLI
 commands — the board is for exploring, not for batch work.
+
+### Use the teacher inside a chess GUI
+
+`teacher uci` speaks the UCI protocol, so GUIs treat it like any engine:
+in **En Croissant**, **Arena**, **Cute Chess** or **Banksia**, add an
+engine whose path is the `teacher` executable with argument `uci` (or
+`python -m teacher uci`) and start analysing — the GUI sends
+`position`/`go`, the teacher answers `bestmove`.  Two honest limits of
+the v1 adapter: the search loop is synchronous, so `stop` takes effect
+at move boundaries and `go infinite` is capped at 5 s per move; clock
+budgets (`wtime`/`btime`) read the side to move's clock and assume ~20
+more moves per side.  The engine behind it is your real Stockfish —
+the teacher is the adapter, not a weaker search.
 
 `import` is the only command that touches the network (public Lichess /
 Chess.com APIs, no token); everything else runs fully offline on the PGN
