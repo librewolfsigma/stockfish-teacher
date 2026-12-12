@@ -19,7 +19,9 @@ checklist was committed; the maintainer only executes the publish steps
 - [x] The wheel installs into a fresh venv (Python 3.12, no repo code on
       the path): `teacher --version` prints `teacher 0.8.0`; `teacher
       doctor` without an engine prints the honest PROBLEM/FIX download
-      message and exits 0 (no crash on a clean machine).
+      message and exits 1 (problems found — the pinned doctor
+      semantics, test_doctor.py; exit 0 only when healthy; never a
+      crash on a clean machine).
 - [x] Packaging content policy (CI job parity, checked by hand): sdist
       carries LICENSE, CHANGELOG.md, README, examples/; no `.env`, no
       `*.db`, no `*.pb.gz`, no `weights/`, nothing over 1 MB.
@@ -69,6 +71,13 @@ python3 -m twine upload dist/*
   detector regression.  A red nightly on SF19 still deserves a look —
   the confidence step reds BY DESIGN.
 
+- Hanging confidence sits at ZERO margin on fresh audits: pooled with
+  the stored SF19 full-pool calibration it clears the 80% floor
+  (276/344 = 80.2%), but the nightly's fresh-only tripwire reds BY
+  DESIGN (77.4-79.8% fresh).  Diagnosis + the fix row: docs/ROADMAP.md
+  W1.7 (measure the capture's consequence, not its geometry).  The
+  maintainer decides: ship 0.8.0 with this documented, or hold for
+  W1.7.  Fork clears pooled (83.3%).
 - chess.com import returns 403 from datacenter IPs (Cloudflare);
   lichess import and PGN file/dir import are reliable.  Documented in
   README and the import module.

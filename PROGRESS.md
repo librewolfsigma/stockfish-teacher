@@ -3975,3 +3975,78 @@ stockfish/stockfish-linux-x86-64-universal, not stockfish/stockfish
 ("install: cannot stat").  Install line fixed; the layout verified
 against the real tarball (extracted and executed locally: "Stockfish 19
 by the Stockfish developers").
+
+
+## S46 (2026-12-12): the SF19 nightly red is REAL and diagnosed — hanging sits at zero margin; W1.7 opened; an evidence error corrected
+
+The S45b dispatch ran the audit on the CALIBRATED engine (install fixed,
+SF19 confirmed in the log: "Stockfish 19 by the Stockfish developers")
+and the confidence step red-lined AGAIN: hanging 65/84 = 77.4%, fork
+3/4 = 75.0%.  So the 2026-12-11 dip was NOT engine-version noise — the
+S45 environment hypothesis was wrong for hanging (the same corpus
+measured 66/84 on apt stockfish vs 65/84 on SF19: engine-independent).
+This slice diagnoses it properly.
+
+```
+run: https://github.com/librewolfsigma/stockfish-teacher/actions/runs/48878737595
+  (job oracle-audit, step "Confidence floor 80%"; the same job's
+   install step printed: Stockfish 19 by the Stockfish developers
+   (see AUTHORS file))
+kind            agreed/total     rate  status
+fork                     3/4    75.0%  NEEDS FIX (below floor)
+hanging                65/84    77.4%  NEEDS FIX (below floor)
+mate_in_1          0 sampled        -  unmeasured: never claimed as measured
+mate_threat              1/1   100.0%  ok
+trapped            0 sampled        -  unmeasured: never claimed as measured
+```
+
+**Local SF19 re-audit** (same 200-sample script, fresh run, evidence in
+/tmp/s46_audit.log): hanging 67/84 = 79.8% — ONE fact below the floor;
+fork 3/4 = 75.0%; mate_threat 1/1; trapped/mate_in_1 unmeasured in this
+sample.  18 disagreements parsed:
+
+- hanging 17/17 share ONE detail pattern: "swing N < expected M - 150
+  (attacker=...)" with M in 200..800 and N in 4..81 — when the claimed
+  capture is actually PLAYED (oracle: cheapest attacker takes the
+  victim, recapture included, depth 12), the attacker's eval barely
+  moves.  Spread across attacker piece types (P/p x9, B x3, n/N x4,
+  N x1) — no mechanical family (the detector's defender sim is
+  pin-aware and _live_defenders already prices the recapture; an X-ray
+  defender hypothesis was checked and does NOT hold mechanically).
+  The failing positions are SHARP (active queens/rooks, mutual
+  attacks): capturing the "hanging" piece concedes a bigger plan, so
+  the material gain cancels in the eval.  A material-side detector rule
+  (a W1.5-style SEE gate) cannot price positional concession — that
+  needs a measured-consequence check, i.e. real design work.
+- fork 1/1: "best fork capture Bxf3 loses -390 cp" — one false fork in
+  4 (the pooled fork rate clears at 83.3%).
+
+**Doctrine math (code-computed, not eyeballed)**: the playbook's own
+rule is "fix and re-audit until POOLED >= 80%".  Pooled with the stored
+full-pool calibration (SF19, 2026-12-10): fork 10/12 = 83.3% CLEAR;
+hanging 211/260 = 81.2% CLEAR (nightly) / 211/260 local = same pool;
+ALL three samples pooled: hanging 276/344 = **80.2% — clears, ZERO
+margin**.  So: the coach's claims remain above the doctrine floor on
+the pooled measurement, the nightly's fresh-only tripwire reds BY
+DESIGN on a zero-margin kind, and W1.7 is the fix.
+
+**W1.7 opened** (docs/ROADMAP.md): measure the hanging claim's
+CONSEQUENCE, not its geometry — the detector must not claim a material
+win the engine refutes when the capture is played.
+
+**Evidence error corrected (found by re-verification)**: S43's claim
+"'teacher doctor' without an engine ... exits 0" was WRONG — the rc was
+captured through a pipeline (`| head; echo $?`), which reports HEAD's
+exit, not doctor's.  Actual: doctor exits 1 with the honest
+PROBLEM/FIX message — the PINNED semantics
+(test_doctor.py::test_run_missing_stockfish_exit_one_with_fix_message;
+exit 0 only when healthy).  The checklist wording is corrected; a clean
+machine still never crashes (a printed message, not a traceback).
+
+**Release-relevant rebuild**: dist/ rebuilt from the release-prep state
+(the S43 artifacts predated the plan fix): sdist + wheel at 0.8.0,
+twine check PASSED, fresh-venv install smoke: teacher --version ->
+"teacher 0.8.0", doctor prints the honest download message (exit 1 =
+problems found, the pinned doctor semantics).  Release decision (ship
+with the documented zero margin, or hold for W1.7) belongs to the
+maintainer — the pooled floor clears; the fresh tripwire is honest.
