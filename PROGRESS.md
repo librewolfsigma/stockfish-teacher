@@ -4286,3 +4286,55 @@ Cost note: the recalibration audit that was running against the S49.1
 gate was killed — its fact pool was produced by the mixed-strength
 gate and would have poisoned the constants; it re-runs on this final
 code (S49.2) before S49b replaces KIND_AGREEMENT.
+
+## S49b (2026-12-12): KIND_AGREEMENT recalibrated on the corrected check — the honest rates, hanging collapses to 40.9%
+
+The recalibration audit (S49.2's final gate code; sample 400 = the
+whole pool; oracle depth 10) measured, computed in code
+(scripts/s49b_recal_rates.py):
+
+| kind | agreed/total | rate | old (inverted-check era) |
+|---|---|---|---|
+| fork | 7/8 | 87.5% | (7, 8) — unchanged |
+| hanging | 72/176 | **40.9%** | (144, 176) = 81.8% — artifact |
+| mate_in_1 | 1/1 | 100% | (1, 1) — unchanged |
+| mate_threat | 3/3 | 100% | (3, 3) — unchanged |
+| trapped | 1/3 (+5 probe errors) | 33.3% | (3, 3) — artifact |
+
+Pooled over measured kinds: 84/191 = 44.0% — BELOW the 80% floor, by
+design of honesty, not by tuning.  The disagreement sample
+(/tmp/s49_recal.log, 107 disagreements) is dominated by two families:
+
+1. Poisoned captures — the claim's cheapest capture drops the
+   attacker's eval far past TOL (seeded-23: Bf4 hanging, drop 9252 cp;
+   seeded-14: b3, drop 1102; the drill fixture's Qxe5/Bxf7 family,
+   which throw away a forced mate).  The S49.2 gate already drops
+   these at review time; the shipped claims are the gate-surviving
+   subset — the RAW detector over-claims ~2:1.
+2. Synthetic-pool absurdities — seeded-6 flags "Ke3 hanging" to a
+   PAWN (a pawn capturing the king = an illegal position from the
+   seeded generator).  The seeded pool's legality needs a look in the
+   detector-fix slice.
+
+Changes (TDD, tests/test_confidence.py rewritten red-first):
+- KIND_AGREEMENT = the recal pairs; a history comment per kind marks
+  the inverted-check era as artifacts.  reported/error stay out of the
+  denominator (the plan's rule); nothing was carried over unmeasured.
+- docs/CONFIDENCE.md: the S49b table + the two-family analysis.
+- docs/RELEASE_CHECKLIST.md honest-gaps: the zero-margin paragraph is
+  replaced by the honest below-floor state; the maintainer decides
+  ship-with-documentation vs hold-for-detector-fix.
+- tests/test_confidence.py: the constants test pins the new pairs
+  (hanging 40.9% asserted BELOW the floor — the honest collapse);
+  the three mechanism tests (floor_check rules, fact_confidence
+  components, the CLI all-clear rendering) pin their mechanisms on
+  swapped above-floor constants, since the real rates no longer clear.
+
+Verification: FULL local suite 748 passed, 4 skipped, exit 0 in
+714 s.  The audit's calibration JSON: /tmp/s49_recal.json
+(oracle_depth 10, source scripts/oracle_audit.py; snapshot of the
+tally is in docs/CONFIDENCE.md).  Next: the detector fix (W1.5 fork
+precedent: fix the hanging detector's poisoned-capture family, then
+re-audit), and the synthetic-pool legality check.
+
+Gates: claims OK, hygiene OK.

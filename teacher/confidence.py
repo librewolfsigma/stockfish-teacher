@@ -34,11 +34,18 @@ THRESHOLD = 80
 # audit runs (docs/CONFIDENCE.md); a kind absent from this dict is
 # UNMEASURED and never claimed as measured.
 KIND_AGREEMENT: dict[str, tuple[int, int]] = {
+    # all pairs from the S49b recalibration (2026-12-12, sample 400,
+    # oracle depth 10) — the first audit on the CORRECTED capture-
+    # safety check.  The pre-S49 numbers measured the INVERTED check
+    # and are artifacts (S49/S49b)
     "fork": (7, 8),         # 87.5% (pre-fix Dec-9: 14/20 = 70.0%)
-    "hanging": (144, 176),  # 81.8%
+    "hanging": (72, 176),   # 40.9% — the honest raw rate; the detector
+                            # over-claims poisoned captures (the
+                            # consequence gate drops the worst at
+                            # review time) — detector fix = next item
     "mate_in_1": (1, 1),
     "mate_threat": (3, 3),  # measured for the first time 2026-12-10
-    "trapped": (3, 3),
+    "trapped": (1, 3),      # 33.3% (+5 probe errors, excluded)
 }
 
 # Every fact kind the detectors can emit (the audit samples these);

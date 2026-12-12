@@ -71,13 +71,18 @@ python3 -m twine upload dist/*
   detector regression.  A red nightly on SF19 still deserves a look —
   the confidence step reds BY DESIGN.
 
-- Hanging confidence sits at ZERO margin on fresh audits: pooled with
-  the stored SF19 full-pool calibration it clears the 80% floor
-  (276/344 = 80.2%), but the nightly's fresh-only tripwire reds BY
-  DESIGN (77.4-79.8% fresh).  Diagnosis + the fix row: docs/ROADMAP.md
-  W1.7 (measure the capture's consequence, not its geometry).  The
-  maintainer decides: ship 0.8.0 with this documented, or hold for
-  W1.7.  Fork clears pooled (83.3%).
+- Hanging confidence is HONESTLY BELOW the floor since the S49b
+  recalibration (2026-12-12): the raw detector measures 72/176 = 40.9%
+  on the corrected capture-safety check — the pre-S49 80.2% was the
+  inverted check's artifact (S49).  The S49.2 consequence gate already
+  drops the poisoned-capture claims at review time (the shipped
+  claims are the gate-surviving subset), and the drill queue honestly
+  escalates hanging-cause positions (visible, never drilled).  The
+  DETECTOR fix is the next roadmap item (the W1.5 fork precedent).
+  The maintainer decides: ship 0.8.0 with the honest below-floor rate
+  documented (the confidence machinery behaves conservatively by
+  design), or hold for the detector fix.  Fork clears (87.5%);
+  trapped is 1/3 (sparse, below floor).
 - chess.com import returns 403 from datacenter IPs (Cloudflare);
   lichess import and PGN file/dir import are reliable.  Documented in
   README and the import module.

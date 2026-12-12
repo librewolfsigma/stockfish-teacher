@@ -7,6 +7,8 @@ import json
 import pathlib
 import sys
 
+import pytest
+
 MISSED_MATE_GAME = '[Event "Missed mate"]\n[Result "*"]\n\n' \
                    "1. e4 e5 2. Bc4 Bc5 3. Qh5 Nf6 4. d3 *\n"
 
@@ -20,16 +22,23 @@ def _review(pgn_text):
 
 
 def test_measured_rates_match_the_cited_audit() -> None:
-    # the constants come from the full-pool audit of 2026-12-10 (local
-    # SF19, sample 400 = the whole pool, oracle depth 10; table in
-    # PROGRESS.md S21) — the first audit after the W1.5 fork fix
+    # the constants come from the S49b recalibration of 2026-12-12 (the
+    # first audit on the CORRECTED capture-safety check; sample 400 =
+    # the whole pool, oracle depth 10; table in PROGRESS.md S49b).  The
+    # pre-S49 numbers (hanging 144/176) measured the inverted check and
+    # are artifacts — the honest raw rate is 40.9%, which is exactly
+    # why the consequence gate exists; hanging is EXPECTED below the
+    # floor until the detector is fixed (the W1.5 fork precedent)
     from teacher.confidence import KIND_AGREEMENT, THRESHOLD, kind_rate
     assert KIND_AGREEMENT["fork"] == (7, 8)
-    assert KIND_AGREEMENT["hanging"] == (144, 176)
+    assert KIND_AGREEMENT["hanging"] == (72, 176)
+    assert KIND_AGREEMENT["trapped"] == (1, 3)
     assert KIND_AGREEMENT["mate_threat"] == (3, 3)
     assert kind_rate("fork") == 87.5
     assert kind_rate("fork") >= THRESHOLD          # W1.5 cleared the floor
-    assert kind_rate("hanging") >= THRESHOLD
+    assert kind_rate("hanging") == pytest.approx(40.9, abs=0.1)
+    assert kind_rate("hanging") < THRESHOLD        # the honest collapse
+    assert kind_rate("trapped") < THRESHOLD        # sparse but honest
     # the unmeasured rule is still pinned: a kind with no sampled
     # facts (the other detector kinds are not audited) is never
     # invented
@@ -40,6 +49,10 @@ def test_measured_rates_match_the_cited_audit() -> None:
 def test_floor_check_rules(monkeypatch) -> None:
     from teacher import confidence
     from teacher.confidence import floor_check
+    # mechanism test: hanging's honest S49b rate (40.9%) is BELOW the
+    # floor, so the above-floor path is pinned on swapped constants
+    monkeypatch.setattr(confidence, "KIND_AGREEMENT",
+                        {**confidence.KIND_AGREEMENT, "hanging": (90, 100)})
     ok, below = floor_check({"hanging"})
     assert ok and not below                       # measured, clears floor
     ok, below = floor_check({"fork"})
@@ -56,8 +69,14 @@ def test_floor_check_rules(monkeypatch) -> None:
     assert floor_check(set()) == (True, frozenset())  # fail-open: no claim made
 
 
-def test_fact_confidence_components_and_min() -> None:
+def test_fact_confidence_components_and_min(monkeypatch) -> None:
+    from teacher import confidence
     from teacher.confidence import fact_confidence
+    # mechanism test: the component math is pinned on an above-floor
+    # hanging rate (the honest S49b rate is 40.9% and is exercised by
+    # the escalation tests, not here)
+    monkeypatch.setattr(confidence, "KIND_AGREEMENT",
+                        {**confidence.KIND_AGREEMENT, "hanging": (90, 100)})
     games = _review(MISSED_MATE_GAME)
     claims = 0
     for game in games:
@@ -133,11 +152,16 @@ def test_audit_payload_shape_and_cli_round_trip(tmp_path, capsys) -> None:
     assert "all measured kinds clear the floor" in capsys.readouterr().out
 
 
-def test_confidence_cli_all_clear_after_w15(capsys) -> None:
+def test_confidence_cli_all_clear_after_w15(capsys, monkeypatch) -> None:
     from conftest import require_stockfish
     require_stockfish()  # cli.main fail-fasts on find_stockfish (nosf)
-    # W1.5 landed (fork 70% -> 87.5% on the 2026-12-10 audit): the
-    # shipped constants now clear the floor on every measured kind
+    # the all-clear RENDERING is what this pins: since the S49b
+    # recalibration the honest hanging rate (40.9%) is below the floor,
+    # so the above-floor world is simulated with swapped constants
+    from teacher import confidence
+    monkeypatch.setattr(confidence, "KIND_AGREEMENT",
+                        {**confidence.KIND_AGREEMENT,
+                         "hanging": (90, 100), "trapped": (9, 10)})
     import teacher.cli as cli
     rc = cli.main(["confidence"])
     out = capsys.readouterr().out

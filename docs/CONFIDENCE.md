@@ -51,6 +51,32 @@ audit after the W1.5 fork fix; table in PROGRESS.md S21):
 | mate_threat | 3/3 | 100% | ok (measured for the first time) |
 | trapped | 3/3 (+6 engine errors) | 100% | ok |
 
+### S49b recalibration (2026-12-12, local SF19, sample 400 = the whole
+pool, oracle depth 10) — the first audit on the CORRECTED capture-safety
+check (S49).  The pre-S49 rates above measured the INVERTED check and
+are artifacts; the honest rates below REPLACE them in
+teacher/confidence.py.
+
+| kind | agreed/total | rate | status |
+|---|---|---|---|
+| fork | 7/8 | 87.5% | ok — unchanged (its check was already correct) |
+| hanging | 72/176 | **40.9%** | **NEEDS FIX — the honest raw rate** |
+| mate_in_1 | 1/1 | 100% | ok |
+| mate_threat | 3/3 | 100% | ok |
+| trapped | 1/3 (+5 probe errors) | 33.3% | below floor, sparse |
+
+The hanging collapse is the S49 story completed: the old 81.8% was the
+inverted check passing TRUE claims trivially; the corrected check shows
+the raw detector over-claims by ~2:1 — the disagreement sample is
+dominated by poisoned-capture claims (playing the cheapest capture
+drops the attacker's eval by 200-10000 cp; e.g. seeded-23 Bf4 hanging,
+drop 9252) and synthetic-pool absurdities (seeded-6 "Ke3 hanging" to a
+pawn = an illegal-position artifact of the seeded generator).  The
+S49.2 consequence gate already drops the worst of these at review
+time; the DETECTOR fix is the next roadmap item (the W1.5 fork
+precedent: fix, then re-audit).  Until then the drill queue honestly
+escalates hanging-cause positions (visible, never drilled).
+
 The fork fix (ROADMAP W1.5, landed 2026-12-10): the detector had no
 consequence check at all — it claimed a fork from geometry alone
 (2+ valuable-or-undefended capturable targets).  The fix adds a
