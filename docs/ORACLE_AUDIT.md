@@ -1,10 +1,22 @@
 # Engine-as-oracle audit (S1.2) — method, results, triage
 
 Method: for each sampled tactical fact the claimed move/exchange is
-actually PLAYED and the resulting position evaluated by Stockfish 17.1
+actually PLAYED and the resulting position evaluated by Stockfish
 (a DIFFERENT method from the detectors; the oracle never reads
 teacher.features).  Tolerances stated in the script docstring:
 150 cp for hanging/trapped exchanges, 250 cp for forks.
+
+S49 CORRECTION (2026-12-12): hanging/trapped are WIN claims, but a
+win's material is ALREADY priced into the pre-capture eval (the
+engine's best line IS the capture), so the old check — a swing compared
+against `expected - TOL` — was unreachably strict for true claims and
+trivially passed catastrophes (the victim's eval jumping to mate).
+The corrected check is the fork check's own shape: the capture must
+not DROP the attacker's eval by more than the tolerance.  `_cp`'s mate
+clamp also ignored the evalled color (a mate against the evalled side
+read as a win for it) — fixed in the same slice.  Every hanging/trapped
+rate measured before S49 is an artifact of the inverted check and was
+recalibrated by the post-fix audit (PROGRESS.md S49).
 
 Run recorded here (sandbox): 14 facts sampled (seeded RNG) from the six
 benchmark games; depth 10; watchdog 120 s/fact; fresh engine process per

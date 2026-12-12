@@ -12,15 +12,17 @@ Oracle semantics and tolerances (stated on purpose):
   mate_threat  after the null-move pass the engine must report that the
                side to move is being mated ("score mate -", N >= 1).
   hanging      the cheapest attacker captures the victim; the engine's
-               depth-12 eval of that position (which already includes the
-               recapture) must not be worse for the attacker than
-               (victim_value - attacker_value) - TOL, with TOL = 150 cp
-               (quiet-move noise and deep-continuation effects).
+               depth-12 eval after that capture (recapture included)
+               must not drop more than TOL = 150 cp below the pre-move
+               eval for the ATTACKER (the capture-safety oracle, S49 —
+               a win claim's gain is already priced into the pre-move
+               eval, so the old expected-term threshold measured the
+               wrong direction).
   fork         the strongest forked capture is played; the engine's
                depth-12 eval must not drop more than TOL_FORK = 250 cp
                below the pre-move eval (forks can sacrifice: the claim is
                "two valuable targets", not "immediate net win").
-  trapped      like hanging, with the same 150 cp tolerance.
+  trapped      the capture-safety oracle like hanging, same tolerance.
   positional   report-only: no engine verdict exists for these claims.
 """
 from __future__ import annotations
@@ -83,14 +85,52 @@ def _cp(analysis, color: chess.Color) -> int:
     """Engine eval in cp from `color`'s point of view (mate scores clamp)."""
     line = analysis.lines[0]
     if line.mate is not None:
-        sign = 1 if line.mate > 0 else -1
-        return sign * 10000
+        # white-pov mate: positive = white delivers it.  The S49 fix:
+        # the clamp must respect the requested color — the old branch
+        # returned sign*10000 for BOTH colors, so a mate AGAINST the
+        # evalled side read as a win for it
+        white_mated_side = 1 if line.mate > 0 else -1
+        return (white_mated_side * 10000
+                if color == chess.WHITE else -white_mated_side * 10000)
     cp = line.cp or 0
     return cp if color == chess.WHITE else -cp
 
 
 def _eval(engine, board: chess.Board, color: chess.Color) -> int:
     return _cp(engine.analyse(board, depth=ORACLE_DEPTH), color)
+
+
+def _capture_safety(board: chess.Board, engine, attacker_sq: int, sq0: int,
+                    color: chess.Color, *, tol: int) -> tuple[str, str]:
+    """The capture-safety oracle (the fork check's own shape, S49): the
+    capture is played, the engine answers with best play, and the
+    ATTACKER's eval must not drop by more than `tol` cp.
+
+    A win claim's magnitude (victim - attacker) is deliberately NOT
+    re-measured: the before-eval already prices a free capture (the
+    engine's best line IS the capture), so the swing of a true claim is
+    ~0 — the old `swing >= expected - TOL` threshold was unreachably
+    high for true claims in already-decided positions and trivially
+    passed catastrophes (the victim's eval jumping to mate).  Found by
+    S49's red tests; the two empirical cases live in
+    tests/test_oracle_audit_fix.py."""
+    if not board.is_valid():
+        # synthetic fixtures may be king-less (the detectors accept
+        # that; the engine refuses) — nothing to eval, nothing claimed
+        return "reported", "position not engine-evaluable"
+    try:
+        before = _eval(engine, board, color)
+        after = board.copy(stack=False)
+        after.push(chess.Move(attacker_sq, sq0))
+        swing = _eval(engine, after, color) - before
+    except ValueError:
+        return "reported", "position not engine-evaluable"
+    if swing >= -tol:
+        return "agreed", ""
+    return ("disagreed",
+            f"playing the capture drops the attacker's eval by "
+            f"{-swing} cp > {tol} "
+            f"(attacker={board.piece_at(attacker_sq).symbol()})")
 
 
 def oracle_check(fact, board: chess.Board, engine) -> tuple[str, str]:
@@ -145,18 +185,8 @@ def oracle_check(fact, board: chess.Board, engine) -> tuple[str, str]:
         attackers = sorted(legal,
                            key=lambda s: PIECE_VALUES[board.piece_type_at(s)])
         attacker_sq = attackers[0]
-        att_val = PIECE_VALUES[board.piece_type_at(attacker_sq)]
-        expected = PIECE_VALUES[victim.piece_type] - att_val
-        before = _eval(engine, board, fact.side)
-        cap = chess.Move(attacker_sq, sq0)
-        after = board.copy(stack=False)
-        after.push(cap)
-        swing = _eval(engine, after, fact.side) - before
-        ok = swing >= expected - TOL
-        return (("agreed", "") if ok else
-                (f"disagreed",
-                 f"swing {swing} < expected {expected} - {TOL} "
-                 f"(attacker={board.piece_at(attacker_sq).symbol()})"))
+        return _capture_safety(board, engine, attacker_sq, sq0,
+                               enemy, tol=TOL)
     if fact.kind == "fork":
         piece = board.piece_at(sq0)
         if piece is None or piece.color != fact.side:
@@ -195,15 +225,8 @@ def oracle_check(fact, board: chess.Board, engine) -> tuple[str, str]:
         if victim is None or not attackers:
             return "error", "no victim or no attacker on board"
         attacker_sq = attackers[0]
-        att_val = PIECE_VALUES[board.piece_type_at(attacker_sq)]
-        expected = PIECE_VALUES[victim.piece_type] - att_val
-        before = _eval(engine, board, fact.side)
-        after = board.copy(stack=False)
-        after.push(chess.Move(attacker_sq, sq0))
-        swing = _eval(engine, after, fact.side) - before
-        return (("agreed", "") if swing >= expected - TOL else
-                ("disagreed",
-                 f"swing {swing} < expected {expected} - {TOL}"))
+        return _capture_safety(board, engine, attacker_sq, sq0,
+                               enemy, tol=TOL)
     return "reported", "positional claim: no engine verdict defined"
 
 

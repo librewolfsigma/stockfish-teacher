@@ -4128,3 +4128,79 @@ Space serving verified (HTTP 200 on both pages): static spaces serve
 at the .static.hf.space host —
 https://bravesigma-stockfish-teacher-demo.static.hf.space/index.html
 (the space page on huggingface.co works too).
+
+## S49 (2026-12-12): the skills find a REAL bug — the audit's hanging/trapped checks measured the wrong direction; W1.7 redefined and shipped
+
+The user asked for a suitable AI-agent skill from GitHub, installed and
+USED to improve development.  Searched, picked obra/superpowers (336k
+stars, MIT, actively maintained), installed THREE skills with
+attribution (skills/superpowers-ATTRIBUTION.txt: test-driven-
+development, systematic-debugging, verification-before-completion —
+chosen because they mirror this repo's own gates).  They live in the
+harness's gitignored agent-config dir (intentional: the sandbox's
+skills/ is not project code); the attribution record keeps the
+provenance.  Then USED them on W1.7 — and the discipline caught what
+two slices of manual diagnosis had missed.
+
+**The find (root cause, empirically pinned)**: the audit's hanging and
+trapped checks compared the post-capture eval swing against
+`expected - TOL`.  But a win claim's material is ALREADY priced into
+the before-eval (the engine's best line IS the capture), so the swing
+of a TRUE claim is ~0 — the threshold was unreachably high for true
+claims in already-decided positions, and trivially passed CATASTROPHES
+(the victim's eval jumping to mate).  The TDD red test exposed the
+paradox: a known-good free-queen claim DISAGREED (swing +27 vs
+expected 600) while a known-FALSE claim whose capture gets the
+attacker MATED AGREED (swing +9042).  A second bug rode along: `_cp`'s
+mate clamp ignored the evalled color (mate=+1 for white returned
++10000 for a BLACK eval request — a mate AGAINST the attacker read as
+a win for it).  The fork check was already correct (a safety claim:
+`swing >= -TOL_FORK`).
+
+**This rewrites S45 and S46**: neither engine-version noise nor
+"positional concession" caused the nightly's hanging dip — the 17/18
+S46 disagreements (swing 4-81 vs expected 200-800) are exactly the
+artifact's signature (true claims, before-eval already pricing the
+win).  The stored hanging/trapped KIND_AGREEMENT rates (81.8%/…)
+measured the inverted check and are artifacts; the recalibration audit
+is running (S49b replaces the constants).
+
+**The fix**: scripts/oracle_audit.py gained `_capture_safety` — the
+fork's own shape for hanging and trapped: play the capture, best
+reply, the ATTACKER's eval must not drop more than TOL (150 cp).  No
+expectation term to tune (the S46 note already ruled that out; with
+the right threshold there is no shortfall to hide).  `_cp` clamps
+mates respecting the requested color.  King-less synthetic positions
+eval as "reported" (the detectors accept them; the engine refuses).
+
+**W1.7 shipped as consequence-gated hanging**: teacher/consequence.py
+(gate_hanging_facts — INJECTED eval callable, capture-safety semantics
+mirroring the fixed audit, dropped-report evidence fields) wired into
+both fact collections of _review_game; probes run on a THROWAWAY
+engine (the known SF wedge kills the process; a dead probe must never
+take the review's main engine down — the audit's hard-restart
+precedent without the shared state), an unmeasurable probe KEEPS the
+claim (neutral eval), TEACHER_NO_CONSEQUENCE=1 is the kill-switch.
+
+**Verification (evidence before claims)**:
+
+```
+$ pytest tests/test_oracle_audit_fix.py tests/test_consequence.py -q
+12 passed in 2.32s
+  (the two REAL-engine cases: true free-queen claim -> agreed;
+   mate-punished capture -> disagreed — both flipped from the bug)
+
+$ teacher review smoke.pgn --review-time 0.15      # gate ON:  rc=0, 244 lines
+$ TEACHER_NO_CONSEQUENCE=1 teacher review ...      # gate OFF: rc=0, 241 lines
+```
+
+Smoke review cost with the gate on: 62 s for 2 games at 0.15 s/move
+(probe overhead: throwaway engine per hanging fact; probes are sparse).
+
+**What the skills contributed, plainly**: TDD forced the red test that
+exposed the paradox (the slice's original design — a SEE gate — would
+have shipped blind: the systematic-debugging read of _static_exchange
+proved SEE cannot even bite for win claims); root-cause-before-fixes
+turned "the detector overstates" (S46) into "the oracle measured the
+wrong direction" (S49); verification-before-completion kept every
+claim in this section cited.

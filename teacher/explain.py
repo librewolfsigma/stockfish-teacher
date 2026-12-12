@@ -13,6 +13,7 @@ nothing is free-form.
 from __future__ import annotations
 
 import io
+import os
 from dataclasses import dataclass, field
 
 import chess
@@ -25,7 +26,8 @@ from queue import Queue
 import threading
 
 from .classify import MoveClassification, classify_move, line_win_percent
-from .engine import Engine
+from .consequence import gate_hanging_facts, MATE_CP
+from .engine import Engine, find_stockfish
 from .features import DANGER_KINDS, collect_facts, is_danger_for, sort_facts
 from .features.positional import positional_reasons
 from .features.structure import detect as structure_detect
@@ -416,6 +418,48 @@ def _review_game(
     """Label every move of one already-parsed game and explain mistakes."""
     board = game.board()
     entries: list[ReviewEntry] = []
+
+    # W1.7 (S49): hanging claims are consequence-gated — a claim survives
+    # unless PLAYING the capture is a catastrophe for the attacker (the
+    # fixed audit's capture-safety semantics, depth 12, the oracle's own
+    # tolerance).  TEACHER_NO_CONSEQUENCE=1 is the kill-switch (the
+    # TEACHER_NO_STRUCTURE precedent).
+    consequence_on = os.environ.get("TEACHER_NO_CONSEQUENCE") != "1"
+
+    def _eval_after(board: chess.Board) -> int:
+        # the probe runs on a THROWAWAY engine: the known SF wedge kills
+        # the process, and a dead probe must never take the review's
+        # main engine down with it (the audit's hard-restart precedent,
+        # without the shared state).  Probes are sparse (~4 per game).
+        try:
+            with Engine(find_stockfish()) as probe:
+                analysis = probe.analyse(board, depth=12)
+        except Exception:
+            # wedge or protocol hiccup: an unmeasurable probe returns a
+            # neutral eval, which KEEPS the claim — the audit still
+            # judges it independently
+            return 0
+        line = analysis.best()
+        if line is None:
+            return 0
+        if line.mate is not None:
+            return MATE_CP if line.mate > 0 else -MATE_CP
+        return line.cp or 0
+
+    def _gate(facts: list, position: chess.Board, analysis) -> list:
+        if not consequence_on:
+            return facts
+        line = analysis.best()
+        if line is None:
+            return facts
+        before_cp = (MATE_CP if (line.mate is not None and line.mate > 0)
+                     else -MATE_CP if (line.mate is not None
+                                       and line.mate < 0)
+                     else line.cp or 0)
+        kept, _dropped = gate_hanging_facts(facts, position, before_cp,
+                                            _eval_after)
+        return kept
+
     for ply, node in enumerate(game.mainline()):
         move = node.move
         fen_before = board.fen()
@@ -424,6 +468,7 @@ def _review_game(
         before = analyse_cached(engine, cache, board,
                                 time_s=_analysis_time(facts_before, time_s, adaptive),
                                 depth=depth)
+        facts_before = _gate(facts_before, board, before)
         san = board.san(move)
         color = board.turn
         move_number = board.fullmove_number
@@ -473,6 +518,7 @@ def _review_game(
 
         facts_after = collect_facts(board, line=after.lines[0],
                                     before=board_before, played=move)
+        facts_after = _gate(facts_after, board, after)
         entry = ReviewEntry(
             ply=ply, move_number=move_number, is_black=is_black, san=san,
             color=color, fen_before=fen_before, fen_after=board.fen(),

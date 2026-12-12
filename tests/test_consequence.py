@@ -1,0 +1,151 @@
+"""W1.7 (S49-corrected): consequence-measured hanging — a claim survives
+unless PLAYING the capture is a catastrophe for the attacker.
+
+The gate mirrors the FIXED oracle audit's safety semantics (the fork
+check's own shape): the capture is played on a copy, the engine answers
+with best play, and the attacker's eval must not drop by more than the
+noise tolerance.  The claim's magnitude (victim - attacker) is NOT
+re-measured here — the review's before-eval already prices a free
+capture, so a swing of ~0 is the signature of a TRUE claim, not a
+refutation (the S49 finding).  The engine call is INJECTED as a
+callable: the gate stays engine-free and unit-testable; explain.py
+wires the real engine in (TEACHER_NO_CONSEQUENCE=1 is the
+kill-switch)."""
+import chess
+import pytest
+
+from teacher.consequence import gate_hanging_facts, MATE_CP
+from teacher.features.tactics import detect_hanging
+from teacher.types import Fact
+
+
+def hanging_fact(fen: str, side: chess.Color) -> Fact:
+    facts = detect_hanging(chess.Board(fen), side)
+    assert facts, f"test position must produce a hanging fact: {fen}"
+    return facts[0]
+
+
+def _const_eval(cp: int):
+    return lambda board: cp
+
+
+# white knight b5, attacked by the black pawn a6 (a6 attacks b5),
+# undefended: axb5 wins knight-for-pawn (N=300, P=100 per config)
+KEPT_FEN = "4k3/8/p7/1N6/8/8/8/4K3 w - - 0 1"
+# white queen d6, attacked by the black pawn e7 (e7 attacks d6/f6),
+# undefended: exd6 wins the queen for a pawn ON THE BOARD — the review
+# before-eval already prices that, so a swing of ~0 KEEPS the claim
+QUEEN_FEN = "4k3/4p3/3Q4/8/8/8/8/4K3 w - - 0 1"
+
+
+def test_a_safe_capture_keeps_the_claim_even_at_zero_swing() -> None:
+    fact = hanging_fact(QUEEN_FEN, chess.WHITE)  # attacker = black pawn
+    # before prices the free queen; after the capture the eval is the
+    # same (swing 0): the claim is TRUE and survives
+    kept, dropped = gate_hanging_facts([fact], chess.Board(QUEEN_FEN),
+                                       before_cp=100,
+                                       eval_after=_const_eval(100))
+    assert kept and not dropped
+
+
+def test_a_catastrophic_capture_drops_the_claim() -> None:
+    fact = hanging_fact(QUEEN_FEN, chess.WHITE)
+    # the S49 counter-case family: playing the capture drops the
+    # attacker's eval: before the capture black is at -100 (own POV,
+    # white-pov +100); after it white-pov jumps to +1000 = black at
+    # -1000: drop 900cp > TOL — the "free" queen is poisoned
+    kept, dropped = gate_hanging_facts([fact], chess.Board(QUEEN_FEN),
+                                       before_cp=100,
+                                       eval_after=_const_eval(1000))
+    assert not kept and len(dropped) == 1
+    assert dropped[0]["drop"] == pytest.approx(900)
+
+
+def test_non_hanging_facts_pass_through_without_engine_calls() -> None:
+    fact = Fact(kind="fork", side=chess.WHITE, squares=[chess.E4],
+                pieces=["N"], data={})
+    calls = []
+
+    def spy(board):
+        calls.append(board)
+        return 0
+
+    kept, dropped = gate_hanging_facts([fact], chess.Board(), 0, spy)
+    assert kept == [fact] and not dropped and not calls
+
+
+def test_promotion_capture_is_built_with_the_queen_promotion() -> None:
+    # white pawn e7 attacks the undefended black rook d8: exd8=Q
+    fen = "3r4/4P3/8/8/8/8/8/4K2k w - - 0 1"
+    fact = hanging_fact(fen, chess.BLACK)  # attacker = white pawn
+    # before: black up a rook (-400 white-pov); after exd8=Q: level (0)
+    # -> the capture GAINS for the attacker (swing +400) -> kept
+    kept, dropped = gate_hanging_facts([fact], chess.Board(fen),
+                                       before_cp=-400,
+                                       eval_after=_const_eval(0))
+    assert kept and not dropped
+
+
+def test_attacker_pov_swing_is_signed_correctly() -> None:
+    # victim owner = black; attacker = white pawn g3 (g3 attacks f4/h4)
+    fen = "4k3/8/8/8/7n/6P1/8/4K3 w - - 0 1"
+    fact = hanging_fact(fen, chess.BLACK)
+    # before: white-pov -200 (black better); after gxh4: white-pov +100
+    # -> attacker (white) swing = 100 - (-200) = +300 -> kept
+    kept, dropped = gate_hanging_facts([fact], chess.Board(fen),
+                                       before_cp=-200,
+                                       eval_after=_const_eval(100))
+    assert kept and not dropped
+
+
+def test_a_mate_against_the_attacker_drops_the_claim_decisively() -> None:
+    fact = hanging_fact(QUEEN_FEN, chess.WHITE)
+    # after the capture the ATTACKER (black) is getting mated: the
+    # closure maps that to +MATE_CP white-pov -> drop = MATE_CP for black
+    kept, dropped = gate_hanging_facts([fact], chess.Board(QUEEN_FEN),
+                                       before_cp=0,
+                                       eval_after=_const_eval(MATE_CP))
+    assert not kept and dropped[0]["drop"] == pytest.approx(MATE_CP)
+
+
+def test_dropped_report_carries_the_evidence_fields() -> None:
+    fact = hanging_fact(QUEEN_FEN, chess.WHITE)
+    _, dropped = gate_hanging_facts([fact], chess.Board(QUEEN_FEN),
+                                    before_cp=100,
+                                    eval_after=_const_eval(1000))
+    report = dropped[0]
+    assert report["square"] == "d6"
+    assert report["attacker_square"] == "e7"
+    assert report["piece"] == "queen"
+    assert report["fen"] == QUEEN_FEN
+    assert report["expected"] == 900 - 100  # Q=900, P=100 (reference only)
+    assert report["drop"] == pytest.approx(900)
+
+
+def test_real_engine_keeps_a_genuinely_winning_capture() -> None:
+    require_stockfish()
+    from conftest import make_engine
+
+    def eval_board(board: chess.Board) -> int:
+        with make_engine() as eng:
+            analysis = eng.analyse(board, depth=12)
+        line = analysis.lines[0]
+        if line.mate is not None:
+            return MATE_CP if line.mate > 0 else -MATE_CP
+        return line.cp
+
+    # a realistic middlegame shape (the audit warns SF wedges on
+    # artificial sparse positions): black queen e5 is attacked by the
+    # white knight f3 and undefended; Nxe5 wins queen-for-knight
+    fen = ("r1b1kb1r/pppp1ppp/5n2/4q3/2B1P3/5N2/PPPP1PPP/"
+           "R1BQ1RK1 w - - 0 1")
+    fact = hanging_fact(fen, chess.BLACK)  # attacker = white knight
+    before_cp = eval_board(chess.Board(fen))
+    kept, dropped = gate_hanging_facts([fact], chess.Board(fen),
+                                       before_cp=before_cp,
+                                       eval_after=eval_board)
+    assert kept, (f"engine-measured consequence rejected a winning "
+                  f"capture: before={before_cp} dropped={dropped}")
+
+
+from conftest import require_stockfish  # noqa: E402
