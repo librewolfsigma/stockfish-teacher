@@ -4426,3 +4426,21 @@ Resume: relaunch `scripts/oracle_audit.py --sample 200 --games 24
 first run was poisoned by my own concurrent test runs), then refresh
 KIND_AGREEMENT from the JSON + re-audit fork alone after W1.6 lands.
 Gates: claims OK, hygiene OK.
+
+## W1.6 follow-up — the deferred FULL suite ran (2026-12-13)
+
+The suite the a609f6a entry deferred: `759 passed, 4 skipped, exit 0
+in 1465.40s` on HEAD a83edf3 with the real engine — up 8 from S51's
+751, exactly the 5 fork-gate + 3 pool-legality tests joining — the
+first suite run that contains the fork gate, and every test module
+reported in that single pass/fail count.
+
+The final recalibration audit was relaunched SOLO after the suite and
+burned ~1.3 h in collection without reaching the audit loop (the
+seeded-position wedge grind: ~8.5k crashed/recreated probes at the
+known ~110/min, zero INVALID or watchdog skips — the honest
+fail-closed path).  The recycle kills it mid-collection; the resume
+plan stands (relaunch solo, no parallel engine work, wait for
+audit_final.json, refresh KIND_AGREEMENT from it).  KIND_AGREEMENT is
+again NOT touched — constants refresh only from a completed audit.
+Gates: claims OK, hygiene OK.
