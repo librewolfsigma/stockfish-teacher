@@ -1,0 +1,17 @@
+# local run: docker compose up --build, then
+#   curl -s localhost:8000/health
+#   curl -s -X POST localhost:8000/v1/review -H 'content-type: application/json' \
+#     -d '{"pgn": "1. e4 e5 2. Nf3 *", "time_s": 0.2}'
+# the mem_limit mirrors the snapdeploy free tier so local behavior
+# matches the deployed box
+services:
+  teacher:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      TEACHER_THREADS: "1"
+      TEACHER_HASH_MB: "64"
+      TEACHER_TIME_S: "0.4"
+    mem_limit: 512m
+    cpus: 0.25

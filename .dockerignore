@@ -1,0 +1,26 @@
+# the build context ships ONLY what pip install needs: the package +
+# its packaging metadata.  Everything else (history, tests, docs, the
+# user's download/upload dirs, and CRITICALLY .env with its tokens)
+# stays out of the image layers.
+.git
+.gitignore
+.env
+tests
+docs
+download
+upload
+scripts
+skills
+data
+bin
+*.log
+*.md
+!README.md
+Dockerfile
+docker-compose.yml
+Dockerfile.*
+__pycache__
+**/__pycache__
+*.pyc
+.pytest_cache
+.venv

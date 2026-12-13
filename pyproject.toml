@@ -29,10 +29,15 @@ Changelog = "https://github.com/librewolfsigma/stockfish-teacher/blob/main/CHANG
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+# the HTTP wrapper (teacher/server.py) -- `pip install .[serve]`;
+# the core package stays installable without a web stack
+serve = ["fastapi>=0.110,<1.0", "uvicorn>=0.27,<1.0"]
 
 [project.scripts]
 # `teacher review game.pgn` etc. -- same CLI as `python -m teacher.cli`
 teacher = "teacher.cli:main"
+# `teacher-serve` -- the HTTP API (see DEPLOY.md); PORT env selects the port
+teacher-serve = "teacher.server:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
