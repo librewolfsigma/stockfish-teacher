@@ -4338,3 +4338,62 @@ precedent: fix the hanging detector's poisoned-capture family, then
 re-audit), and the synthetic-pool legality check.
 
 Gates: claims OK, hygiene OK.
+
+## S51 — the HTTP API + the Docker image (deploy path for snapdeploy.dev)
+
+**Commit ffeccfc.**  The user asked to deploy at snapdeploy.dev (a
+Docker-hosting PaaS: free tier 512 MB / 0.25 vCPU, sleeps after
+15 min idle, connects a GitHub repo with Dockerfile auto-detect or
+pulls a public GHCR image) and whether a Docker image makes sense —
+it does, so this slice built the whole deploy path:
+
+- `teacher/server.py` — the HTTP wrapper: `GET /health` (engine-binary
+  check only, so platform probes stay cheap pre-wake), `POST
+  /v1/review` (PGN -> labeled moves + facts + plain-language blocks),
+  `POST /v1/bestmove` (structured move + eval).  ONE shared Engine
+  behind a lock, booted lazily and ENTERED on first use — the S50
+  lesson bit again (the unentered-engine error is the exact hole the
+  review's probe factory had; caught by the smoke curl, pinned by
+  tests/test_server.py).  Request budgets capped server-side
+  (`time_s <= 2.0`, `depth <= 18`); env knobs
+  `TEACHER_THREADS/TEACHER_HASH_MB/TEACHER_TIME_S` default to the
+  free tier.
+- `pyproject.toml` gains the `[serve]` extra (fastapi, uvicorn) +
+  the `teacher-serve` script.
+- `Dockerfile` — two stages: build official Stockfish at a pinned ref
+  (`ARG SF_REF=sf_19`, the repo's audited engine per
+  docs/RELEASE_CHECKLIST.md; the binary is NOT git-tracked, so the
+  image must build it; NNUE downloads at BUILD time, none at
+  runtime), then python:3.12-slim + `pip install ".[serve]"` + the
+  binary on PATH (`STOCKFISH_PATH`) + non-root user + HEALTHCHECK.
+  `.dockerignore` keeps `.env` and everything non-packaging out of
+  the layers.  `docker-compose.yml` mirrors the free tier locally.
+- `.github/workflows/docker.yml` — builds/pushes
+  `ghcr.io/<owner>/stockfish-teacher` on main + `v*` tags (the path
+  around the read-only PAT: the workflow's built-in GITHUB_TOKEN
+  carries packages:write).
+- `DEPLOY.md` — the two snapdeploy paths, the sizing table, the
+  sleep caveat, the GPLv3 note (Stockfish in the image => offer the
+  source on public distribution).
+
+Verification (pasted output, local runs against the real engine):
+- `/health` -> `{"status":"ok","version":"0.8.0",
+  "engine":"/tmp/my-project/bin/stockfish"}`
+- `/v1/bestmove` -> `{"bestmove_uci":"e2e4","bestmove_san":"e4",
+  "cp":25,"mate":null,"depth":8}`
+- `/v1/review` -> `summary: {labels: {best: 10}, moves: 10}` with
+  facts attached (curl + python -c printout)
+- empty PGN -> HTTP 400; tests/test_server.py `4 passed` (pytest -q)
+- FULL suite on this HEAD, pasted tail of /tmp/suite_deploy2.log:
+  `751 passed, 4 skipped, 1547 warnings in 1520.58s (0:25:20)` /
+  `suite exit=0`
+NOT verified here: the image build itself (the sandbox has no docker
+daemon — the first real build happens on SnapDeploy's builder or in
+the GHCR workflow).
+
+Ops note: the sandbox recycle wiped `.env` (GH_TOKEN restored from
+the conversation; HF_TOKEN/HF_USER gone — the mirror at 6dc6d66 is
+one commit behind until they are re-supplied) and the untracked
+download/ status file (lesson: durable state = committed files only).
+
+Gates: claims OK, hygiene OK.
