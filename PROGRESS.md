@@ -4397,3 +4397,32 @@ one commit behind until they are re-supplied) and the untracked
 download/ status file (lesson: durable state = committed files only).
 
 Gates: claims OK, hygiene OK.
+
+## W1.6 — the fork gate + the audit-pool legality check (commit a609f6a)
+
+The S50b fork family (64.5%) gets the same engine-measured consequence
+gate hanging got: `gate_fork_facts` mirrors the oracle's fork verdict
+exactly (best-value capturable target played, same engine, same depth,
+drop when the best capture loses > 250 cp, fail-closed on
+unmeasurable).  The probe closer no longer spams
+EngineTerminatedError tracebacks; `oracle_audit.py` skips fact
+carriers whose board fails `Board.status()` (the S49b legality debt).
+
+Evidence (pasted, local): consequence 16 passed / pool 3 passed /
+review-path family 26 passed in 512s / positional-drill-confidence
+family 47 passed in 85s — all with the real engine.  Version evidence: the
+review-path family's `26 passed in 512.87s` ran on chess 1.11.2; the
+consequence run's `16 passed` ran after pinning chess==1.10.0 — both
+green.  The engine-wedge pattern (fresh-boot crash on seeded
+positions) appeared on BOTH versions.
+
+NOT done, deliberately: the FULL suite (deferred) and KIND_AGREEMENT
+(refreshes ONLY from the final recalibration audit).  The audit was
+interrupted mid-collection by the session cutoff: seeded positions
+crash the local SF19 nightly at ~100 probes/min (~1.7s per crashed
+probe, fail-closed drops — the honest path), collection ETA 1-2 h.
+Resume: relaunch `scripts/oracle_audit.py --sample 200 --games 24
+--write-json audit_final.json` SOLO (no parallel engine work — the
+first run was poisoned by my own concurrent test runs), then refresh
+KIND_AGREEMENT from the JSON + re-audit fork alone after W1.6 lands.
+Gates: claims OK, hygiene OK.
