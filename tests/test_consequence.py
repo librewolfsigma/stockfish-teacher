@@ -255,3 +255,86 @@ def test_prober_without_any_engine_yields_unmeasurable() -> None:
     from teacher.consequence import ConsequenceProber
     prober = ConsequenceProber(factory=_boom)
     assert prober.eval_cp(chess.Board()) is None
+
+
+# ---------------------------------------------------------------------------
+# W1.6: fork claims get the same engine-measured consequence gate.  The
+# measurement MIRRORS the oracle audit's fork verdict exactly (the
+# highest-value LEGALLY-capturable target is played, the attacker's
+# swing is measured by the SAME engine at the SAME depth) — a fork
+# whose best capture loses more than the noise tolerance is not a fork
+# the board honors, and the S50b audit's 64.5% family (static SEE
+# fine, dynamic refutation real) is what this suppresses.
+# ---------------------------------------------------------------------------
+
+from teacher.consequence import gate_fork_facts  # noqa: E402
+from teacher.features.tactics import detect_fork  # noqa: E402
+
+# white knight e5 forks the black rook c6 and queen g6 (both attacked
+# and capturable; the rook recaptures on g6, the queen on c6 — the
+# static SEE clears the floor, so only the DYNAMIC gate can drop it;
+# kings off the g-file: the queen must NOT already check the king or
+# the knight has no legal move but resolving the check)
+FORK_FEN = "4k3/8/2r3q1/4N3/8/8/8/4K3 w - - 0 1"
+
+
+def fork_fact(fen: str, side: chess.Color) -> Fact:
+    facts = detect_fork(chess.Board(fen), side)
+    assert facts, f"test position must produce a fork fact: {fen}"
+    return facts[0]
+
+
+def test_a_sound_fork_is_kept() -> None:
+    fact = fork_fact(FORK_FEN, chess.WHITE)
+    # constant eval -> swing 0: capturing the queen costs nothing
+    kept, dropped = gate_fork_facts([fact], chess.Board(FORK_FEN),
+                                    eval_after=_const_eval(0))
+    assert kept and not dropped
+
+
+def test_a_dynamically_refuted_fork_is_dropped() -> None:
+    fact = fork_fact(FORK_FEN, chess.WHITE)
+    # the S50b family: static SEE loves the capture, the depth-10
+    # answer refutes it — playing the best capture drops white's eval
+    # by 600cp (> TOL 250)
+    kept, dropped = gate_fork_facts([fact], chess.Board(FORK_FEN),
+                                    eval_after=_stack_eval(0, -600))
+    assert not kept and len(dropped) == 1
+    assert dropped[0]["swing"] == pytest.approx(-600)
+    assert dropped[0]["tol"] == 250
+
+
+def test_the_gate_measures_the_highest_value_capture() -> None:
+    # the oracle picks the top-value capturable target (the queen, 900,
+    # over the rook, 500): the after-eval must be measured on the board
+    # where the QUEEN is gone
+    fact = fork_fact(FORK_FEN, chess.WHITE)
+    seen = []
+
+    def spy(board):
+        seen.append(board.copy(stack=False))
+        return 0
+
+    gate_fork_facts([fact], chess.Board(FORK_FEN), eval_after=spy)
+    assert len(seen) == 2  # before + after
+    # the AFTER board has the capture landed ON the top-value target:
+    # the queen (900) was picked over the rook (500)
+    assert seen[0].piece_type_at(chess.G6) == chess.QUEEN
+    assert seen[1].piece_type_at(chess.G6) == chess.KNIGHT
+    assert seen[1].piece_type_at(chess.C6) == chess.ROOK
+
+
+def test_fork_fail_closed_when_probe_unavailable() -> None:
+    fact = fork_fact(FORK_FEN, chess.WHITE)
+    kept, dropped = gate_fork_facts([fact], chess.Board(FORK_FEN),
+                                    eval_after=lambda board: None)
+    assert not kept and dropped[0]["reason"] == "probe_unavailable"
+
+
+def test_fork_fail_closed_when_no_capture_replays() -> None:
+    # a hand-built fork claim whose forker has no legal capture here
+    fact = Fact(kind="fork", side=chess.WHITE, squares=[chess.E4],
+                pieces=["N"], data={"square": "e4", "piece": "knight"})
+    kept, dropped = gate_fork_facts([fact], chess.Board(),
+                                    eval_after=_const_eval(0))
+    assert not kept and dropped[0]["reason"] == "no_legal_capture"

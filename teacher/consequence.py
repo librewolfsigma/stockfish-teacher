@@ -26,6 +26,9 @@ from .types import Fact
 # the audit's own tolerance and depth: the gate and the oracle must
 # speak the same numbers, or the fix just moves the disagreement
 HANGING_CONSEQUENCE_TOL_CP = 150
+# mirrors the audit's TOL_FORK: forks may sacrifice, the claim is the
+# two targets — the noise band is wider than hanging's
+FORK_CONSEQUENCE_TOL_CP = 250
 ORACLE_DEPTH = 12
 
 # mate scores map to ±this cp so a forced-mate consequence dominates
@@ -60,9 +63,16 @@ class ConsequenceProber:
             # close it on a bounded daemon thread and abandon a stuck
             # closer (the process leaks until the CLI exits; bounded by
             # the number of wedged probes, which is rare)
-            closer = threading.Thread(
-                target=lambda: engine.__exit__(None, None, None),
-                daemon=True)
+            # an already-dead engine raises EngineTerminatedError on
+            # quit — expected, swallowed: the closer's job is done
+            # either way (the 2026-12-13 audit run printed 1147 of
+            # these from wedged probes during contention)
+            def _quit_quietly():
+                try:
+                    engine.__exit__(None, None, None)
+                except Exception:
+                    pass
+            closer = threading.Thread(target=_quit_quietly, daemon=True)
             closer.start()
             closer.join(1.0)
 
@@ -221,6 +231,88 @@ def gate_hanging_facts(
                 "swing": swing,
                 "drop": -swing,
                 "expected": expected,
+                "tol": tol_cp,
+            })
+    return kept, dropped
+
+
+def gate_fork_facts(
+    facts: list[Fact],
+    board: chess.Board,
+    eval_after,
+    *,
+    tol_cp: int = FORK_CONSEQUENCE_TOL_CP,
+) -> tuple[list[Fact], list[dict]]:
+    """Filter fork facts by their engine-measured consequence (W1.6).
+
+    The measurement MIRRORS the oracle audit's fork verdict exactly —
+    that verdict is the definition the claim is judged by: pick the
+    forker's highest-value LEGALLY-capturable target, play it, and
+    measure the attacker's swing with the SAME injected engine at the
+    SAME depth (the S49.2 identical-measurement contract).  The W1.5
+    static-SEE floor survives (it runs in the detector), but SEE is
+    static: the S50b audit's 64.5% fork family was claims the deep
+    answer refutes dynamically — a recapture chain or a tempo move the
+    exchange count never sees.  Fail-closed on unmeasurable (the S50
+    contract: a claim the gate could not measure does not ship)."""
+    before_eval = None
+    before_failed = False
+    kept: list[Fact] = []
+    dropped: list[dict] = []
+    for fact in facts:
+        if fact.kind != "fork":
+            kept.append(fact)
+            continue
+        enemy = not fact.side
+        from_sq = chess.parse_square(fact.data["square"])
+        # the oracle's pick: enemy pieces attacked by the forker,
+        # highest VALUE first, first with a LEGAL capture wins —
+        # kings cannot be captured so they never get picked
+        targets = [t for t in board.attacks(from_sq)
+                   if (p := board.piece_at(t)) is not None
+                   and p.color == enemy]
+        targets.sort(key=lambda s: -PIECE_VALUES[board.piece_type_at(s)])
+        cap_sq = next((t for t in targets
+                       if chess.Move(from_sq, t) in board.legal_moves),
+                      None)
+        if cap_sq is None:
+            dropped.append({"fen": board.fen(),
+                            "square": fact.data["square"],
+                            "reason": "no_legal_capture"})
+            continue
+        if before_eval is None and not before_failed:
+            before_eval = eval_after(board)
+            if before_eval is None:
+                before_failed = True
+        if before_failed:
+            dropped.append({"fen": board.fen(),
+                            "square": fact.data["square"],
+                            "reason": "probe_unavailable",
+                            "when": "before"})
+            continue
+        after_board = board.copy(stack=False)
+        after_board.push(chess.Move(from_sq, cap_sq))
+        after_cp = eval_after(after_board)
+        if after_cp is None:
+            dropped.append({"fen": board.fen(),
+                            "square": fact.data["square"],
+                            "attacker_square": chess.square_name(from_sq),
+                            "reason": "probe_unavailable",
+                            "when": "after"})
+            continue
+        swing = _pov(after_cp, fact.side) - _pov(before_eval, fact.side)
+        if swing >= -tol_cp:
+            kept.append(fact)
+        else:
+            dropped.append({
+                "fen": board.fen(),
+                "square": fact.data["square"],
+                "attacker_square": chess.square_name(from_sq),
+                "piece": fact.data.get("piece",
+                                       board.piece_at(from_sq).symbol()),
+                "capture": chess.square_name(cap_sq),
+                "swing": swing,
+                "drop": -swing,
                 "tol": tol_cp,
             })
     return kept, dropped

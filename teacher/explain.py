@@ -26,7 +26,7 @@ from queue import Queue
 import threading
 
 from .classify import MoveClassification, classify_move, line_win_percent
-from .consequence import ConsequenceProber, gate_hanging_facts, MATE_CP
+from .consequence import ConsequenceProber, gate_fork_facts, gate_hanging_facts, MATE_CP
 from .engine import Engine, find_stockfish
 from .features import DANGER_KINDS, collect_facts, is_danger_for, sort_facts
 from .features.positional import positional_reasons
@@ -451,6 +451,9 @@ def _review_game(
         # time-based and weaker, and mixing the two produced spurious
         # catastrophes on the engine's own best moves
         kept, _dropped = gate_hanging_facts(facts, position, _eval_after)
+        # W1.6: fork claims get the same treatment, mirroring the
+        # oracle's verdict definition (best-value capture, deep swing)
+        kept, _dropped_fork = gate_fork_facts(kept, position, _eval_after)
         return kept
 
     for ply, node in enumerate(game.mainline()):

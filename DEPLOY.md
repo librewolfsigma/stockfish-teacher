@@ -26,8 +26,9 @@ so one client cannot hold the shared engine lock on a small box.
 1. SnapDeploy → **New service** → connect `librewolfsigma/stockfish-teacher`.
 2. It auto-detects the `Dockerfile` and builds on AWS.  The build
    clones Stockfish at `SF_REF` (default `sf_19`, the repo's audited
-   engine — docs/RELEASE_CHECKLIST.md).  Override with
-   `--build-arg SF_REF=<tag>` if the tag name changed.
+   engine — docs/RELEASE_CHECKLIST.md; verified 2026-12-13: `sf_19`
+   exists upstream and is the latest stable tag).  Override with
+   `--build-arg SF_REF=<tag>` for a newer one.
 3. Exposed port: `8000` (the container honors the platform's `PORT`
    env when injected).  Custom domain: `teacher.<yourdomain>` etc.
 4. Set the env vars below if you deviate from the defaults.

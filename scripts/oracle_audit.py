@@ -242,6 +242,16 @@ def _pool_pairs(name: str, entry) -> list[tuple]:
     Reverted; the log now prints the audited fen so the next reader
     does not repeat the mistake."""
     board = chess.Board(entry.fen_after)
+    # the synthetic-pool legality check (queued since S49b: the pool's
+    # legality was never validated and the S49b sample contained at
+    # least one absurd carrier — "Ke3 hanging" to a pawn from
+    # seeded-6): a fact whose audited board fails Board.status() is
+    # SKIPPED, never measured.  An invalid board makes every oracle
+    # verdict meaningless (the engine may refuse the position or
+    # answer garbage), so the honest denominator is valid boards only.
+    # _collect_facts prints the skip count per game.
+    if board.status() != chess.STATUS_VALID:
+        return []
     return [(name, entry, fact, board.copy(stack=False))
             for fact in entry.facts
             if fact.kind in ("hanging", "fork", "trapped",
@@ -270,6 +280,12 @@ def _collect_facts(args, sample_size: int):
             continue
         finally:
             signal.alarm(0)
+        skipped = sum(1 for e in entries
+                      if chess.Board(e.fen_after).status()
+                      != chess.STATUS_VALID)
+        if skipped:
+            print(f"  {spec['name']}: {skipped} fact-carrier position(s) "
+                  f"INVALID (board.status()), facts skipped", flush=True)
         for entry in entries:
             pool.extend(_pool_pairs(spec["name"], entry))
     try:
