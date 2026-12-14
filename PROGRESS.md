@@ -4462,3 +4462,25 @@ three collection logs' warning counts — run 1: 5412 (killed, had been
 poisoned by concurrent tests), run 2: ~8500 at cutoff, run 3: 11357 at
 cutoff, all at the same rate; KIND_AGREEMENT still untouched pending a
 completed audit.  Gates: claims OK, hygiene OK.
+
+## S52 — the constants refresh, the recalibration is CLOSED (commit 990d553)
+
+Attempt 4 with `--games 8` completed end to end: 200/200 facts, exit
+0, audit_final.json at the repo root.  The shipped-pipeline rates:
+fork 15/17 = 88.2% (the W1.6 gate held the W1.5 floor — its two
+disagreements are same-depth residue), hanging 135/153 = 88.2% (the
+S49.2 consequence gate lifted the S49b raw 40.9% — the S49b note's
+"detector fix = next item" for hanging is MOOT: the gate drops exactly
+the poisoned-capture family the audit flagged), mate_in_1 4/4 (+6
+unparsable reported), mate_threat 2/2, trapped 1/4 = 25.0% (+8
+no-verdict, +6 probe errors excluded — sparse, honest, below the
+floor; the next fix on the W1.5 precedent).  KIND_AGREEMENT,
+tests/test_confidence.py (hanging's floor expectation FLIPS — now >=
+the threshold, which is the point of the gate), and docs/CONFIDENCE.md
+all refreshed from audit_final.json.  Evidence (pasted, local): the
+audit table (kind/agreed/disagree/reported/error: fork 15/2/0/0,
+hanging 135/18/0/0, mate_in_1 4/0/6/0, mate_threat 2/0/0/0, trapped
+1/3/8/6), test_confidence.py `3 passed, 5 skipped`, the
+drill/adaptive/queue/positional family `32 passed in 31.71s`.  The
+mirror attempt: HF creds still absent, still blocked.  Gates: claims
+OK, hygiene OK.
