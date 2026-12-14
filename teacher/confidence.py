@@ -23,29 +23,34 @@ from .patterns import entry_causes
 
 THRESHOLD = 80
 
-# Measured oracle-audit agreement per fact kind.  Source: the FULL-POOL
-# audit of 2026-12-10 (local SF19, --sample 400 = the entire fact pool,
-# oracle depth 10; table pasted in PROGRESS.md S21) — the first audit
-# after the W1.5 fork fix.  History: the pooled Dec-9 2026 audits (both
-# scheduled runs, 200 facts each) measured fork 14/20 = 70.0% — BELOW
-# the floor — which forced W1.5 (the detector's rigid swing expectation
-# vs the deep oracle when the recapture refutes the fork); the fix
-# lifted fork to 7/8 = 87.5% on this run.  Rates refresh ONLY from
-# audit runs (docs/CONFIDENCE.md); a kind absent from this dict is
-# UNMEASURED and never claimed as measured.
+# Measured oracle-audit agreement per fact kind.  Source: the FINAL
+# recalibration audit of 2026-12-14 (local SF19, --sample 200 post-
+# shuffle, --games 8 seeded pool, oracle depth 10; audit_final.json;
+# table pasted in PROGRESS.md) — the first completed audit on the
+# fixed factory with BOTH consequence gates in the pipeline (S49.2
+# hanging, W1.6 fork).  History: the Dec-9 audits measured fork 14/20
+# = 70.0% — BELOW the floor — which forced W1.5 (the detector's rigid
+# swing expectation vs the deep oracle when the recapture refutes the
+# fork); the fix lifted fork to 7/8 = 87.5% (S49b), and the W1.6 gate
+# held it at 15/17 = 88.2% on this run.  Hanging's 40.9% (S49b raw)
+# measured the UNGATED pipeline — the consequence gate lifted it to
+# 135/153 = 88.2%.  Rates refresh ONLY from audit runs
+# (docs/CONFIDENCE.md); a kind absent from this dict is UNMEASURED and
+# never claimed as measured.
 KIND_AGREEMENT: dict[str, tuple[int, int]] = {
-    # all pairs from the S49b recalibration (2026-12-12, sample 400,
-    # oracle depth 10) — the first audit on the CORRECTED capture-
-    # safety check.  The pre-S49 numbers measured the INVERTED check
-    # and are artifacts (S49/S49b)
-    "fork": (7, 8),         # 87.5% (pre-fix Dec-9: 14/20 = 70.0%)
-    "hanging": (72, 176),   # 40.9% — the honest raw rate; the detector
-                            # over-claims poisoned captures (the
-                            # consequence gate drops the worst at
-                            # review time) — detector fix = next item
-    "mate_in_1": (1, 1),
-    "mate_threat": (3, 3),  # measured for the first time 2026-12-10
-    "trapped": (1, 3),      # 33.3% (+5 probe errors, excluded)
+    # all pairs from the final recalibration (2026-12-14, sample 200,
+    # oracle depth 10) — the audit the S50 constants refresh was
+    # waiting for; three earlier attempts died in collection
+    "fork": (15, 17),       # 88.2% (S49b: 7/8; W1.6 held the floor)
+    "hanging": (135, 153),  # 88.2% — the consequence gate lifted the
+                            # S49b raw 40.9%: the over-claiming poisoned
+                            # captures no longer ship
+    "mate_in_1": (4, 4),    # +6 reported: unparsable mate scores on a
+                            # mated board (excluded, not disagreements)
+    "mate_threat": (2, 2),
+    "trapped": (1, 4),      # 25.0% — sparse (+8 no-verdict reports and
+                            # +6 probe errors on the wedged build,
+                            # excluded); the weakest kind, fix = next
 }
 
 # Every fact kind the detectors can emit (the audit samples these);

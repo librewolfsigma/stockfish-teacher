@@ -22,22 +22,24 @@ def _review(pgn_text):
 
 
 def test_measured_rates_match_the_cited_audit() -> None:
-    # the constants come from the S49b recalibration of 2026-12-12 (the
-    # first audit on the CORRECTED capture-safety check; sample 400 =
-    # the whole pool, oracle depth 10; table in PROGRESS.md S49b).  The
-    # pre-S49 numbers (hanging 144/176) measured the inverted check and
-    # are artifacts — the honest raw rate is 40.9%, which is exactly
-    # why the consequence gate exists; hanging is EXPECTED below the
-    # floor until the detector is fixed (the W1.5 fork precedent)
+    # the constants come from the FINAL recalibration audit of
+    # 2026-12-14 (--sample 200 post-shuffle, --games 8 seeded pool,
+    # oracle depth 10; audit_final.json; table in PROGRESS.md) — the
+    # first completed audit with both consequence gates in the
+    # pipeline.  The S49b raw hanging 40.9% measured the UNGATED
+    # pipeline; the consequence gate lifted it above the floor, which
+    # is the whole point of the gate.  Trapped remains sparse and
+    # below the floor (the W1.5 fork precedent: measured honestly,
+    # fixed next).
     from teacher.confidence import KIND_AGREEMENT, THRESHOLD, kind_rate
-    assert KIND_AGREEMENT["fork"] == (7, 8)
-    assert KIND_AGREEMENT["hanging"] == (72, 176)
-    assert KIND_AGREEMENT["trapped"] == (1, 3)
-    assert KIND_AGREEMENT["mate_threat"] == (3, 3)
-    assert kind_rate("fork") == 87.5
-    assert kind_rate("fork") >= THRESHOLD          # W1.5 cleared the floor
-    assert kind_rate("hanging") == pytest.approx(40.9, abs=0.1)
-    assert kind_rate("hanging") < THRESHOLD        # the honest collapse
+    assert KIND_AGREEMENT["fork"] == (15, 17)
+    assert KIND_AGREEMENT["hanging"] == (135, 153)
+    assert KIND_AGREEMENT["trapped"] == (1, 4)
+    assert KIND_AGREEMENT["mate_threat"] == (2, 2)
+    assert kind_rate("fork") == pytest.approx(88.2, abs=0.1)
+    assert kind_rate("fork") >= THRESHOLD          # W1.5/W1.6 held it
+    assert kind_rate("hanging") == pytest.approx(88.2, abs=0.1)
+    assert kind_rate("hanging") >= THRESHOLD       # the gate lifted it
     assert kind_rate("trapped") < THRESHOLD        # sparse but honest
     # the unmeasured rule is still pinned: a kind with no sampled
     # facts (the other detector kinds are not audited) is never

@@ -39,17 +39,19 @@ found the FIRST below-floor kind:
 | trapped | 10/10 | 100% | ok |
 | mate_threat | 0 sampled | — | unmeasured |
 
-Current — the full-pool audit of 2026-12-10 (local SF19,
-`--sample 400` = the entire fact pool, oracle depth 10; the first
-audit after the W1.5 fork fix; table in PROGRESS.md S21):
+Current — the FINAL recalibration audit of 2026-12-14 (local SF19,
+`--sample 200` post-shuffle, `--games 8` seeded pool, oracle depth 10;
+the first COMPLETED audit on the fixed factory with both consequence
+gates in the pipeline — S49.2 hanging, W1.6 fork; three earlier
+attempts died in collection, see PROGRESS.md; audit_final.json):
 
 | kind | agreed/total | rate | status |
 |---|---|---|---|
-| fork | 7/8 | 87.5% | ok — W1.5 cleared the floor |
-| hanging | 144/176 | 81.8% | ok |
-| mate_in_1 | 1/1 | 100% | ok |
-| mate_threat | 3/3 | 100% | ok (measured for the first time) |
-| trapped | 3/3 (+6 engine errors) | 100% | ok |
+| fork | 15/17 | 88.2% | ok — the W1.6 gate held the W1.5 floor |
+| hanging | 135/153 | 88.2% | ok — the consequence gate lifted the raw 40.9% |
+| mate_in_1 | 4/4 (+6 unparsable reported) | 100% | ok |
+| mate_threat | 2/2 | 100% | ok |
+| trapped | 1/4 (+8 no-verdict, +6 probe errors) | 25.0% | below floor, sparse — next fix |
 
 ### S49b recalibration (2026-12-12, local SF19, sample 400 = the whole
 pool, oracle depth 10) — the first audit on the CORRECTED capture-safety
@@ -127,3 +129,23 @@ with their run IDs cited in the comment.  They are refreshed ONLY from
 audit runs: after each nightly audit, update the constants from the
 audit's own table (or read them live via `--audit`).  Modifying a rate
 without a cited audit run violates the claims gate.
+
+### Final recalibration (2026-12-14, local SF19, sample 200 post-shuffle,
+`--games 8` seeded pool, oracle depth 10) — the audit the S50 constants
+refresh was waiting for.  It measures the SHIPPED pipeline: facts are
+sampled post-gate, so a kind's rate is the rate of claims that actually
+leave the review.  Three earlier attempts died in collection (the
+seeded playouts wedge the build at ~110 crashed probes/min; --games 8
+shrinks the seeded share to fit a session window — PROGRESS.md).
+
+The story this table closes: the S49b hanging collapse (40.9% raw) was
+the detector over-claiming poisoned captures — the S49.2 consequence
+gate now drops exactly that family at review time, and the shipped
+hanging rate rose to 88.2% (135/153) without touching the detector.
+The fork rate held at 88.2% (15/17) through the W1.6 gate — the two
+remaining fork disagreements are the deep-refutation residue the gate
+measures at the same depth the oracle does.  Trapped stays the weak
+kind (1/4 = 25%, with 8 no-verdict reports and 6 probe errors on the
+wedged build): measured honestly, below the floor, drill queue
+escalates it — the detector fix is the next roadmap item, on the W1.5
+precedent (fix, then re-audit).
