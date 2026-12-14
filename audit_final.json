@@ -1,0 +1,36 @@
+{
+  "oracle_depth": 10,
+  "per_kind": {
+    "fork": {
+      "agreed": 15,
+      "disagreed": 2,
+      "error": 0,
+      "reported": 0
+    },
+    "hanging": {
+      "agreed": 135,
+      "disagreed": 18,
+      "error": 0,
+      "reported": 0
+    },
+    "mate_in_1": {
+      "agreed": 4,
+      "disagreed": 0,
+      "error": 0,
+      "reported": 6
+    },
+    "mate_threat": {
+      "agreed": 2,
+      "disagreed": 0,
+      "error": 0,
+      "reported": 0
+    },
+    "trapped": {
+      "agreed": 1,
+      "disagreed": 3,
+      "error": 6,
+      "reported": 8
+    }
+  },
+  "source": "scripts/oracle_audit.py"
+}
