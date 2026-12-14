@@ -4444,3 +4444,21 @@ plan stands (relaunch solo, no parallel engine work, wait for
 audit_final.json, refresh KIND_AGREEMENT from it).  KIND_AGREEMENT is
 again NOT touched — constants refresh only from a completed audit.
 Gates: claims OK, hygiene OK.
+
+## Recalibration audit — third attempt, the real collection cost (2026-12-14)
+
+Attempt 3 ran SOLO, clean (no contention), and still did not reach the
+audit loop in ~1h40m: `11357` crashed/recreated probe warnings at the
+steady ~110/min, zero INVALID/watchdog lines.  The arithmetic that was
+missing from the first two plans: random-playout games leave hanging
+material on most plies, so the seeded pool produces thousands of gated
+facts — at ~1.7s per crash-recreate cycle on this SF19 nightly build,
+collection alone is a ~4h job.  No session window fits that.  The
+resume must SHRINK the seeded pool: `--games 8` (with --sample 200 the
+shuffle+cap still yields 200 facts — the sample stays representative;
+only the seeded share drops from 24 games to 8).  Expected: collection
+~1-1.3h, audit loop ~20-30min — fits.  Evidence (pasted, local): the
+three collection logs' warning counts — run 1: 5412 (killed, had been
+poisoned by concurrent tests), run 2: ~8500 at cutoff, run 3: 11357 at
+cutoff, all at the same rate; KIND_AGREEMENT still untouched pending a
+completed audit.  Gates: claims OK, hygiene OK.
