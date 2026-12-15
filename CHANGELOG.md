@@ -8,6 +8,48 @@ versions [SemVer](https://semver.org/).
 
 Nothing yet.
 
+## [0.8.1] - 2026-12-15
+
+### Added
+
+- **The HTTP API** (S51, PROGRESS.md): a FastAPI app exposing
+  `GET /health`, `POST /v1/bestmove` and `POST /v1/review` — the same
+  review pipeline, budget-capped server-side (time_s ≤ 2.0,
+  depth ≤ 18, request-size limits).  `teacher-serve` is the console
+  entry point (`PORT` selects the port).  The Dockerfile builds
+  Stockfish at the pinned sf_19 ref from the official repo and runs
+  the API as a non-root user; `DEPLOY.md` documents the tuning and
+  the deploy paths.  A one-click landing page ships at `/` (a real
+  v0.8.0 review sample + the audited honesty rates).
+
+- Deploy/verification tooling under `scripts/`: the Hugging Face
+  mirror push (the code mirror lives at
+  huggingface.co/bravesigma/stockfish-teacher), the Docker-Space
+  push, and the demo-page builders.
+
+### Changed
+
+- **Every loss-claim kind is consequence-measured** (S49–S53): a
+  hanging/fork/trapped claim survives review only when PLAYING the
+  capture on a copy does not collapse the attacker's engine eval at
+  oracle depth (the capture-safety semantics shared with the oracle
+  audit; identical measurement, fail-closed on unmeasurable, bounded
+  probe cost).  The recalibration that decided it: honest raw hanging
+  was 40.9% — the gate lifts the shipped rate to 88.2% (135/153);
+  fork 88.2% (15/17), mate_in_1 100% (4/4), mate_threat 100% (2/2),
+  trapped 85.7% (6/7) — every measured kind clears the 80% floor
+  (`teacher confidence` exits 0).
+
+- The oracle audit's capture-safety check was found to measure the
+  wrong direction (S49) and was redefined before recalibration; the
+  roadmap is closed with the full citation chain
+  (docs/ROADMAP.md — zero open rows).
+
+### Fixed
+
+- The trapped detector's poisoned-capture family (S52/S53, W1.8) and
+  the full-suite stale pin (the tests now pin the shipped build).
+
 ## [0.8.0] - 2026-12-11
 
 ### Added
