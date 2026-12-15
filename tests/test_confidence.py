@@ -155,22 +155,22 @@ def test_audit_payload_shape_and_cli_round_trip(tmp_path, capsys) -> None:
     assert "all measured kinds clear the floor" in capsys.readouterr().out
 
 
-def test_confidence_cli_all_clear_after_w15(capsys, monkeypatch) -> None:
+def test_confidence_cli_all_clear(capsys) -> None:
     from conftest import require_stockfish
     require_stockfish()  # cli.main fail-fasts on find_stockfish (nosf)
-    # the all-clear RENDERING is what this pins: since the S49b
-    # recalibration the honest hanging rate (40.9%) is below the floor,
-    # so the above-floor world is simulated with swapped constants
-    from teacher import confidence
-    monkeypatch.setattr(confidence, "KIND_AGREEMENT",
-                        {**confidence.KIND_AGREEMENT,
-                         "hanging": (90, 100), "trapped": (9, 10)})
+    # the all-clear RENDERING is what this pins.  It needed SIMULATED
+    # constants once (the S49b hanging collapse, 40.9%, was below the
+    # floor and the above-floor world had to be faked with swaps);
+    # since the S52/S53 refreshes the REAL constants are all above the
+    # floor (fork 88.2, hanging 88.2, trapped 85.7) — the all-clear is
+    # the shipped world, no simulation
     import teacher.cli as cli
     rc = cli.main(["confidence"])
     out = capsys.readouterr().out
     assert rc == 0
     assert "confidence floor: 80%" in out
-    assert "fork" in out and "87.5%" in out and "ok" in out
+    assert "fork" in out and "88.2%" in out and "ok" in out
+    assert "hanging" in out and "85.7%" in out
     assert "all measured kinds clear the floor" in out
 
 
