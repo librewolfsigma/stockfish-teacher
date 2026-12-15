@@ -179,7 +179,8 @@ fetch):
   evidence on the imported games: 81.0% / 86.1%, overall 83.6% —
   directly comparable to a lichess.org report.
 
-Remaining gaps after this round: the web/HTML report surface (planned)
+Remaining gaps after this round: the web/HTML report surface (planned;
+CLOSED since — roadmap B1, the interactive single-file report W6.1/W6.2)
 and open-ended chat (deliberately excluded — see the strategy note).
 
 ## Feature-by-feature (them vs us today)

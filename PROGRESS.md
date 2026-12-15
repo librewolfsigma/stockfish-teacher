@@ -4615,3 +4615,32 @@ moved, with the verification evidence:
     7 plies, the blunder explanation sentences and the better-move
     suggestion rendered straight from the API fields.
     Gates: claims OK, hygiene OK.
+
+## W4 — the roadmap-close turn: W1.7 row closed, the FULL suite confirmed (`767 passed, 4 skipped`) (2026-12-15)
+
+The maintainer's directive was "continue through the roadmap, zero
+budget".  The audit found the roadmap's ONE open row (W1.7) was
+already satisfied by the S49→S53 chain — the code had outgrown the
+table — so this turn closed the DOCUMENTATION debt and the
+VERIFICATION debt:
+
+1.  docs/ROADMAP.md W1.7 row: OPEN 2026-12-12 → DONE, citing the
+    real chain (S49 the direction fix, S49.1 bounded probes, S49.2
+    identical measurement, S49b honest 40.9% raw, S52 constants
+    refresh, S53/W1.8 trapped — the last kind — cleared); no OPEN
+    rows remain (grep).  docs/competitive-analysis.md's stale
+    "remaining gaps" line annotated (the web/HTML surface was closed
+    by B1/W6.1-W6.2).
+2.  The confidence gate pasted (engine-free CLI, this turn):
+    fork 15/17 88.2%, hanging 135/153 88.2%, mate_in_1 4/4 100%,
+    mate_threat 2/2 100%, trapped 6/7 85.7% — "all measured kinds
+    clear the floor", exit 0.
+3.  The owed FULL suite on the final build ran clean —
+    `767 passed, 4 skipped in 1472.83s (0:24:32)`, pytest exit 0 —
+    with the real sf_19 engine on a solo box; the first fully
+    all-green run since 5ba0718's pin fix (the shipped W2 landing
+    page is inside the 767).
+4.  Budget note honored: no paid path was bought; the HF static
+    Space still 404s from HF's edge (retried again this turn, same
+    control-vs-mine asymmetry) — unchanged from W3, documented there.
+    Gates: claims OK, hygiene OK.
