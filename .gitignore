@@ -43,3 +43,4 @@ fb_on*.json
 /scripts/git_askpass.sh
 .zcode-site/
 .hf-space/
+.hf-mirror/

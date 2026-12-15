@@ -1,3 +1,0 @@
-include CHANGELOG.md
-include PROGRESS.md
-recursive-include examples *.pgn
