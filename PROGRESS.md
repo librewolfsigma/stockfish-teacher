@@ -4527,3 +4527,49 @@ IS above-floor, so the simulation is deleted and the test pins the
 shipped all-clear.  After the fix the test file ran `8 passed in 14.19s`
 with the real engine (5ba0718).  Mirror: still blocked (creds).  Gates: claims
 OK, hygiene OK.
+
+## W2 — the shipping turn: the API proven live, the site stage ready (2026-12-15)
+
+The user asked why the project matters if no one will use it; the
+honest lever available from this sandbox was to make it REACHABLE.
+What moved this turn (all committed):
+
+1.  The API got its landing page: `GET /` in teacher/server.py now
+    serves a static HTML page (what the service is, the audited
+    per-kind agreement table from docs/CONFIDENCE.md, curl examples,
+    /docs link) — previously a bare FastAPI 404, which reads as "down"
+    to any visitor or platform probe.  Test added
+    (test_landing_serves_the_root).  Evidence (pasted, local):
+    tests/test_server.py `5 passed in 4.44s`.
+2.  The server was booted here and EVERY endpoint exercised against
+    the real sf_19 engine: `/health` returned the v0.8.0 + engine
+    line; `/v1/bestmove` on the Italian returned
+    `{"bestmove_uci":"d2d4","cp":108,"depth":10}`; `/v1/review` on
+    1.e4 e5 2.Nf3 f6 3.Nxe5 fxe5 4.Qh5 returned the full
+    move-by-move review (classifications, facts).  A hand-built
+    18-piece FEN was REJECTED with `ValueError: invalid position
+    (<Status.TOO_MANY_WHITE_PIECES>)` — the fail-closed position
+    validation the S50 work demanded is live in the wrapper too.
+3.  The ZCode Sites stage is BUILT and locally checked:
+    scripts/build_site_stage.sh assembles .zcode-site/stage
+    (teacher/ source, vendor/ cross-installed for linux x86-64
+    CPython 3.12 — fastapi 0.128.0 / uvicorn 0.44.0 / chess 1.10.0,
+    plain uvicorn without native extras, the ~103MB audited sf_19
+    binary shipped as 20MB parts — the package contract caps one
+    file at 25MB — and a start.sh that reassembles it bit-for-bit
+    into $DATA_DIR at boot; no download, no rebuild).  The skill's
+    own check ran the stage's start.sh and returned
+    `{"status":"live","httpStatus":200}` — the deployable artifact
+    passes its startup contract.
+4.  BLOCKED, plainly: the public URL.  The ZCode Sites credentials
+    in this session are REJECTED
+    (`{"code":"UNAUTHENTICATED","message":"The Sites credentials
+    were rejected"}` on two attempts — the skill's retry-once budget;
+    no looping).  The project's own deploy paths stay blocked too
+    (SnapDeploy needs the user to connect the repo in its UI; the
+    GH PAT is read-only so GHCR push fails).  The unblock is one
+    user action: re-auth ZCode Sites (sign in again / new session),
+    then `node skills/site-deploy/scripts/zcode-site.mjs deploy
+    .zcode-site/stage --new --name "stockfish-teacher" --prefix
+    chess-teacher` — the stage is verified and waiting.
+    Gates: claims OK, hygiene OK.

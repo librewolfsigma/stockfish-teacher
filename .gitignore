@@ -41,3 +41,4 @@ fb_on*.json
 
 # local credential helper (reads the git-ignored .env; never committed)
 /scripts/git_askpass.sh
+.zcode-site/

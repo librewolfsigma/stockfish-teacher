@@ -25,6 +25,18 @@ def test_health_reports_the_engine() -> None:
         assert body["status"] == "ok" and body["engine"].endswith("stockfish")
 
 
+def test_landing_serves_the_root() -> None:
+    # the deployed root must answer 200 with the product page (the
+    # platform health probe GETs /; a bare 404 would read as "down")
+    from fastapi.testclient import TestClient
+    from teacher.server import app
+    with TestClient(app) as client:
+        r = client.get("/")
+        assert r.status_code == 200
+        assert "stockfish-teacher" in r.text
+        assert "v1/review" in r.text
+
+
 def test_bestmove_returns_a_legal_move() -> None:
     require_stockfish()
     from fastapi.testclient import TestClient

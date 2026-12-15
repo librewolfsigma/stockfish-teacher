@@ -19,6 +19,7 @@ import threading
 import chess
 import chess.pgn
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from . import __version__
@@ -136,6 +137,68 @@ def _validate_pgn(pgn_text: str):
         raise ValueError("no game found in the PGN text")
     if game.errors:
         raise ValueError(f"PGN parse errors: {game.errors[:2]}")
+
+
+# the landing page: a visitor opening the deployed root must see what
+# this service is (the ZCode Sites health probe also GETs / and prefers
+# 200; FastAPI's default would be a 404).  Static HTML, no JS: the API
+# itself is the product, /docs is the interactive surface.
+LANDING = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>stockfish-teacher — chess move review API</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:42rem;margin:0 auto;
+padding:1.5rem;line-height:1.55;color:#1a1a2e}
+h1{font-size:1.4rem;margin:0 0 .25rem}code,pre{background:#f4f4f8;
+border-radius:6px;padding:.1rem .35rem;font-size:.9em}
+pre{padding:.75rem;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.9em}
+td,th{border:1px solid #ddd;padding:.3rem .5rem;text-align:left}
+.small{color:#555;font-size:.85em}
+</style>
+</head>
+<body>
+<h1>stockfish-teacher</h1>
+<p>POST a chess game (PGN) and get a move-by-move review back: every
+tactical claim the engine ships — hanging pieces, forks, trapped
+pieces, mates — is <strong>consequence-gated</strong> (the engine
+measures the claim's consequence before the claim leaves the review)
+and <strong>oracle-audited</strong> (measured rates from
+docs/CONFIDENCE.md, v0.8.0):</p>
+<table>
+<tr><th>kind</th><th>oracle agreement</th></tr>
+<tr><td>fork</td><td>88.2%</td></tr>
+<tr><td>hanging</td><td>88.2%</td></tr>
+<tr><td>mate in 1</td><td>100%</td></tr>
+<tr><td>mate threat</td><td>100%</td></tr>
+<tr><td>trapped</td><td>85.7%</td></tr>
+</table>
+<p>Every measured kind clears the 80% confidence floor.</p>
+<h2>Try it</h2>
+<pre>curl -s localhost:8000/v1/review \
+  -H 'content-type: application/json' \
+  -d '{"pgn": "1. e4 e5 2. Nf3 Nc6 3. Bb5 *", "time_s": 0.4}'</pre>
+<h2>Endpoints</h2>
+<table>
+<tr><th>endpoint</th><th>what</th></tr>
+<tr><td><code>GET /health</code></td><td>engine-binary check (cheap probe)</td></tr>
+<tr><td><code>POST /v1/review</code></td><td>full move-by-move review per game</td></tr>
+<tr><td><code>POST /v1/bestmove</code></td><td>one position, structured move + eval</td></tr>
+<tr><td><code>GET /docs</code></td><td>interactive OpenAPI docs</td></tr>
+</table>
+<p class="small">version __VERSION__ · engine: Stockfish (sf_19,
+audited) · budgets capped server-side (time_s ≤ 2.0, depth ≤ 18)</p>
+</body>
+</html>
+"""
+
+
+@app.get("/", response_class=HTMLResponse)
+def landing() -> str:
+    return LANDING.replace("__VERSION__", __version__)
 
 
 @app.get("/health")
