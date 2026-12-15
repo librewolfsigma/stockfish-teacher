@@ -1,0 +1,45 @@
+name: scheduled-review
+
+# The scheduled task this repository ships instead of an in-sandbox
+# scheduler (which is not available in the dev environment).  Runs daily
+# on GitHub's cron, reviews the configured account's recent games with
+# the offline engine, and posts/updates one GitHub issue with the report.
+# Configure via repo VARIABLES (Settings -> Secrets and variables ->
+# Actions): TEACHER_SITE, TEACHER_USER, TEACHER_GAMES.  Defaults are
+# the demo account used in the docs.
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Stockfish (analysis engine)
+        run: sudo apt-get update && sudo apt-get install -y stockfish
+      - name: Install the package
+        run: pip install .
+      - name: Restore the previous snapshot (for trends)
+        uses: actions/cache@v4
+        with:
+          path: .teacher-state
+          key: teacher-state-${{ github.run_id }}
+          restore-keys: |
+            teacher-state-
+      - name: Review recent games and post the report
+        env:
+          TEACHER_SITE: ${{ vars.TEACHER_SITE }}
+          TEACHER_USER: ${{ vars.TEACHER_USER }}
+          TEACHER_GAMES: ${{ vars.TEACHER_GAMES }}
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/scheduled_review.py

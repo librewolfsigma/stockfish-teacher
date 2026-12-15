@@ -1,0 +1,216 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    # S49.1: bounded so a slow/hung runner fails visibly (the S49 gate
+    # made review tests engine-heavier; a hang must never block CI)
+    timeout-minutes: 40
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install "chess>=1.10,<2.0" pytest
+          sudo apt-get update && sudo apt-get install -y stockfish
+      - name: Build lc0 from source
+        # no Linux binaries are published for lc0 (Windows/macOS/Android
+        # only), so CI builds it; meson fetches remaining deps as
+        # subprojects (protobuf, openblas) when the system ones are absent
+        run: |
+          sudo apt-get install -y ninja-build zlib1g-dev libopenblas-dev
+          python -m pip install --quiet meson ninja
+          git clone --depth 1 --branch v0.32.1 https://github.com/LeelaChessZero/lc0.git /tmp/lc0
+          cd /tmp/lc0 && ./build.sh
+          echo "LC0_PATH=/tmp/lc0/build/release/lc0" >> "$GITHUB_ENV"
+      - name: Download Maia weights (checksum verified)
+        run: ./scripts/download_maia.sh 1500
+      - name: Run test suite
+        run: python -m pytest -q
+
+  gates:
+    # Repo-hygiene gates: the rules that kept regressing, enforced before
+    # anything expensive runs.  Each gate was demonstrated FAIL on a
+    # deliberately broken change and PASS on the fix; outputs pasted in
+    # PROGRESS.md ("CI gates round" and "P0").  Gate 4 (tactical-detector
+    # randomized cross-check) runs the audit round's independent checker
+    # as a named step; its FAIL mode was re-demonstrated in Round 1 on a
+    # deliberately broken detector.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # hygiene gate needs the pushed range (event.before)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Hygiene gate (no download//tmp/ tracked artifacts, no bare-UUID subjects)
+        run: HYGIENE_BASE="${{ github.event.before || github.event.pull_request.base.sha }}" python3 scripts/gate_hygiene.py
+      - name: Executable-file gate (only scripts/* may be 100755)
+        run: python3 scripts/gate_file_modes.py
+      - name: Runner-label gate (approved runs-on labels only)
+        run: python3 scripts/gate_runner_labels.py
+      - name: Claims gate (new PROGRESS.md claims must cite a run URL or pasted output)
+        run: python3 scripts/gate_claims.py
+      - name: Tactical-detector cross-check gate (independent checker, 300 seeded games)
+        run: |
+          python -m pip install --quiet "chess>=1.10,<2.0" pytest
+          python -m pytest tests/test_tactics_crosscheck.py -q
+
+  nosf:
+    # The suite must SKIP, not fail, when Stockfish is absent (the audited
+    # run had 31 failures).  No engine binary is installed on this job on
+    # purpose; conftest.make_engine()/require_stockfish() do the skipping.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pure-python dependencies
+        run: python -m pip install --quiet "chess>=1.10,<2.0" pytest
+      - name: Run the full suite with Stockfish hidden (require 0 failed)
+        run: env -u STOCKFISH_PATH -u LC0_PATH python -m pytest -q
+
+  claims:
+    # P6.1: the claim verifier — reviews the 6 benchmark games plus a
+    # smaller seeded sample and re-derives EVERY printed fact with
+    # independent probes; fails when any claim is unverifiable
+    timeout-minutes: 40
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --quiet "chess>=1.10,<2.0" pytest
+          sudo apt-get update && sudo apt-get install -y stockfish
+      - name: Verify every printed fact (smaller sample)
+        run: python scripts/verify_claims.py --games 5
+
+  macos:
+    # macOS compatibility: Stockfish via Homebrew, engine-backed suite runs;
+    # lc0/Maia tests skip cleanly (no lc0 build here -- CI time).
+    #
+    # macos-13 was retired by GitHub in December 2025, so the job could
+    # never acquire a runner again (it sat "queued" forever, before any
+    # step ran; the earlier "runner capacity" theory was wrong).  Use the
+    # maintained label.  The timeout keeps a slow runner acquisition from
+    # burning the 60-minute default for a job that normally finishes in
+    # ~10 minutes.
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          ok=0
+          for attempt in 1 2; do
+            if pip install "chess>=1.10,<2.0" pytest; then ok=1; break; fi
+            echo "pip install attempt $attempt failed"
+            [ "$attempt" = "2" ] || sleep 10
+          done
+          [ "$ok" = "1" ] || { echo "pip install failed after 2 attempts"; exit 1; }
+          ok=0
+          for attempt in 1 2; do
+            if brew install stockfish; then ok=1; break; fi
+            echo "brew install attempt $attempt failed"
+            [ "$attempt" = "2" ] || sleep 10
+          done
+          [ "$ok" = "1" ] || { echo "brew install failed after 2 attempts"; exit 1; }
+      - name: Run test suite
+        run: python -m pytest -q
+
+  windows:
+    # Windows compatibility: the pure-logic subset (no engine binary on the
+    # runner; engine-backed tests skip cleanly via conftest).  Demonstrates
+    # that the chess logic and the binary-discovery path are portable.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install "chess>=1.10,<2.0" pytest
+      - name: Run pure-logic test subset
+        run: |
+          python -m pytest tests/test_config.py tests/test_positional.py tests/test_positional_explain.py tests/test_adaptive.py -q
+
+  packaging:
+    # the wheel must be self-contained: an installed copy of teacher.cli has
+    # to import from a clean venv with the repo nowhere on sys.path (-I)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --quiet build twine
+          python -m build --sdist --wheel
+      - name: Twine check (fail on any warning)
+        run: python -m twine check dist/*
+      - name: Package content policy (tasks 12+13)
+        run: |
+          python3 - << 'EOF'
+          import glob, os, subprocess, sys, tarfile, zipfile
+          problems = []
+          for path in glob.glob("dist/*.whl") + glob.glob("dist/*.tar.gz"):
+              if path.endswith(".whl"):
+                  names = zipfile.ZipFile(path).namelist()
+              else:
+                  names = tarfile.open(path).getnames()
+              for name in names:
+                  base = name.rsplit("/", 1)[-1]
+                  if base == ".env" or base.endswith((".db", ".pb.gz", ".whl")):
+                      problems.append(f"{path}: banned content {name}")
+                  if name.startswith("weights/") or "/weights/" in name:
+                      problems.append(f"{path}: weights directory in package")
+              if path.endswith(".tar.gz") and not any(
+                      os.path.basename(n) == "LICENSE" for n in names):
+                  problems.append(f"{path}: LICENSE not included in sdist")
+          files = subprocess.run(["git", "ls-files"], capture_output=True,
+                                 text=True, check=True).stdout.splitlines()
+          for tracked in files:
+              if os.path.isfile(tracked) and os.path.getsize(tracked) > 1_000_000:
+                  problems.append(f"tracked file over 1 MB: {tracked}")
+              base = os.path.basename(tracked)
+              if base == ".env" or base.endswith((".db", ".pb.gz", ".whl")):
+                  problems.append(f"banned tracked file: {tracked}")
+              if tracked.startswith(("sf/", "weights/")):
+                  problems.append(f"banned tracked directory: {tracked}")
+          for problem in problems:
+              print(problem)
+          if problems:
+              sys.exit(1)
+          print(f"package content policy: OK ({len(files)} tracked files + artifacts checked)")
+          EOF
+      - name: Install wheel into a fresh venv
+        run: |
+          python -m venv /tmp/venv-wheel
+          /tmp/venv-wheel/bin/pip install --quiet dist/*.whl
+      - name: Import teacher.cli with the repo off sys.path
+        run: |
+          cd /tmp
+          /tmp/venv-wheel/bin/python -I -c "import teacher.cli; print('wheel import ok')"

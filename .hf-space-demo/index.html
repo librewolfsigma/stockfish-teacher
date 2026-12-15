@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>stockfish-teacher — the chess review API that measures its own honesty</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,sans-serif;color:#1a1a2e;
+margin:0;background:#fafafa;line-height:1.6}
+main{max-width:46rem;margin:0 auto;padding:clamp(1rem,4vw,2.5rem)}
+h1{font-size:clamp(1.5rem,5vw,2.1rem);margin:.2em 0}
+h2{font-size:clamp(1.15rem,4vw,1.45rem);margin-top:2em}
+p.lead{font-size:clamp(1rem,3vw,1.15rem);color:#444}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+td,th{border:1px solid #ddd;padding:.4rem .6rem;text-align:left}
+pre{background:#16161f;color:#e8e8f0;border-radius:8px;padding:.9rem;
+overflow-x:auto;font-size:.85em}
+code{background:#ececf2;border-radius:4px;padding:.05rem .3rem;
+font-size:.9em}
+.move{background:#fff;border:1px solid #e3e3ea;border-radius:10px;
+padding:.7rem .9rem;margin:.6rem 0}
+.mvhead{display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap}
+.badge{border-radius:999px;padding:.1rem .6rem;font-size:.8em;
+font-weight:600}
+.loss{color:#8f1f1f;font-weight:600;font-size:.9em}
+.chips{margin-top:.35rem}.chips code{margin-right:.3rem;font-size:.78em}
+.notes p{margin:.35rem 0 0;font-size:.92em;color:#3a3a4a}
+.notes .better{color:#116631}
+.small{color:#555;font-size:.85em}
+a{color:#12556b}
+</style>
+</head>
+<body><main>
+<h1>♟ stockfish-teacher</h1>
+<p class="lead">A chess move-review API that <strong>explains every
+claim it makes — and audits those claims against the engine before
+they ship</strong>.  POST a PGN, get a move-by-move review with
+classifications, the tactical facts behind them, and what to do
+instead.</p>
+
+<h2>Measured honesty (v0.8.0, oracle-audited)</h2>
+<p>Every shipped claim kind is re-checked by an independent oracle
+run of the engine; the table is the measured agreement, from
+<a href="https://huggingface.co/bravesigma/stockfish-teacher/blob/main/docs/CONFIDENCE.md">docs/CONFIDENCE.md</a>:</p>
+<table><tr><th>claim kind</th><th>oracle agreement</th><th>rate</th></tr>
+<tr><td>fork</td><td>15/17</td><td>88.2%</td></tr>
+<tr><td>hanging</td><td>135/153</td><td>88.2%</td></tr>
+<tr><td>mate in 1</td><td>4/4</td><td>100%</td></tr>
+<tr><td>mate threat</td><td>2/2</td><td>100%</td></tr>
+<tr><td>trapped</td><td>6/7</td><td>85.7%</td></tr></table>
+<p class="small">Every measured kind clears the project's 80% floor.
+Consequence-gating drops over-claims at review time; the audit
+measures what actually ships.</p>
+
+<h2>A real review, produced by this API</h2>
+<p class="small">PGN: <code>1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#</code>
+— output of <code>POST /v1/review</code>, Stockfish sf_19, v0.8.0.
+Unedited.</p>
+<div class="move">
+<div class="mvhead"><b>1 e4</b>
+<span class="badge" style="background:#e6f6e9;color:#116631">best</span>
+</div>
+
+<div class="notes"></div>
+</div>
+<div class="move">
+<div class="mvhead"><b>1… e5</b>
+<span class="badge" style="background:#e6f6e9;color:#116631">best</span>
+<span class='loss'>−0.9% win</span></div>
+
+<div class="notes"></div>
+</div>
+<div class="move">
+<div class="mvhead"><b>2 Bc4</b>
+<span class="badge" style="background:#e3f2f7;color:#12556b">good</span>
+<span class='loss'>−3.6% win</span></div>
+<div class="chips"><code>pin_relative</code></div>
+<div class="notes"></div>
+</div>
+<div class="move">
+<div class="mvhead"><b>2… Nc6</b>
+<span class="badge" style="background:#e6f6e9;color:#116631">best</span>
+<span class='loss'>−1.5% win</span></div>
+<div class="chips"><code>pin_relative</code></div>
+<div class="notes"></div>
+</div>
+<div class="move">
+<div class="mvhead"><b>3 Qh5</b>
+<span class="badge" style="background:#e3f2f7;color:#12556b">good</span>
+<span class='loss'>−3.4% win</span></div>
+<div class="chips"><code>pin_absolute</code><code>pin_relative</code><code>discovered_attack</code><code>mate_threat</code><code>pin_change</code></div>
+<div class="notes"></div>
+</div>
+<div class="move">
+<div class="mvhead"><b>3… Nf6</b>
+<span class="badge" style="background:#fde3e3;color:#8f1f1f">blunder</span>
+<span class='loss'>−52.4% win</span></div>
+<div class="chips"><code>pin_absolute</code><code>pin_relative</code><code>discovered_attack</code><code>mate_in_1</code></div>
+<div class="notes"><p>After this move White has a forced mate (mate in 1).</p><p>Your pawn on f7 is pinned against the king by the piece on h5.</p><p class='why'>after 4. Qxf7# your win chance falls from 52% to 0%; You lose 1 point of material (a pawn); Where this leaves you: clearly worse.</p><p class='better'>Better: g6 because it stops Qxf7#</p></div>
+</div>
+<div class="move">
+<div class="mvhead"><b>4 Qxf7#</b>
+<span class="badge" style="background:#e6f6e9;color:#116631">best</span>
+</div>
+<div class="chips"><code>skewer</code><code>skewer</code></div>
+<div class="notes"></div>
+</div>
+
+<h2>Run it yourself</h2>
+<pre>pip install "stockfish-teacher[serve]"   # or: docker build .
+teacher-serve                           # PORT=8000, engine on PATH
+curl -s localhost:8000/v1/review \
+  -H 'content-type: application/json' \
+  -d '{"pgn": "1. e4 e5 2. Nf3 Nc6 3. Bb5 *", "time_s": 0.4}'</pre>
+<p>Endpoints: <code>GET /health</code>, <code>POST /v1/review</code>
+(full move-by-move review), <code>POST /v1/bestmove</code> (one
+position).  Interactive docs at <code>/docs</code> (OpenAPI).
+Request budgets are capped server-side (time_s ≤ 2.0, depth ≤ 18).</p>
+
+<h2>Where things live</h2>
+<ul>
+<li>Code mirror: <a href="https://huggingface.co/bravesigma/stockfish-teacher">huggingface.co/bravesigma/stockfish-teacher</a></li>
+<li>Source: <a href="https://github.com/librewolfsigma/stockfish-teacher">github.com/librewolfsigma/stockfish-teacher</a></li>
+<li>Deploy path (production): <a href="https://huggingface.co/bravesigma/stockfish-teacher/blob/main/DEPLOY.md">DEPLOY.md</a></li>
+</ul>
+<p class="small">This page is static hosting, so the sample above is
+fixed output — the analysis itself runs server-side (Python + the
+audited engine), not in your browser.  License: MIT (the engine it
+builds is GPLv3, cloned from the official repo at a pinned ref at
+image build time).</p>
+</main></body></html>

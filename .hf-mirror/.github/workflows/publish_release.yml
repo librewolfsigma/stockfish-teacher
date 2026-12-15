@@ -1,0 +1,42 @@
+name: publish-release
+
+# Publishing is a separate, explicit step: release.yml only ever creates a
+# DRAFT.  The owner (or an approved automation phase) dispatches this after
+# the draft for a tag exists.  Uses only the built-in gh CLI and
+# GITHUB_TOKEN — no stored secrets, no third-party actions.
+#
+#   gh workflow run publish-release -f tag=v0.2.0   # maintainer action
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag whose DRAFT release to publish (e.g. v0.2.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refuse to publish anything but a draft of the requested tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "${{ inputs.tag }}" --json isDraft,name,tagName
+          draft=$(gh release view "${{ inputs.tag }}" --json isDraft --jq .isDraft)
+          if [ "$draft" != "true" ]; then
+            echo "::error::no DRAFT release for ${{ inputs.tag }} (already published or missing)"
+            exit 1
+          fi
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release edit "${{ inputs.tag }}" --draft=false
+          gh release view "${{ inputs.tag }}" --json isDraft,url,assets --jq '{isDraft, url, assets: [.assets[].name]}'
