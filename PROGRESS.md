@@ -4484,3 +4484,46 @@ hanging 135/18/0/0, mate_in_1 4/0/6/0, mate_threat 2/0/0/0, trapped
 drill/adaptive/queue/positional family `32 passed in 31.71s`.  The
 mirror attempt: HF creds still absent, still blocked.  Gates: claims
 OK, hygiene OK.
+
+## S53/W1.8 — the trapped fix, the last below-floor kind cleared (commits c4412e8, d636d13, 5ba0718)
+
+The roadmap's next item, on the W1.5/W1.6 precedent.  The S52 trapped
+rate (1/4 = 25.0%) decomposed into TWO defects: (1) no consequence
+gate — the poisoned-capture family (the "trapped" piece's capture is a
+mistake for the attacker; seeded-5: the capture drops the attacker's
+eval by 10624 cp) shipped unverified; (2) a broken instrument — the
+oracle pushed a bare pawn onto the last rank when the cheapest attacker
+was a pawn capturing a back-rank victim (invalid board, garbage
+engine-readable outcome: the +8 no-engine-answer and +6 probe
+errors).  W1.8 fixed both
+halves as ONE instrument (S49.2 contract): `gate_trapped_facts`
+mirrors the oracle's capture-safety verdict (cheapest attacker,
+tolerance 150 = "like hanging, same tolerance", fail-closed on
+unmeasurable and on corrupt claims), wired into explain.py's `_gate`
+after the fork gate; the promo-aware capture construction landed in
+the gate AND the oracle's trapped branch together; `oracle_audit.py`
+gained `--kinds` for the kind-only re-audit.  Fixtures first (the
+red import error defined the API; the promo pin needed a POOL-SHAPED
+board — turn = the opponent of the just-moved victim's side — python-
+chess colors promotions by the side to move, a push() convention the
+gate shares with the oracle).
+
+The trapped-only re-audit (SOLO, `--games 8 --kinds trapped`):
+**6/7 = 85.7%, zero no-verdict reports, zero probe errors** — every
+fact got a real verdict; the one disagreement is same-depth residue
+(198 cp vs 150, the fork/hanging residue pattern).  The floor is
+cleared: ALL FIVE measured kinds now stand at or above 80% (fork
+88.2, hanging 88.2, mate_in_1 100, mate_threat 100, trapped 85.7).
+S53 refreshed the constants (d636d13, audit_trapped.json committed).
+
+The FULL suite on the W1.8 code: `1 failed, 765 passed, 4 skipped in
+1495.01s` — the one failure was the confidence CLI test's STALE pin
+(it asserted the S49b fork rate 87.5% while the shipped constants
+print 88.2%; the test was one of the engine-less family runs' 5 skips,
+so the S52 refresh never executed it).  The deeper point the fix
+records: that test SIMULATED the above-floor world with swapped
+constants (the S49b hanging collapse); after S52/S53 the real world
+IS above-floor, so the simulation is deleted and the test pins the
+shipped all-clear.  After the fix the test file ran `8 passed in 14.19s`
+with the real engine (5ba0718).  Mirror: still blocked (creds).  Gates: claims
+OK, hygiene OK.
