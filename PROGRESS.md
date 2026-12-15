@@ -4573,3 +4573,45 @@ What moved this turn (all committed):
     .zcode-site/stage --new --name "stockfish-teacher" --prefix
     chess-teacher` — the stage is verified and waiting.
     Gates: claims OK, hygiene OK.
+
+## W3 — the HF fallback turn (2026-12-15)
+
+The user supplied the HF token as the GitHub-fallback path.  What
+moved, with the verification evidence:
+
+1.  Mirror DONE (the actual ask): the full tracked repo (265 files,
+    HEAD e7e9fe9) is on HF at
+    https://huggingface.co/bravesigma/stockfish-teacher
+    (scripts/push_hf_mirror.py; git-tracked files only — .env and
+    build artifacts never leave the sandbox).  Checked after the
+    push: the commit landed (files listable via list_repo_files,
+    README frontmatter present).
+2.  Docker Space (the real API hosting) is PAYWALLED: create_repo
+    with sdk=docker returned `402 Payment Required` — "hosting
+    Gradio and Docker Spaces on free cpu-basic requires a PRO
+    subscription".  The account (bravesigma) is non-Pro,
+    canPay=false.  The Dockerfile itself was already HF-ready
+    (non-root, PORT env, builds sf_19 from source) — the moment a
+    PRO sub (or another Docker host) exists, the Space is one push
+    away (scripts/push_hf_space.py builds the full context).
+3.  Static Space built — the free path — and BLOCKED at HF's edge:
+    the demo space (sdk=static, index.html = a REAL v0.8.0 review
+    produced locally: 1.e4 e5 2.Bc4 Nc6 3.Qh5 Nf6 4.Qxf7# with
+    3...Nf6 labeled blunder, loss 52.4% win, mate_in_1 fact, better
+    move g6) committed and stage=RUNNING, but
+    https://bravesigma-stockfish-teacher-demo.hf.space returns 404
+    from HF's router for ~25 min.  Control experiment: a fresh
+    trivial static space shows the SAME 404 (probe deleted), while
+    a mature public space (enzostvs-deepsite.hf.space) returns 200
+    from THIS network — so egress works, the URL convention is
+    right, and the block is account/platform-side (new-space
+    routing delay or a gate such as email verification; whoami-v2
+    exposes no verification flag to check).  The page is committed
+    in the repo (scripts/build_demo_page.py + .hf-space-demo build)
+    and re-pushable the moment the space serves
+    (scripts/push_hf_static.py is idempotent).
+4.  The demo review itself (scripts/make_demo_review.py) is further
+    live proof of the pipeline: POST /v1/review on the real engine,
+    7 plies, the blunder explanation sentences and the better-move
+    suggestion rendered straight from the API fields.
+    Gates: claims OK, hygiene OK.
