@@ -34,13 +34,14 @@ def test_measured_rates_match_the_cited_audit() -> None:
     from teacher.confidence import KIND_AGREEMENT, THRESHOLD, kind_rate
     assert KIND_AGREEMENT["fork"] == (15, 17)
     assert KIND_AGREEMENT["hanging"] == (135, 153)
-    assert KIND_AGREEMENT["trapped"] == (1, 4)
+    assert KIND_AGREEMENT["trapped"] == (6, 7)
     assert KIND_AGREEMENT["mate_threat"] == (2, 2)
     assert kind_rate("fork") == pytest.approx(88.2, abs=0.1)
     assert kind_rate("fork") >= THRESHOLD          # W1.5/W1.6 held it
     assert kind_rate("hanging") == pytest.approx(88.2, abs=0.1)
     assert kind_rate("hanging") >= THRESHOLD       # the gate lifted it
-    assert kind_rate("trapped") < THRESHOLD        # sparse but honest
+    assert kind_rate("trapped") == pytest.approx(85.7, abs=0.1)
+    assert kind_rate("trapped") >= THRESHOLD       # W1.8 lifted it
     # the unmeasured rule is still pinned: a kind with no sampled
     # facts (the other detector kinds are not audited) is never
     # invented

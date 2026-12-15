@@ -48,9 +48,15 @@ KIND_AGREEMENT: dict[str, tuple[int, int]] = {
     "mate_in_1": (4, 4),    # +6 reported: unparsable mate scores on a
                             # mated board (excluded, not disagreements)
     "mate_threat": (2, 2),
-    "trapped": (1, 4),      # 25.0% — sparse (+8 no-verdict reports and
-                            # +6 probe errors on the wedged build,
-                            # excluded); the weakest kind, fix = next
+    "trapped": (6, 7),      # 85.7% — the W1.8 consequence gate dropped
+                            # the poisoned-capture family and the
+                            # promo fix cleaned the instrument (the
+                            # S52 run: 1/4 = 25.0%, +8 no-verdict and
+                            # +6 probe errors excluded); the
+                            # trapped-only re-audit (2026-12-14,
+                            # --kinds trapped, sample 7) cleared the
+                            # floor; the one disagreement is
+                            # same-depth residue (198 cp vs 150)
 }
 
 # Every fact kind the detectors can emit (the audit samples these);

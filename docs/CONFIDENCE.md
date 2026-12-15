@@ -43,7 +43,11 @@ Current — the FINAL recalibration audit of 2026-12-14 (local SF19,
 `--sample 200` post-shuffle, `--games 8` seeded pool, oracle depth 10;
 the first COMPLETED audit on the fixed factory with both consequence
 gates in the pipeline — S49.2 hanging, W1.6 fork; three earlier
-attempts died in collection, see PROGRESS.md; audit_final.json):
+attempts died in collection, see PROGRESS.md; audit_final.json), with
+trapped refreshed the same day by the trapped-only re-audit
+(`--kinds trapped`, sample 7, audit_trapped.json) after W1.8 — the
+first constants measured with all THREE consequence gates in the
+pipeline:
 
 | kind | agreed/total | rate | status |
 |---|---|---|---|
@@ -51,7 +55,7 @@ attempts died in collection, see PROGRESS.md; audit_final.json):
 | hanging | 135/153 | 88.2% | ok — the consequence gate lifted the raw 40.9% |
 | mate_in_1 | 4/4 (+6 unparsable reported) | 100% | ok |
 | mate_threat | 2/2 | 100% | ok |
-| trapped | 1/4 (+8 no-verdict, +6 probe errors) | 25.0% | below floor, sparse — next fix |
+| trapped | 6/7 | 85.7% | ok — W1.8 gate + the promo fix lifted the S52 25.0% (trapped-only re-audit, sample 7) |
 
 ### S49b recalibration (2026-12-12, local SF19, sample 400 = the whole
 pool, oracle depth 10) — the first audit on the CORRECTED capture-safety
@@ -149,3 +153,22 @@ kind (1/4 = 25%, with 8 no-verdict reports and 6 probe errors on the
 wedged build): measured honestly, below the floor, drill queue
 escalates it — the detector fix is the next roadmap item, on the W1.5
 precedent (fix, then re-audit).
+
+### W1.8 trapped refresh (2026-12-14, trapped-only re-audit, sample 7,
+oracle depth 10) — the last kind below the floor is above it.  The S52
+trapped rate (1/4 = 25.0%) measured the UNGATED pipeline plus a broken
+instrument: the poisoned-capture family (the "trapped" piece's capture
+is a mistake for the attacker) shipped unverified, and the oracle
+pushed a bare pawn onto the last rank when the cheapest attacker was a
+pawn capturing a back-rank victim — an invalid board and a garbage
+verdict (the +8 no-verdict and +6 probe errors in the S52 row).
+W1.8 fixed both halves as ONE instrument: gate_trapped_facts mirrors
+the oracle's capture-safety verdict (cheapest attacker, tolerance 150,
+fail-closed) and drops the poisoned family at review time, while the
+promo-aware construction landed in the gate and the oracle together.
+The re-audit measured 6/7 = 85.7% with ZERO no-verdict reports and
+ZERO probe errors — every fact got a real verdict — and the one
+disagreement is same-depth residue (198 cp vs the 150 tolerance, the
+fork and hanging families' own residue pattern).  Sample 7 is sparse;
+the rate is reported honestly at its denominator, and it clears the
+floor: all five measured kinds now stand at or above 80%.
