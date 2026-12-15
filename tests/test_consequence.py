@@ -338,3 +338,115 @@ def test_fork_fail_closed_when_no_capture_replays() -> None:
     kept, dropped = gate_fork_facts([fact], chess.Board(),
                                     eval_after=_const_eval(0))
     assert not kept and dropped[0]["reason"] == "no_legal_capture"
+
+
+# --- the trapped consequence gate (W1.8) -----------------------------------
+#
+# The S52 final recalibration measured shipped trapped claims at 1/4 =
+# 25.0%: the disagreement family is the POISONED CAPTURE — the detector's
+# mechanism is true (every escape is met) but the capture of the "trapped"
+# piece is a mistake for the attacker (the seeded-5 sample: the capture
+# drops the attacker's eval by 10624 cp), so the piece is defended by a
+# trap and is not actually lost.  The gate mirrors the oracle's
+# capture-safety verdict exactly (the S49.2 identical-measurement
+# contract): the cheapest attacker's capture is played, the injected
+# engine answers with best play, and the ATTACKER's eval must not drop
+# by more than the capture-safety tolerance — "like hanging, same
+# tolerance" (the audit's own trapped comment).
+
+from teacher.consequence import (
+    HANGING_CONSEQUENCE_TOL_CP,
+    TRAPPED_CONSEQUENCE_TOL_CP,
+    gate_trapped_facts,
+)
+from teacher.features.tactics import detect_trapped
+
+
+def trapped_fact(fen: str, side: chess.Color) -> Fact:
+    facts = detect_trapped(chess.Board(fen), side)
+    assert facts, f"test position must produce a trapped fact: {fen}"
+    return facts[0]
+
+
+# the canonical corner trap (the detector test's own fixture): the white
+# knight h1 has no safe escape; the cheapest attacker is the black pawn
+# g2, whose capture gxh1 PROMOTES (the victim square is black's last
+# rank) — the after-board must carry a black queen on h1
+TRAPPED_FEN = "6k1/8/8/8/7p/6p1/6p1/6KN w - - 0 1"
+
+
+def test_trapped_safe_capture_keeps_the_claim() -> None:
+    fact = trapped_fact(TRAPPED_FEN, chess.WHITE)
+    kept, dropped = gate_trapped_facts([fact], chess.Board(TRAPPED_FEN),
+                                       eval_after=_const_eval(0))
+    assert kept and not dropped
+
+
+def test_trapped_poisoned_capture_drops_the_claim() -> None:
+    fact = trapped_fact(TRAPPED_FEN, chess.WHITE)  # attacker = black
+    # before White-POV 0; after the capture White-POV +1000 (BLACK just
+    # blundered into a lost position): the ATTACKER's POV swing is
+    # -1000 — a poisoned capture, the claim is dropped
+    kept, dropped = gate_trapped_facts(
+        [fact], chess.Board(TRAPPED_FEN),
+        eval_after=_stack_eval(0, 1000))
+    assert not kept and len(dropped) == 1
+    assert dropped[0]["drop"] == 1000
+    assert dropped[0]["tol"] == TRAPPED_CONSEQUENCE_TOL_CP
+    assert dropped[0]["square"] == "h1"
+
+
+def test_trapped_tolerance_matches_the_capture_safety_band() -> None:
+    # the audit's trapped comment: "the capture-safety oracle like
+    # hanging, same tolerance" — the gate must speak the same number
+    assert TRAPPED_CONSEQUENCE_TOL_CP == HANGING_CONSEQUENCE_TOL_CP == 150
+
+
+def test_trapped_fail_closed_when_probe_unavailable() -> None:
+    fact = trapped_fact(TRAPPED_FEN, chess.WHITE)
+    kept, dropped = gate_trapped_facts([fact], chess.Board(TRAPPED_FEN),
+                                       eval_after=lambda board: None)
+    assert not kept and dropped[0]["reason"] == "probe_unavailable"
+
+
+def test_trapped_fail_closed_when_no_attacker_exists() -> None:
+    # a corrupt claim (no enemy attacker on the square) cannot be
+    # verified — the old defensive keep was the fail-open hole
+    fact = Fact(kind="trapped", side=chess.WHITE, squares=[chess.E4],
+                pieces=["N"], data={"square": "e4", "piece": "knight"})
+    kept, dropped = gate_trapped_facts([fact], chess.Board(),
+                                       eval_after=_const_eval(0))
+    assert not kept and dropped[0]["reason"] == "no_legal_capture"
+
+
+def test_trapped_gate_passes_other_kinds_through() -> None:
+    fact = hanging_fact(KEPT_FEN, chess.WHITE)
+    kept, dropped = gate_trapped_facts([fact], chess.Board(KEPT_FEN),
+                                       eval_after=_const_eval(100))
+    assert kept == [fact] and not dropped
+
+
+def test_trapped_capture_promotes_on_the_victim_square() -> None:
+    # the promo quirk, pinned: gxh1 must land a black QUEEN on h1 (the
+    # S52 instrument pushed a bare pawn onto the last rank — an invalid
+    # board and a garbage verdict); the gate and the fixed oracle speak
+    # the same promo-aware construction.  The board here is POOL-SHAPED:
+    # the victim's side (white) just moved, so the opponent (black, the
+    # attacker) is to move — turn "b".  On a turn-mismatched board the
+    # push colors the promotion piece by the side to move (a python-
+    # chess push() convention, shared with the oracle, not a gate bug):
+    # the real pool's fen_after always carries the opponent's turn for
+    # the just-moved side's trapped facts, which is the shape pinned
+    # here.
+    fact = trapped_fact(TRAPPED_FEN, chess.WHITE)
+    pool_fen = TRAPPED_FEN.replace(" w - - 0 1", " b - - 0 1")
+    seen = []
+
+    def spy(board):
+        seen.append(board.copy(stack=False))
+        return 0
+
+    gate_trapped_facts([fact], chess.Board(pool_fen), eval_after=spy)
+    assert len(seen) == 2  # before + after
+    assert seen[1].piece_type_at(chess.H1) == chess.QUEEN
+    assert seen[1].piece_at(chess.H1).color == chess.BLACK

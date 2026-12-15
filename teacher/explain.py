@@ -26,7 +26,7 @@ from queue import Queue
 import threading
 
 from .classify import MoveClassification, classify_move, line_win_percent
-from .consequence import ConsequenceProber, gate_fork_facts, gate_hanging_facts, MATE_CP
+from .consequence import (ConsequenceProber, gate_fork_facts, gate_hanging_facts, gate_trapped_facts, MATE_CP)
 from .engine import Engine, find_stockfish
 from .features import DANGER_KINDS, collect_facts, is_danger_for, sort_facts
 from .features.positional import positional_reasons
@@ -454,6 +454,13 @@ def _review_game(
         # W1.6: fork claims get the same treatment, mirroring the
         # oracle's verdict definition (best-value capture, deep swing)
         kept, _dropped_fork = gate_fork_facts(kept, position, _eval_after)
+        # W1.8: trapped claims join the gate family — the S52 audit's
+        # trapped disagreement family is the poisoned capture (the
+        # "trapped" piece's capture is a mistake for the attacker, so
+        # the piece is defended by a trap); the gate mirrors the
+        # oracle's capture-safety verdict, same tolerance
+        kept, _dropped_trapped = gate_trapped_facts(kept, position,
+                                                    _eval_after)
         return kept
 
     for ply, node in enumerate(game.mainline()):

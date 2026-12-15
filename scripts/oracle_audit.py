@@ -101,7 +101,8 @@ def _eval(engine, board: chess.Board, color: chess.Color) -> int:
 
 
 def _capture_safety(board: chess.Board, engine, attacker_sq: int, sq0: int,
-                    color: chess.Color, *, tol: int) -> tuple[str, str]:
+                    color: chess.Color, *, tol: int,
+                    promo: chess.PieceType | None = None) -> tuple[str, str]:
     """The capture-safety oracle (the fork check's own shape, S49): the
     capture is played, the engine answers with best play, and the
     ATTACKER's eval must not drop by more than `tol` cp.
@@ -121,7 +122,7 @@ def _capture_safety(board: chess.Board, engine, attacker_sq: int, sq0: int,
     try:
         before = _eval(engine, board, color)
         after = board.copy(stack=False)
-        after.push(chess.Move(attacker_sq, sq0))
+        after.push(chess.Move(attacker_sq, sq0, promotion=promo))
         swing = _eval(engine, after, color) - before
     except ValueError:
         return "reported", "position not engine-evaluable"
@@ -185,8 +186,18 @@ def oracle_check(fact, board: chess.Board, engine) -> tuple[str, str]:
         attackers = sorted(legal,
                            key=lambda s: PIECE_VALUES[board.piece_type_at(s)])
         attacker_sq = attackers[0]
+        # promo-aware capture construction (W1.8): the victim square is
+        # the attacker's landing square, so a pawn capture there
+        # promotes — the S52 instrument pushed a bare pawn onto the last
+        # rank (an invalid board, a garbage verdict).  teacher/
+        # consequence.py's gate_trapped_facts builds the same move, so
+        # the gate and the oracle stay one instrument (S49.2 contract).
+        _attacker_piece = board.piece_at(attacker_sq)
+        _promo = (chess.QUEEN
+                  if (_attacker_piece.piece_type == chess.PAWN
+                      and chess.square_rank(sq0) in (0, 7)) else None)
         return _capture_safety(board, engine, attacker_sq, sq0,
-                               enemy, tol=TOL)
+                               enemy, tol=TOL, promo=_promo)
     if fact.kind == "fork":
         piece = board.piece_at(sq0)
         if piece is None or piece.color != fact.side:
@@ -230,7 +241,11 @@ def oracle_check(fact, board: chess.Board, engine) -> tuple[str, str]:
     return "reported", "positional claim: no engine verdict defined"
 
 
-def _pool_pairs(name: str, entry) -> list[tuple]:
+KINDS_ALL = ("hanging", "fork", "trapped",
+            "mate_in_1", "mate_threat")
+
+
+def _pool_pairs(name: str, entry, kinds=None) -> list[tuple]:
     """(name, entry, fact, board) tuples for one reviewed move.
 
     The board is FEN_AFTER: that is where the entry's facts were
@@ -252,10 +267,10 @@ def _pool_pairs(name: str, entry) -> list[tuple]:
     # _collect_facts prints the skip count per game.
     if board.status() != chess.STATUS_VALID:
         return []
+    kinds = KINDS_ALL if kinds is None else tuple(kinds)
     return [(name, entry, fact, board.copy(stack=False))
             for fact in entry.facts
-            if fact.kind in ("hanging", "fork", "trapped",
-                             "mate_in_1", "mate_threat")]
+            if fact.kind in kinds]
 
 
 def _collect_facts(args, sample_size: int):
@@ -287,7 +302,9 @@ def _collect_facts(args, sample_size: int):
             print(f"  {spec['name']}: {skipped} fact-carrier position(s) "
                   f"INVALID (board.status()), facts skipped", flush=True)
         for entry in entries:
-            pool.extend(_pool_pairs(spec["name"], entry))
+            pool.extend(_pool_pairs(spec["name"], entry,
+                                    kinds=args.kinds.split(",")
+                                    if args.kinds else None))
     try:
         engine.__exit__(None, None, None)
     except Exception:
@@ -332,6 +349,9 @@ def main() -> int:
     parser.add_argument("--watchdog", type=int, default=180,
                         help="seconds per fact check before a forced "
                              "engine restart (SIGALRM)")
+    parser.add_argument("--kinds", default=None,
+                        help="comma-separated fact kinds to audit "
+                             "(default: all measured kinds)")
     parser.add_argument("--write-json", dest="write_json", default=None,
                         metavar="PATH",
                         help="write the per-kind table as JSON (the "

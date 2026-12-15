@@ -29,6 +29,9 @@ HANGING_CONSEQUENCE_TOL_CP = 150
 # mirrors the audit's TOL_FORK: forks may sacrifice, the claim is the
 # two targets — the noise band is wider than hanging's
 FORK_CONSEQUENCE_TOL_CP = 250
+# the audit's trapped comment: "the capture-safety oracle like hanging,
+# same tolerance" — the gate must speak the same number (S49.2 contract)
+TRAPPED_CONSEQUENCE_TOL_CP = HANGING_CONSEQUENCE_TOL_CP
 ORACLE_DEPTH = 12
 
 # mate scores map to ±this cp so a forced-mate consequence dominates
@@ -311,6 +314,96 @@ def gate_fork_facts(
                 "piece": fact.data.get("piece",
                                        board.piece_at(from_sq).symbol()),
                 "capture": chess.square_name(cap_sq),
+                "swing": swing,
+                "drop": -swing,
+                "tol": tol_cp,
+            })
+    return kept, dropped
+
+
+def gate_trapped_facts(
+    facts: list[Fact],
+    board: chess.Board,
+    eval_after,
+    *,
+    tol_cp: int = TRAPPED_CONSEQUENCE_TOL_CP,
+) -> tuple[list[Fact], list[dict]]:
+    """Filter trapped facts by their engine-measured consequence (W1.8).
+
+    The S52 final recalibration measured shipped trapped claims at 1/4
+    = 25.0%: the disagreement family is the POISONED CAPTURE — the
+    detector's mechanism is true (every escape of the piece is met) but
+    capturing the "trapped" piece is a mistake for the attacker (the
+    seeded-5 audit sample: the capture drops the attacker's eval by
+    10624 cp), so the piece is defended by a trap and is not actually
+    lost.  The gate mirrors the oracle's trapped verdict exactly (the
+    S49.2 identical-measurement contract, the capture-safety shape):
+    the cheapest attacker's capture is played, the injected engine
+    answers with best play, and the ATTACKER's eval must not drop by
+    more than the capture-safety tolerance — "like hanging, same
+    tolerance" (the audit's own comment).  The victim's square is the
+    attacker's landing square, so a pawn capture there PROMOTES (the
+    promo-aware construction of _capture_move; the S52 instrument
+    pushed a bare pawn onto the last rank — the same fix went into the
+    oracle's trapped branch so the two stay one instrument).  Fail-
+    closed on unmeasurable (the S50 contract)."""
+    before_eval = None
+    before_failed = False
+    kept: list[Fact] = []
+    dropped: list[dict] = []
+    for fact in facts:
+        if fact.kind != "trapped":
+            kept.append(fact)
+            continue
+        enemy = not fact.side  # the attacker's color: the capturer
+        sq0 = (fact.squares[0] if fact.squares
+               else chess.parse_square(fact.data["square"]))
+        attackers = sorted(
+            board.attackers(enemy, sq0),
+            key=lambda s: PIECE_VALUES[board.piece_type_at(s)],
+        )
+        if not attackers:
+            dropped.append({"fen": board.fen(),
+                            "square": fact.data["square"],
+                            "piece": fact.data["piece"],
+                            "reason": "no_legal_capture"})
+            continue
+        cheapest = attackers[0]
+        piece = board.piece_at(cheapest)
+        promo = chess.QUEEN if (piece.piece_type == chess.PAWN
+                                and chess.square_rank(sq0) in (0, 7)) else None
+        cap = chess.Move(cheapest, sq0, promotion=promo)
+        if before_eval is None and not before_failed:
+            before_eval = eval_after(board)
+            if before_eval is None:
+                before_failed = True
+        if before_failed:
+            dropped.append({"fen": board.fen(),
+                            "square": fact.data["square"],
+                            "piece": fact.data["piece"],
+                            "reason": "probe_unavailable",
+                            "when": "before"})
+            continue
+        after_board = board.copy(stack=False)
+        after_board.push(cap)
+        after_cp = eval_after(after_board)
+        if after_cp is None:
+            dropped.append({"fen": board.fen(),
+                            "square": fact.data["square"],
+                            "piece": fact.data["piece"],
+                            "attacker_square": chess.square_name(cheapest),
+                            "reason": "probe_unavailable",
+                            "when": "after"})
+            continue
+        swing = _pov(after_cp, enemy) - _pov(before_eval, enemy)
+        if swing >= -tol_cp:
+            kept.append(fact)
+        else:
+            dropped.append({
+                "fen": board.fen(),
+                "square": fact.data["square"],
+                "attacker_square": chess.square_name(cheapest),
+                "piece": fact.data["piece"],
                 "swing": swing,
                 "drop": -swing,
                 "tol": tol_cp,
