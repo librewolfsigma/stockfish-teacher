@@ -4644,3 +4644,44 @@ VERIFICATION debt:
     Space still 404s from HF's edge (retried again this turn, same
     control-vs-mine asymmetry) — unchanged from W3, documented there.
     Gates: claims OK, hygiene OK.
+
+## W5 — the v0.8.1 release + the speed baseline (2026-12-15)
+
+The maintainer's directive: "continue, use all session power".  Two
+deliverables: the release the checklist demanded, and the FIRST real
+measurement of the roadmap's speed goal (definition #5).
+
+1.  **v0.8.1 shipped (locally; publish needs the user's
+    credentials)**: version bump (single source), the real changelog
+    delta, `python3 -m build` → sdist 486KB + wheel 245KB, `twine
+    check` PASSED for both, packaging tests `4 passed`, the
+    fresh-venv rehearsal from the checklist: `teacher --version` →
+    `teacher 0.8.1`; without an engine the doctor prints the honest
+    PROBLEM/FIX and exits 1; with the sf_19 binary the wheel's server
+    boots: `/health` → `{"status":"ok","version":"0.8.1",...}`,
+    `/v1/review` on 1.e4 e5 2.Bc4 Nc6 3.Qh5 Nf6 4.Qxf7# → 7 plies,
+    Nf6 blunder loss 53.1, landing page `/` → 200.  Committed
+    `6e684b5`, tag `v0.8.1` (push blocked: read-only PAT); artifacts
+    in download/.  The mirror carries the tag.
+2.  **The speed baseline (honest, measured)** — scripts/speed_check.py
+    on the committed REAL corpus (tests/data/real_games.pgn, 120
+    games; first 20, cold cache):
+    ```
+    W8.1 parallel: 20 games, 1557 plies, workers=4, time_s=0.2
+    wall=1114.7s  games/min=1.1  plies/s=1.4
+    ```
+    Two honest findings.  (a) The W8.1 machinery is CORRECT (its
+    guarantees are pinned by the committed property tests) but the
+    definition-#5 target does NOT hold on this 2-vCPU sandbox:
+    ~1.4 plies/s is ~7% of the theoretical 4-worker throughput; the
+    two structural bottlenecks are the SERIAL consequence probes
+    (one prober, depth-12 per claim — the observed ~50s/game on
+    sharp games is ~2/3 probe time) and 6 engines oversubscribed on
+    2 cores.  (b) The 60-game run was killed at the 25-min cap
+    before printing (twice restructured, finally measured on 20 with
+    the extrapolation STATED, not claimed: 60 games ≈ 56 min here).
+    The next perf round's concrete shape follows directly:
+    parallelize the consequence probes across the worker pool, size
+    workers to the core count, and re-measure — the target is
+    reachable only after the probe serialization is fixed.
+    Gates: claims OK, hygiene OK.
