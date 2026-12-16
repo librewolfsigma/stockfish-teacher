@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import chess
 import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from .features.tactics import PIECE_VALUES
 from .types import Fact
@@ -409,3 +410,67 @@ def gate_trapped_facts(
                 "tol": tol_cp,
             })
     return kept, dropped
+
+
+class RecordingEval:
+    """Dry-run eval_after for the probe preflight (W6): records every
+    board it is asked about and answers 0 — a valid cp that keeps the
+    gates' control flow on the fully-successful path, so the recorded
+    set is exactly what a serial run would probe.  A dry pass's
+    verdicts are discarded; only the request set is used."""
+
+    def __init__(self) -> None:
+        self.boards: list[chess.Board] = []
+        self._seen: set[str] = set()
+
+    def __call__(self, board: chess.Board) -> int:
+        fen = board.fen()
+        if fen not in self._seen:
+            self._seen.add(fen)
+            self.boards.append(board.copy(stack=False))
+        return 0
+
+
+class ProbePool:
+    """The consequence probes, parallelized (the W6 perf round).
+
+    The W5 measurement (20 real games, wall 1114.7s, 1.4 plies/s)
+    put ~2/3 of the review wall on the SERIAL probes — one probe
+    engine per game, one depth-12 search per claim, run inline in the
+    walk.  The pool boots `size` probe engines from the SAME factory
+    the serial prober uses (the S49.2 identical-measurement contract:
+    same binary, same options, same depth), fans a BATCH of boards
+    across them — thread-local probers keep the bounded-timeout and
+    recreate-once semantics per engine — and returns the evals in
+    input order.  None stays the honest unmeasurable signal (the S50
+    fail-closed contract)."""
+
+    def __init__(self, factory, size: int, *,
+                 timeout_s: float = PROBE_TIMEOUT_S) -> None:
+        self._factory = factory
+        self._size = max(1, size)
+        self._timeout_s = timeout_s
+        self._local = threading.local()
+        self._probers: list[ConsequenceProber] = []
+        self._lock = threading.Lock()
+        self._pool = ThreadPoolExecutor(max_workers=self._size)
+
+    def _prober(self) -> ConsequenceProber:
+        prober = getattr(self._local, "prober", None)
+        if prober is None:
+            prober = ConsequenceProber(self._factory,
+                                       timeout_s=self._timeout_s)
+            self._local.prober = prober
+            with self._lock:
+                self._probers.append(prober)
+        return prober
+
+    def eval_batch(self, boards: list[chess.Board]) -> list[int | None]:
+        def _one(board: chess.Board) -> int | None:
+            return self._prober().eval_cp(board)
+        return list(self._pool.map(_one, boards))
+
+    def close(self) -> None:
+        self._pool.shutdown(wait=True)
+        for prober in self._probers:
+            prober.close()

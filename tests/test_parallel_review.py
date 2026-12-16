@@ -26,10 +26,24 @@ TWO_GAMES = """[Event "Scholar"]
 """
 
 
-def test_parallel_reviews_are_byte_identical_to_serial() -> None:
+def test_parallel_reviews_are_byte_identical_to_serial(monkeypatch) -> None:
     require_stockfish()
+    import teacher.explain as explain
     from teacher.cache import AnalysisCache
     from teacher.engine import Engine
+
+    # the gates' probes are LIVE depth-12 searches, and Lazy-SMP noise
+    # between independent processes is exactly the noise this test
+    # declares out of scope — pin the probe answers (swing 0, every
+    # claim kept) so byte-identity is exact by construction; the
+    # scripted-probe equivalence is property-tested in
+    # tests/test_probe_pool.py
+    class _ZeroProbe:
+        def analyse(self, board, depth=None):
+            line = type("L", (), {"mate": None, "cp": 0})()
+            return type("A", (), {"best": lambda self: line})()
+
+    monkeypatch.setattr(explain, "_new_probe_engine", lambda: _ZeroProbe())
     with Engine() as engine:
         # ONE shared cache: the serial run fills it, the parallel run
         # replays exactly the same entries — byte-identical output is

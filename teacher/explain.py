@@ -26,7 +26,9 @@ from queue import Queue
 import threading
 
 from .classify import MoveClassification, classify_move, line_win_percent
-from .consequence import (ConsequenceProber, gate_fork_facts, gate_hanging_facts, gate_trapped_facts, MATE_CP)
+from .consequence import (ConsequenceProber, ProbePool, RecordingEval,
+                          gate_fork_facts, gate_hanging_facts,
+                          gate_trapped_facts, MATE_CP)
 from .engine import Engine, find_stockfish
 from .features import DANGER_KINDS, collect_facts, is_danger_for, sort_facts
 from .features.positional import positional_reasons
@@ -362,6 +364,76 @@ def _prefill_cache(positions: list[tuple[chess.Board, float]],
                 pass  # a worker's exit must never mask the review itself
 
 
+def _new_probe_engine():
+    """S49.1: the probe factory — an ENTERED engine (an unentered
+    Engine raises on analyse(); every probe failed silently until the
+    S50 fail-closed gate exposed it).  Module-level so the serial
+    prober, the W6 probe pool and the tests share one patch point."""
+    probe_engine = Engine(find_stockfish())
+    probe_engine.__enter__()
+    return probe_engine
+
+
+def _dry_gate(facts: list, position: chess.Board, record: RecordingEval) -> None:
+    """The gates in dry mode (W6): the same chained calls as `_gate`,
+    verdicts discarded, every board the gates would probe recorded."""
+    kept, _dropped = gate_hanging_facts(facts, position, record)
+    kept, _dropped = gate_fork_facts(kept, position, record)
+    kept, _dropped = gate_trapped_facts(kept, position, record)
+
+
+def _collect_probe_tasks(pgn_text: str, engine: Engine, cache: AnalysisCache,
+                         time_s: float, adaptive: bool,
+                         depth: int | None) -> list[chess.Board]:
+    """W6: every board the consequence gates will probe, collected by
+    a dry pass over the SAME walk `_review_game` gates — the
+    before-facts of every ply plus the after-facts of every ply.  The
+    after-facts need the analysis line; it replays from the cache
+    (warm after the W8.1 prefill — zero live engine calls on the
+    covered keys).  The escalation path is deliberately NOT
+    replicated: a position the real walk escalates may ask for a
+    probe the dry pass did not record, and the walk's dict-miss
+    fallback probes it live — correctness is the fallback's job; the
+    preflight is an accelerator, never an authority."""
+    record = RecordingEval()
+    stream = io.StringIO(pgn_text)
+    while True:
+        game = chess.pgn.read_game(stream)
+        if game is None:
+            break
+        board = game.board()
+        for node in game.mainline():
+            _dry_gate(collect_facts(board), board, record)
+            board_before = board.copy(stack=False)
+            board.push(node.move)
+            budget = _analysis_time(collect_facts(board), time_s, adaptive)
+            analysis = analyse_cached(engine, cache, board,
+                                      time_s=budget, depth=depth)
+            _dry_gate(collect_facts(board, line=analysis.lines[0],
+                                    before=board_before, played=node.move),
+                      board, record)
+    return record.boards
+
+
+def _probe_preflight(pgn_text: str, engine: Engine, cache: AnalysisCache,
+                     time_s: float, adaptive: bool, depth: int | None,
+                     workers: int) -> dict[str, int | None] | None:
+    """Pre-measure every consequence probe in ONE parallel batch (the
+    W6 perf round — the W5 measurement put ~2/3 of the review wall on
+    the serial probes).  Returns {fen: cp} — or None when the corpus
+    asks for no probes at all, in which case no probe engine boots."""
+    boards = _collect_probe_tasks(pgn_text, engine, cache, time_s,
+                                  adaptive, depth)
+    if not boards:
+        return None
+    pool = ProbePool(_new_probe_engine, size=workers)
+    try:
+        evals = pool.eval_batch(boards)
+    finally:
+        pool.close()
+    return {b.fen(): cp for b, cp in zip(boards, evals)}
+
+
 def review_pgn_all(
     pgn_text: str,
     engine: Engine,
@@ -387,6 +459,13 @@ def review_pgn_all(
         _prefill_cache(_collect_review_positions(pgn_text, time_s,
                                                  adaptive, depth),
                        cache, engine, depth, workers)
+    # W6: pre-measure the consequence probes in ONE parallel batch
+    # (the same `workers` size as the prefill); the kill-switch skips
+    # it, and a corpus with no gated claims boots no probe engine
+    probe_evals: dict[str, int | None] | None = None
+    if workers > 1 and os.environ.get("TEACHER_NO_CONSEQUENCE") != "1":
+        probe_evals = _probe_preflight(pgn_text, engine, cache, time_s,
+                                       adaptive, depth, workers)
     reviews: list[list[ReviewEntry]] = []
     while True:
         game = chess.pgn.read_game(stream)
@@ -394,7 +473,7 @@ def review_pgn_all(
             break
         reviews.append(_review_game(game, engine, cache, time_s=time_s,
                                     adaptive=adaptive, guard_on=guard_on,
-                                    depth=depth))
+                                    depth=depth, probe_evals=probe_evals))
     if not reviews:
         raise ValueError("no game found in PGN text")
     if not any(reviews):
@@ -414,8 +493,13 @@ def _review_game(
     adaptive: bool = False,
     guard_on: bool = True,
     depth: int | None = None,
+    probe_evals: dict[str, int | None] | None = None,
 ) -> list[ReviewEntry]:
-    """Label every move of one already-parsed game and explain mistakes."""
+    """Label every move of one already-parsed game and explain mistakes.
+
+    `probe_evals` (W6): the preflight's {fen: cp} — the parallel path
+    answers the gates' probes from it and falls back to the live
+    serial prober on a miss; None keeps the pure serial behavior."""
     board = game.board()
     entries: list[ReviewEntry] = []
 
@@ -433,14 +517,19 @@ def _review_game(
     # analyse() — every probe failed since S49.1 (the neutral-keep
     # masked it; the S50 fail-closed gate exposed it as wholesale
     # probe_unavailable drops)
-    def _new_probe_engine():
-        probe_engine = Engine(find_stockfish())
-        probe_engine.__enter__()
-        return probe_engine
-
     prober = ConsequenceProber(_new_probe_engine)
 
     def _eval_after(board: chess.Board) -> int:
+        # W6: the preflight dict answers first (the pool probed the
+        # same factory's engines at the same depth — S49.2 holds); a
+        # stored None is a measured-unmeasurable and fails closed
+        # right here; a miss (the escalation path the dry pass does
+        # not replicate) falls back to the live serial probe — the
+        # fallback IS the old behavior
+        if probe_evals is not None:
+            fen = board.fen()
+            if fen in probe_evals:
+                return probe_evals[fen]
         return prober.eval_cp(board)
 
     def _gate(facts: list, position: chess.Board, analysis) -> list:

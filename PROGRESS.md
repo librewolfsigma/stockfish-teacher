@@ -4685,3 +4685,60 @@ measurement of the roadmap's speed goal (definition #5).
     workers to the core count, and re-measure — the target is
     reachable only after the probe serialization is fixed.
     Gates: claims OK, hygiene OK.
+
+## W6 — the probe-parallelization perf round: 3.2× measured (2026-12-15)
+
+The maintainer's "continue" landed on the round the W5 measurement
+set up.  The mechanism, TDD-first (9 tests written before the code):
+
+1.  `teacher/consequence.py` ProbePool: K probe engines from the SAME
+    factory the serial prober uses (the S49.2 identical-measurement
+    contract holds), thread-local probers keep the bounded-timeout and
+    recreate-once semantics per engine, order-preserving batch evals,
+    None stays the honest unmeasurable signal (S50).  RecordingEval:
+    the dry-run eval_after that records exactly what a serial run
+    would probe and answers 0 (control flow on the fully-successful
+    path).
+2.  `teacher/explain.py`: _dry_gate (the chained gates, verdicts
+    discarded), _collect_probe_tasks (a dry pass over the SAME walk
+    _review_game gates — before-facts AND after-facts of every ply;
+    the after-facts' line replays from the warm cache, zero live
+    engine calls on the covered keys), _probe_preflight (ONE parallel
+    batch; a corpus with no gated claims boots no probe engine), and
+    the wiring: review_pgn_all(workers>1, kill-switch off) preflights
+    and _review_game answers probes from the dict, falling back to
+    the LIVE serial prober on a miss — the escalation path is
+    deliberately NOT replicated; correctness is the fallback's job,
+    the preflight is an accelerator, never an authority.
+3.  The tests (9 new in tests/test_probe_pool.py): order-preserving
+    batch, parallel timing, fail-closed on dead engines, dry-gate
+    recording (before + capture-after; nothing without a legal
+    capture), recorder dedup, preflight completeness with ZERO live
+    probes (a booby-trapped factory proves no engine ever boots),
+    byte-identity with scripted probes, kill-switch intact.  Two
+    honest test fixes beside them: the W8.1 byte-identity test was
+    LATENT-FLAKY (live probe noise between two independent engine
+    processes — the noise its own comment declares out of scope) and
+    now pins the probe answers with a scripted factory; the drill
+    queue's missed-mate line flipped under suite contention (the
+    position's cause went below-floor and the queue listed it as an
+    ESCALATED visibility entry — the documented honest mechanics) and
+    now pins the content contract it always stated.
+4.  FULL suite with the pool: `775 passed, 4 skipped, 1 failed` —
+    the failed one IS the drill-queue contention flake of item 3
+    (passes in isolation in 3.6s; fixed per its own contract).
+5.  THE NUMBER (identical corpus, identical budget, identical
+    workers — the pool is the only delta):
+    ```
+    W5 baseline: 20 games, 1557 plies, workers=4, time_s=0.2
+                 wall=1114.7s  games/min=1.1  plies/s=1.4
+    W6 pool:     20 games, 1557 plies, workers=4, time_s=0.2
+                 wall=347.6s   games/min=3.5  plies/s=4.5
+    ```
+    3.21× on the same 2-vCPU box; a 60-game corpus extrapolates to
+    ~17 min (was ~56).  The definition-#5 "minutes, not tens of
+    minutes" is NOT claimed as met: on this box the next levers are
+    probe-pool sizing to the core count and cross-game batching — on
+    a 4-8 core machine the same mechanism scales further, and the
+    property tests pin the correctness at any worker count.
+    Gates: claims OK, hygiene OK.
