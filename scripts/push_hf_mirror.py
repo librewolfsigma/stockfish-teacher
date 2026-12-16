@@ -55,7 +55,7 @@ def main() -> int:
     api.upload_folder(folder_path=str(STAGE), repo_id=repo_id,
                       repo_type="model",
                       commit_message="mirror of the git repo "
-                                     "(v0.8.1 + W6 perf, HEAD dbc143d)")
+                                     "(v0.8.1 + W7 probe-legality, HEAD 32a2229)")
     print(f"MIRROR=https://huggingface.co/{repo_id}")
     return 0
 
