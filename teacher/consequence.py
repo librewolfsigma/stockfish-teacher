@@ -134,20 +134,69 @@ class ConsequenceProber:
         return None
 
 
+def _attacker_legal_captures(board: chess.Board,
+                             color: chess.Color) -> set[chess.Move]:
+    """The moves `color` could legally play from this position as if
+    it were their turn (the gates model the capturer's move
+    immediately, whatever the board's actual side to move — the
+    audit's "the capture is played on a copy" shape).
+
+    Membership against the BOARD's own legal_moves is the W7 turn
+    bug: board.legal_moves lists the CURRENT side's moves only, so a
+    perfectly legal attacker capture is 'illegal' whenever the
+    attacker is not on turn.  Flipping the turn on a copy is exactly
+    the question the gate asks: can the capturer play this FROM HERE?"""
+    flipped = board.copy(stack=False)
+    flipped.turn = color
+    return set(flipped.legal_moves)
+
+
+def _pushed_is_valid(board: chess.Board, move: chess.Move) -> bool:
+    """The capture-fiction's measurability check (W7): the capture is
+    pushed on a copy and the RESULT must be a valid position — the
+    oracle audit's own status() skip (the S49 lineage), mirrored.
+
+    Two real-game classes are unjudgeable by this fiction: a capture
+    that CHECKS the victim's king (the attacker is modelled out of
+    turn, so the pushed board leaves the victim not-to-move in check
+    — OPPOSITE_CHECK) and a capture OF the king (the flipped-turn
+    generator emits king captures on already-invalid positions —
+    NO_WHITE_KING).  The engine wrapper refuses both; the audit
+    skipped both; the gate now drops them BEFORE the probe, with an
+    honest reason and zero engine calls."""
+    after = board.copy(stack=False)
+    after.push(move)
+    return after.status() == chess.STATUS_VALID
+
+
 def _capture_move(board: chess.Board, fact: Fact) -> chess.Move | None:
-    """The cheapest attacker's capture of the fact's square, promotion
-    aware (mirrors _live_defenders' construction)."""
+    """The cheapest attacker's LEGAL capture of the fact's square,
+    promotion aware (mirrors _live_defenders' construction).
+
+    Legality is part of the pick, not an afterthought (the W7
+    telemetry finding on real games): a PINNED attacker's capture
+    pushed blindly corrupts the board (king en prise), the engine
+    wrapper rightly refuses it, and the claim died probe_unavailable
+    — unmeasured when the gate actually knows the answer.  The fork
+    gate's "first LEGAL capture wins" is the oracle's own definition;
+    hanging and trapped use the same instrument now, with the
+    capturer-on-turn semantics all three share."""
     square = chess.parse_square(fact.data["square"])
     attackers = fact.data.get("attacker_squares", [])
-    if not attackers:
-        return None
-    cheapest = min(attackers,
+    order = sorted(attackers,
                    key=lambda s: PIECE_VALUES[board.piece_type_at(
                        chess.parse_square(s)) or chess.PAWN])
-    piece = board.piece_at(chess.parse_square(cheapest))
-    promo = chess.QUEEN if (piece.piece_type == chess.PAWN
-                            and chess.square_rank(square) in (0, 7)) else None
-    return chess.Move(chess.parse_square(cheapest), square, promotion=promo)
+    legal = _attacker_legal_captures(board, not fact.side)
+    for src in order:
+        piece = board.piece_at(chess.parse_square(src))
+        if piece is None:
+            continue
+        promo = chess.QUEEN if (piece.piece_type == chess.PAWN
+                                and chess.square_rank(square) in (0, 7)) else None
+        move = chess.Move(chess.parse_square(src), square, promotion=promo)
+        if move in legal and _pushed_is_valid(board, move):
+            return move
+    return None
 
 
 def _pov(cp_white: int, color: chess.Color) -> int:
@@ -276,8 +325,24 @@ def gate_fork_facts(
                    if (p := board.piece_at(t)) is not None
                    and p.color == enemy]
         targets.sort(key=lambda s: -PIECE_VALUES[board.piece_type_at(s)])
+        # W7: legal FOR THE FORKER — the capturer-on-turn instrument
+        # all three gates share (the board's own legal_moves is the
+        # current side's, so an opponent-side fork's capture was
+        # silently "illegal") — and promotion-aware: a pawn on the
+        # 7th forking the last rank captures WITH promotion (the S52
+        # instrument's twin)
+        forker_piece = board.piece_at(from_sq)
+        forker_moves = _attacker_legal_captures(board, fact.side)
+
+        def _fork_capture(t: int) -> chess.Move:
+            promo = chess.QUEEN if (forker_piece is not None
+                                    and forker_piece.piece_type == chess.PAWN
+                                    and chess.square_rank(t) in (0, 7)) else None
+            return chess.Move(from_sq, t, promotion=promo)
+
         cap_sq = next((t for t in targets
-                       if chess.Move(from_sq, t) in board.legal_moves),
+                       if _fork_capture(t) in forker_moves
+                       and _pushed_is_valid(board, _fork_capture(t))),
                       None)
         if cap_sq is None:
             dropped.append({"fen": board.fen(),
@@ -369,11 +434,33 @@ def gate_trapped_facts(
                             "piece": fact.data["piece"],
                             "reason": "no_legal_capture"})
             continue
-        cheapest = attackers[0]
-        piece = board.piece_at(cheapest)
-        promo = chess.QUEEN if (piece.piece_type == chess.PAWN
-                                and chess.square_rank(sq0) in (0, 7)) else None
-        cap = chess.Move(cheapest, sq0, promotion=promo)
+        # the cheapest LEGAL capture (W7, the same instrument as the
+        # hanging gate): a pinned cheapest attacker pushed blindly made
+        # the probe board invalid (king en prise) and the claim died
+        # probe_unavailable when the gate actually knows the answer;
+        # legality is checked with the CAPTURER on turn — the board's
+        # own legal_moves is the current side's, and the attacker is
+        # usually not on turn in the pre-move position
+        cap = None
+        cheapest = None
+        legal = _attacker_legal_captures(board, enemy)
+        for src in attackers:
+            piece = board.piece_at(src)
+            promo = chess.QUEEN if (piece.piece_type == chess.PAWN
+                                    and chess.square_rank(sq0) in (0, 7)) else None
+            move = chess.Move(src, sq0, promotion=promo)
+            if move in legal and _pushed_is_valid(board, move):
+                cap, cheapest = move, src
+                break
+        if cap is None:
+            # every attacker is pinned: no legal capture exists, the
+            # claim cannot be acted on — drop (the S50 fail-closed
+            # shape, with an honest reason instead of an invalid board)
+            dropped.append({"fen": board.fen(),
+                            "square": fact.data["square"],
+                            "piece": fact.data["piece"],
+                            "reason": "no_legal_capture"})
+            continue
         if before_eval is None and not before_failed:
             before_eval = eval_after(board)
             if before_eval is None:

@@ -125,7 +125,10 @@ def test_probe_pool_fail_closed_on_dead_engines() -> None:
 
 # ------------------------------------------------------- dry gate/recorder
 def test_dry_gate_records_what_the_gates_probe() -> None:
-    board = chess.Board("4k3/8/8/4p2Q/8/8/8/4K3 w - - 0 1")
+    # Qe4 (not Qh5): the fixture itself must be a legal position —
+    # Qh5 checked the black king along the h5-e8 diagonal, the exact
+    # OPPOSITE_CHECK class the W7 legality round hunts
+    board = chess.Board("4k3/8/8/4p3/4Q3/8/8/4K3 w - - 0 1")
     record = RecordingEval()
     _dry_gate(_hang_facts(board, False), board, record)
     fens = [b.fen() for b in record.boards]

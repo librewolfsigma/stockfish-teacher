@@ -4742,3 +4742,55 @@ set up.  The mechanism, TDD-first (9 tests written before the code):
     a 4-8 core machine the same mechanism scales further, and the
     property tests pin the correctness at any worker count.
     Gates: claims OK, hygiene OK.
+
+## W7 — the probe-legality round: the correctness fix the perf data hid (2026-12-16)
+
+The maintainer's next-lever decision was made with data, not
+guesswork — and the data redirected the round from speed to
+correctness:
+
+1.  Phase decomposition (scripts/speed_phases.py, the 20-game corpus
+    that measured 347.6s): prefill 87.6s (26.4%) / probe batch
+    101.7s (30.6%) / walk 142.8s (43.0%).  Telemetry
+    (scripts/speed_telemetry.py): the walk phase holds only ~52
+    engine calls — it is PYTHON-bound (detectors, classification,
+    rendering), so thread-parallelizing it is GIL-useless and the
+    "walk parallelization" lever from the W6 ledger is dead; the
+    honest remaining speed levers are process-level parallelism or
+    detector memoization, both bigger rounds.  THE BOX IS AT THE
+    2-CORE FLOOR: 347.6s x 2 cores ≈ 695 core-seconds ≈ the
+    prefill's 1557 x 0.2s + the probe batch's engine time — no
+    config change extracts more.
+2.  The telemetry's real finding: 186 ValueErrors / 100 unmeasurable
+    probes (6.6% of gated claims on real games).  The dissection
+    (scripts/dissect_none_fens.py) named three classes, of which the
+    pinned-attacker theory covered only part:
+    a. checking captures — the gate models the ATTACKER capturing
+       OUT OF TURN; when the capture checks the victim's king the
+       pushed board leaves the victim not-to-move in check
+       (OPPOSITE_CHECK) — the engine wrapper rightly refuses it;
+    b. king victims — a fact whose square holds a king; the
+       flipped-turn generator emits king captures on the already-
+       invalid position and the push removes the king
+       (NO_WHITE_KING);
+    c. genuine engine deaths under contention (16, all recovered on
+       attempt 1 by the recreate design — working as built).
+3.  The fix (TDD, tests/test_probe_legality.py, 8 tests): the gates
+    now pick the cheapest attacker capture that is (a) LEGAL WITH THE
+    CAPTURER ON TURN (_attacker_legal_captures — the board's own
+    legal_moves is the current side's; the old fork-gate membership
+    check was turn-blind and promotion-blind, a latent bug the
+    fixtures exposed) and (b) whose PUSHED BOARD IS A VALID POSITION
+    (_pushed_is_valid — the oracle audit's own status() skip, S49
+    lineage, mirrored; such claims drop with an honest
+    no_legal_capture reason and ZERO engine calls).  The fork gate
+    shares the same instrument now.  One fixture taught its own
+    lesson: a hand-built test position that itself checked the enemy
+    king was an OPPOSITE_CHECK board — the exact class under hunt.
+4.  Acceptance on the real corpus: ValueError class GONE; unmeasured
+    probes 110 -> 8 (0.5%), every surviving None a VALID board (the
+    contention deaths of class c); FULL suite `784 passed, 4
+    skipped, exit 0` — including the drill-queue contention fix
+    holding.  The 8 residual unmeasured probes are the honest cost
+    of the pool's bounded-probe contract under 8-threads-on-2-cores.
+    Gates: claims OK, hygiene OK.
