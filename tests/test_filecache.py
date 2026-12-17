@@ -72,8 +72,10 @@ def test_cache_survives_lru_limits_and_reloads_chess_moves(tmp_path) -> None:
     assert len(reloaded._store) > 0
     for analysis in reloaded._store.values():
         assert analysis.fen and analysis.lines
-        board = chess.Board(analysis.fen)
         for line in analysis.lines:
+            # W8: reviews now cache MultiPV=2 lines -- each line is its
+            # own PV from the SAME fen, so the board resets per line
+            board = chess.Board(analysis.fen)
             for move in line.moves:  # every cached move must be legal
                 assert move in board.legal_moves or move == chess.Move.null(), \
                     f"illegal cached move {move.uci()}"

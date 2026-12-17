@@ -25,7 +25,7 @@ from urllib.request import urlopen
 from .explain import ReviewEntry
 
 EXPLORER_URL = "https://explorer.lichess.ovh/lichess"
-WEAK_LABELS = ("inaccuracy", "mistake", "blunder")
+from .patterns import is_weak  # W8: band-aware weak predicate
 _DEFAULT_SPEEDS = ("blitz", "rapid")
 
 
@@ -35,7 +35,7 @@ def weak_move_fens(entries: list[ReviewEntry],
     in game order, deduplicated, optionally capped at `limit`."""
     fens: list[str] = []
     for e in entries:
-        if e.classification.label in WEAK_LABELS and e.fen_before not in fens:
+        if is_weak(e.classification) and e.fen_before not in fens:
             fens.append(e.fen_before)
     return fens[:limit] if limit is not None else fens
 

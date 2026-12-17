@@ -21,7 +21,7 @@ import chess
 
 from .config import OPPONENT_MIN_GAMES
 from .openings import opening_for
-from .patterns import WEAK_LABELS, entry_causes
+from .patterns import entry_causes, is_weak
 from .report import read_game_headers_from_text
 
 
@@ -88,7 +88,7 @@ def opponent_weak_causes(reviews: list[list[object]],
         for entry in entries:
             if entry.color != want:
                 continue
-            if entry.classification.label not in WEAK_LABELS:
+            if not is_weak(entry.classification):
                 continue
             try:
                 kinds = entry_causes(entry)

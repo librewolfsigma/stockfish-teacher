@@ -28,7 +28,9 @@ ROOT = Path(__file__).resolve().parent.parent
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 SAMPLE = ROOT / "examples" / "sample.pgn"
 
-STRICT_LABELS = {"Nf6??": "blunder", "Qxf7#": "best"}
+# W8: Qxf7# is `forced` -- every alternative forfeits the mate (the
+# taxonomy gives the only-reasonable-move no credit)
+STRICT_LABELS = {"Nf6??": "blunder", "Qxf7#": "forced"}
 QUIET_MOVES = {"e4", "e5", "Bc4", "Nc6", "Qh5"}
 
 
@@ -50,7 +52,7 @@ def _plain(san: str) -> str:
 
 def test_readme_move_labels_match_the_tool() -> None:
     expected = readme_labels()
-    assert set(expected) == {"e4", "e5", "Bc4", "Nc6", "Qh5?!", "Nf6??", "Qxf7#"}
+    assert set(expected) == {"e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6??", "Qxf7#"}
     pgn_text = SAMPLE.read_text(encoding="utf-8")
     with make_engine() as engine:
         entries = review_pgn_all(pgn_text, engine, time_s=REVIEW_TIME_S)[0]
@@ -67,7 +69,8 @@ def test_readme_move_labels_match_the_tool() -> None:
             # thresholds a quiet move losing 5-10 win% is legitimately an
             # "inaccuracy" — that is the published standard, not slander.
             # Slander = mistake/blunder on a near-equal quiet move.
-            assert _plain(san) in QUIET_MOVES and actual_label in ("best", "good", "inaccuracy"), (
+            assert _plain(san) in QUIET_MOVES and actual_label in ("best", "excellent", "good", "inaccuracy",
+                                "book", "forced"), (
                 f"README shows {san} -> {label!r}; this Stockfish build says "
                 f"{actual_label!r} (quiet moves may sit anywhere from best to "
                 "inaccuracy by build, but no build may call them mistake/blunder)")

@@ -85,7 +85,11 @@ def test_fact_confidence_components_and_min(monkeypatch) -> None:
     for game in games:
         for entry in game:
             fc = fact_confidence(entry)
-            if entry.classification.label in ("best", "good"):
+            # W8: the whole quiet family skips -- the taxonomy badges
+            # (book/forced/excellent...) carry no fact-confidence claim
+            if entry.classification.label in ("best", "excellent", "good",
+                                               "book", "forced",
+                                               "brilliant", "great"):
                 continue
             assert fc is not None
             score, components = fc

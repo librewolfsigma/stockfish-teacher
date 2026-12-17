@@ -15,7 +15,7 @@ from .drill import build_drills, due_fens
 from .explain import ReviewEntry
 from .patterns import entry_causes, pattern_counts, weak_moves
 
-WEAK_LABELS = ("inaccuracy", "mistake", "blunder")
+from .patterns import is_weak  # W8: band-aware weak predicate
 
 
 @dataclass
@@ -96,7 +96,7 @@ def build_plan(games: list[list[ReviewEntry]],
     items: list[PlanItem] = []
     due = due_fens(stats) if stats else []
     entries = [e for game in games for e in game]
-    weak = [e for e in entries if e.classification.label in WEAK_LABELS]
+    weak = [e for e in entries if is_weak(e.classification)]
     if not entries:
         return [PlanItem(15, "import and review a game first",
                          "run: teacher import lichess <user> then "

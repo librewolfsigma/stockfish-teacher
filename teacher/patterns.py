@@ -16,6 +16,17 @@ from .explain import ReviewEntry, causal_squares, fact_is_causal
 from .features import DANGER_KINDS, is_danger_for
 
 WEAK_LABELS = ("inaccuracy", "mistake", "blunder")
+
+
+def is_weak(cls) -> bool:
+    """A mistake-family classification, whichever badge sits on top.
+
+    W8: the taxonomy overlays re-badge the LABEL (miss, tricky) while
+    the BAND keeps the win% truth -- a tricky-inaccuracy is still an
+    inaccuracy, and a miss is still a mistake-family event.  Every
+    consumer of weak moves must ask this, not the label."""
+    return (cls.label in WEAK_LABELS
+            or getattr(cls, "band", "") in WEAK_LABELS)
 # A4: the pattern arc ("N of your M weak moves share this cause") is only
 # claimed when it is statistically honest: >= 3 games and >= 3 occurrences.
 ARC_MIN_GAMES = 3
@@ -30,7 +41,7 @@ def weak_moves(games: list[list[ReviewEntry]]) -> list[tuple[int, ReviewEntry]]:
         (index, entry)
         for index, entries in enumerate(games)
         for entry in entries
-        if entry.classification.label in WEAK_LABELS
+        if is_weak(entry.classification)
     ]
 
 

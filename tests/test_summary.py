@@ -39,10 +39,11 @@ def test_summary_states_games_moves_labels_accuracy() -> None:
     assert "weakest game: #" in text and "best: #" in text
     assert "weak moves:" in text and "top verified causes:" in text
     assert "position" in text  # replayable example FEN
-    # both test games open 1.e4 e5 2.Bc4 -> Bishop's Opening (pure table
-    # match, engine-independent)
-    assert "openings: #1 Bishop's Opening (C23), #2 Bishop's Opening (C23)" \
-        in text
+    # both test games open 1.e4 e5 2.Bc4 Nc6: the W8 parse fix made the
+    # bundled table resolve it to its real node (the Svenonius
+    # transposition) instead of the built-in fallback's shallow name
+    assert ("openings: #1 King's Gambit Declined: Classical, "
+            "Svenonius Variation (C30), #2 Bishop's Opening (C23)") in text
 
 
 def test_summary_is_deterministic() -> None:

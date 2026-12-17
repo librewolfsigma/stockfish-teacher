@@ -36,7 +36,7 @@ def test_blunder_gets_full_block(engine: Engine) -> None:
 def test_best_move_stays_one_line(engine: Engine) -> None:
     entries = review_pgn(PGN, engine)
     kxf7 = entries[5]
-    assert kxf7.header() == "Move 3... Kxf7 (best)"
+    assert kxf7.header() == "Move 3... Kxf7 (forced)"
     assert kxf7.what_happened == [] and kxf7.why_it_matters is None
     assert kxf7.better is None
 

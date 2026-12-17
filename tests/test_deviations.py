@@ -47,14 +47,16 @@ def _game(sans, weak_at, label="blunder", before=54.0, after=21.3):
 
 
 def test_drill_fires_out_of_book_with_published_collapse() -> None:
-    # the Evans book covers 7 plies; the collapse is Black's 4th move
-    game = _game(ITALIAN + ["Bxb4"], weak_at={7})
+    # the real table covers the 7 Evans plies AND 4...Bxb4 5.c3 (the
+    # W8 parse fix made that visible); 4...d6 leaves the book line, so
+    # the collapse is Black's genuinely out-of-book 4th move
+    game = _game(ITALIAN + ["d6"], weak_at={7})
     drills = deviation_drills([game])
     assert len(drills) == 1
     d = drills[0]
-    assert d.opening == "Evans Gambit (C51)"
+    assert d.opening == "Italian Game: Evans Gambit (C51)"
     assert d.book_plies == 7
-    assert d.line_sans == ITALIAN + ["Bxb4"]
+    assert d.line_sans == ITALIAN + ["d6"]
     assert d.loss == 54.0 - 21.3
     assert d.win_pct_before == 54.0 and d.win_pct_after == 21.3
     assert d.move_number == 4 and d.is_black is True
@@ -65,9 +67,15 @@ def test_collapse_inside_the_book_is_not_a_deviation() -> None:
     assert deviation_drills([game]) == []
 
 
-def test_unnamed_opening_still_fires() -> None:
-    # no table can name this: the collapse is engine-judged, book or not
-    game = _game(["e4", "Na6", "Qh5", "Nh6", "Qxf7#"], weak_at={4})
+def test_unnamed_opening_still_fires(monkeypatch) -> None:
+    # W8: with the bundled table actually loading, every first move is
+    # named somewhere -- the unnamed case now only exists in the
+    # stripped-install fallback.  Simulate it: no TSV index, a first
+    # move the built-in BOOK does not know (g3), the collapse still
+    # fires because it is engine-judged, book or not
+    import teacher.openings as openings_module
+    monkeypatch.setattr(openings_module, "_TSV_INDEX", {})
+    game = _game(["g3", "g5", "Bg2"], weak_at={2})
     drills = deviation_drills([game])
     assert len(drills) == 1
     assert drills[0].opening is None and drills[0].book_plies == 0
@@ -79,30 +87,32 @@ def test_no_collapse_no_drill() -> None:
 
 
 def test_best_and_good_moves_never_fire() -> None:
-    game = _game(ITALIAN + ["Bxb4"], weak_at={7}, label="inaccuracy")
+    game = _game(ITALIAN + ["d6"], weak_at={7}, label="inaccuracy")
     assert len(deviation_drills([game])) == 1  # weak label: fires
-    game2 = _game(ITALIAN + ["Bxb4"], weak_at=set())
+    game2 = _game(ITALIAN + ["d6"], weak_at=set())
     game2[7].classification.label = "good"
-    assert deviation_drills([game2]) == []
+    assert deviation_drills([game2]) == []     # quiet bands never fire
 
 
 def test_deterministic_order_across_games() -> None:
-    g1 = _game(SICILIAN + ["Nxd4", "Nf6"], weak_at={6})
-    g2 = _game(ITALIAN + ["Bxb4"], weak_at={7})
+    # 4.h4 leaves the real table's 6-ply Sicilian line (4.Nxd4 /
+    # 4.Qxd4 are named -- h4 is not); the Evans d6 leaves at ply 7
+    g1 = _game(SICILIAN + ["h4"], weak_at={6})
+    g2 = _game(ITALIAN + ["d6"], weak_at={7})
     drills = deviation_drills([g1, g2])
     assert [(d.game_index, d.move_number, d.is_black) for d in drills] \
         == [(0, 4, False), (1, 4, True)]  # ply 6 = White's 4th move
-    assert drills[0].opening == "Sicilian, 2...d6 (B50)"
+    assert drills[0].opening == "Sicilian Defense (B50)"
 
 
 def test_report_publishes_the_delta_and_the_line() -> None:
-    games = [_game(ITALIAN + ["Bxb4"], weak_at={7})]
+    games = [_game(ITALIAN + ["d6"], weak_at={7})]
     text = deviation_report(deviation_drills(games))
     assert "deviation drills (1 game(s)" in text
     assert "judged by the engine" in text
-    assert "Evans Gambit (C51), book 7 plies" in text
-    assert "4...Bxb4 (blunder) -- win% 54.0 -> 21.3 (-32.7)" in text
-    assert "replay: 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.b4 Bxb4" in text
+    assert "Italian Game: Evans Gambit (C51), book 7 plies" in text
+    assert "4...d6 (blunder) -- win% 54.0 -> 21.3 (-32.7)" in text
+    assert "replay: 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.b4 d6" in text
 
 
 def test_report_empty_case_is_honest() -> None:

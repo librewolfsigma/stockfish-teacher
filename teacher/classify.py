@@ -27,7 +27,18 @@ from dataclasses import dataclass
 
 import chess
 
-from .config import WIN_PCT_THRESHOLDS
+from .config import (
+    FORCED_MARGIN_WIN_PCT,
+    GREAT_MARGIN_WIN_PCT,
+    MISS_AFTER_CEILING,
+    MISS_AFTER_FLOOR,
+    MISS_WIN_FLOOR,
+    PIECE_VALUES,
+    SACRIFICE_MIN_CP,
+    TRICKY_MIN_LOSS,
+    TRICKY_REPLY_GAP,
+    WIN_PCT_THRESHOLDS,
+)
 from .types import LineEval
 
 
@@ -62,12 +73,15 @@ def line_win_percent(line: LineEval, color: chess.Color) -> float:
 class MoveClassification:
     """The label plus the numbers behind it, for templates to quote."""
 
-    label: str  # best | good | inaccuracy | mistake | blunder
+    label: str  # best | excellent | good | inaccuracy | mistake | blunder,
+    #             or an overlay: brilliant | great | book | forced |
+    #             miss | tricky (apply_context_overlays re-badges)
     win_pct_before: float
     win_pct_after: float
     loss: float
     missed_mate: bool = False     # mover had a forced mate and let it slip
     walked_into_mate: bool = False  # after the move the opponent mates
+    band: str = ""  # the backbone band BEFORE any overlay ("" = unknown)
 
 
 def classify_move(
@@ -106,6 +120,8 @@ def classify_move(
         label = "best"
     elif loss < t["best"]:
         label = "best"  # within noise of the best line (e.g. a transposition)
+    elif loss < t["excellent"]:
+        label = "excellent"  # near-best (chess.com's Excellent, W8)
     elif loss < t["good"]:
         label = "good"
     elif loss < t["inaccuracy"]:
@@ -139,4 +155,180 @@ def classify_move(
         loss=round(loss, 1),
         missed_mate=missed,
         walked_into_mate=gets_mated,
+        band=label,  # classify_move never overlays; band == label here
+    )
+
+
+# --------------------------------------------------------------------------
+# W8: the chess.com Game Review taxonomy overlays.
+#
+# chess.com's public definitions are prose, not numbers; the exact
+# thresholds behind their badges are proprietary.  The rules below
+# mirror the published definitions with THIS project's documented
+# vocabulary (config.py W8 constants), and every one of them is
+# engine-derived: the band backbone stays the win% drop; the overlays
+# only re-badge a move the context earns.
+# --------------------------------------------------------------------------
+
+
+def _see_value(piece_type: int) -> int:
+    """SEE material value; the king is worth more than everything so
+    an illegal king capture (a recapture would follow) is never the
+    chosen branch of the fold."""
+    if piece_type == chess.KING:
+        return 100_000
+    return PIECE_VALUES[piece_type]
+
+
+def _see_square(board: chess.Board, square: int, by: chess.Color) -> int:
+    """Static exchange evaluation of the capture sequence on
+    `square`, initiated by `by`, in centipawns (negative = `by` loses
+    material by capturing here).
+
+    The classic swap algorithm: the stand list holds the initiator's
+    net material if the exchanges stop after capture k; the backward
+    fold lets each side stop when continuing is worse for them.
+    X-rays are seen (attackers are recomputed on the working board as
+    pieces leave their lines).  Documented approximation: en passant
+    and promotions are ignored -- the brilliant check needs the order
+    of magnitude of what the opponent could win by force, not an
+    exchange-table grade."""
+    work = board.copy(stack=False)
+    victim = work.piece_at(square)
+    if victim is None or victim.color == by:
+        return 0
+    stand = [PIECE_VALUES[victim.piece_type]]
+    work.remove_piece_at(square)
+    to_move = by
+    while True:
+        attackers = list(work.attackers(to_move, square))
+        if not attackers:
+            break
+        cheapest = min(attackers,
+                       key=lambda s: _see_value(work.piece_type_at(s)))
+        piece = work.remove_piece_at(cheapest)
+        work.set_piece_at(square, piece)
+        delta = -_see_value(piece.piece_type) if to_move == by \
+            else _see_value(piece.piece_type)
+        stand.append(stand[-1] + delta)
+        to_move = not to_move
+    value = stand[-1]
+    for k in range(len(stand) - 2, -1, -1):
+        # the capturer of step k+1 (even step = the initiator) chooses
+        # between stopping at stand[k] and continuing into `value`
+        next_is_initiator = (k + 1) % 2 == 0
+        value = (max(stand[k], value) if next_is_initiator
+                 else min(stand[k], value))
+    return value
+
+
+def see_gain_for(board: chess.Board, color: chess.Color) -> int:
+    """The best single-square exchange gain available to `color` on
+    this board (cp), 0 when nothing is capturable at a profit.
+
+    Geometry only -- the side to move is irrelevant, which is what
+    the brilliant check needs: the profit the OPPONENT could extract
+    if it were their turn is the material this position offers them."""
+    best = 0
+    for sq in chess.SQUARES:
+        piece = board.piece_at(sq)
+        if piece is None or piece.color == color:
+            continue
+        if not board.attackers(color, sq):
+            continue
+        best = max(best, _see_square(board, sq, color))
+    return best
+
+
+def apply_context_overlays(
+    classification: MoveClassification,
+    *,
+    played: chess.Move,
+    board_before: chess.Board,
+    board_after: chess.Board,
+    color: chess.Color,
+    second_best_before: LineEval | None = None,
+    second_best_after: LineEval | None = None,
+    book_move: bool = False,
+    legal_move_count: int | None = None,
+) -> MoveClassification:
+    """Re-badge `classification` with the chess.com context labels.
+
+    Order of precedence (each rule cites chess.com's published prose):
+
+    - book: known opening theory -- chess.com offers no judgement on
+      theory moves at all.
+    - brilliant: the band is best AND the move itself newly offers the
+      opponent >= SACRIFICE_MIN_CP of static exchange gain -- "a great
+      move that involves a sacrifice", engine-certified sound because
+      the band is best.
+    - great: the band is best AND the second-best move is >=
+      GREAT_MARGIN_WIN_PCT worse -- "the only good move".
+    - forced: one legal move, or every alternative >=
+      FORCED_MARGIN_WIN_PCT worse -- "the only reasonable move" (not
+      the player's credit or fault).
+    - miss: the mover was clearly winning and is no longer winning --
+      "you missed a win" (overrides the mistake family).
+    - tricky: a good/inaccuracy-band concession whose opponent now
+      faces a narrow path (their second-best reply is clearly worse
+      than their best) -- the December 2026 badge, "a good move or an
+      inaccuracy that leaves the other player with a difficult
+      decision".
+    """
+    label = classification.label
+    band = classification.band or label
+    best_pct = classification.win_pct_before
+    after_pct = classification.win_pct_after
+    opp = not color
+    new_label = label
+
+    if book_move:
+        new_label = "book"
+    elif label == "best":
+        offered = (see_gain_for(board_after, opp)
+                   - see_gain_for(board_before, opp))
+        if offered >= SACRIFICE_MIN_CP:
+            new_label = "brilliant"
+        elif legal_move_count == 1:
+            new_label = "forced"
+        elif (second_best_before is not None
+              and legal_move_count is not None
+              and best_pct
+              - line_win_percent(second_best_before, color)
+              >= FORCED_MARGIN_WIN_PCT):
+            # every alternative is clearly worse: no skill credit
+            # ("the only reasonable move")
+            new_label = "forced"
+        elif (second_best_before is not None
+              and best_pct - line_win_percent(second_best_before, color)
+              >= GREAT_MARGIN_WIN_PCT):
+            # the alternatives are worse but the margin leaves room for
+            # skill credit ("the only good move")
+            new_label = "great"
+    elif label in ("excellent", "good", "inaccuracy", "mistake", "blunder"):
+        if legal_move_count == 1:
+            new_label = "forced"
+        elif (label in ("inaccuracy", "mistake", "blunder")
+              and best_pct >= MISS_WIN_FLOOR
+              and MISS_AFTER_FLOOR <= after_pct <= MISS_AFTER_CEILING):
+            new_label = "miss"
+
+    if (new_label == label and label in ("good", "inaccuracy")
+            and classification.loss >= TRICKY_MIN_LOSS
+            and second_best_after is not None):
+        opp_best = 100.0 - after_pct
+        opp_second = line_win_percent(second_best_after, opp)
+        if opp_best - opp_second >= TRICKY_REPLY_GAP:
+            new_label = "tricky"
+
+    if new_label == label:
+        return classification
+    return MoveClassification(
+        label=new_label,
+        win_pct_before=classification.win_pct_before,
+        win_pct_after=classification.win_pct_after,
+        loss=classification.loss,
+        missed_mate=classification.missed_mate,
+        walked_into_mate=classification.walked_into_mate,
+        band=band,
     )

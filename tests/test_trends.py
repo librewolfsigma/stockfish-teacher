@@ -33,12 +33,15 @@ def test_trends_per_opening() -> None:
     old = _review(OLD_BATCH)
     text = trends_report(old, old)
     assert "per-opening accuracy (old -> new, shared openings):" in text
-    assert "- Bishop's Opening (C23): " in text and "%" in text
+    # W8: with the real table loading, the game's book node is the
+    # Svenonius transposition (1.e4 e5 2.Bc4 Nc6 3.f4 lines)
+    assert "- King's Gambit Declined: Classical, Svenonius Variation (C30): " \
+        in text and "%" in text
     # a batch with a different opening: the Ruy Lopez appears as "new in
     # this batch" (no shared opening between the two batches)
     new = _review(NEW_BATCH)  # 1.e4 e5 2.Nf3 Nc6 3.Bb5 = Ruy Lopez
     text2 = trends_report(old, new)
-    assert "new in this batch: Ruy Lopez (C60)" in text2
+    assert "new in this batch: Ruy Lopez: Morphy Defense (C78)" in text2
 
 
 def test_trends_is_deterministic() -> None:

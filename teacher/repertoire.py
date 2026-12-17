@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 import chess
 
 from .openings import opening_for
-from .patterns import WEAK_LABELS
+from .patterns import is_weak
 
 
 @dataclass
@@ -72,7 +72,7 @@ def repertoire_lines(games: list[list[object]],
         for entry in entries:
             if entry.color != user_color:
                 continue
-            if entry.classification.label not in WEAK_LABELS:
+            if not is_weak(entry.classification):
                 continue
             cls = entry.classification
             line.spots.append(RepertoireSpot(

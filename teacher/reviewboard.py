@@ -358,8 +358,15 @@ _BOARD_JS = """
   }
 
   function LBL_COLOR(label) {
-    var m = {'best': '#167d3c', 'good': '#3c7d16', 'inaccuracy': '#9a7b00',
-             'mistake': '#b05e00', 'blunder': '#b02020'};
+    // W8 taxonomy colors: brilliant/great share chess.com's teal/green
+    // family, excellent sits between best and good, book is neutral,
+    // forced is grey (no judgement), miss is red like a blunder (a
+    // missed win), tricky is the purple family
+    var m = {'best': '#167d3c', 'excellent': '#2a8a2a', 'good': '#3c7d16',
+             'brilliant': '#009999', 'great': '#00897b', 'book': '#8b7d5c',
+             'forced': '#5c6470', 'miss': '#b02020', 'tricky': '#7d3cac',
+             'inaccuracy': '#9a7b00', 'mistake': '#b05e00',
+             'blunder': '#b02020'};
     return m[label] || '#5c6470';
   }
 
@@ -497,7 +504,8 @@ _BOARD_JS = """
                                 stroke: '#c8ccd2', 'stroke-width': 1}));
     MOVES.forEach(function (m, i) {
       if (m.label === 'inaccuracy' || m.label === 'mistake' ||
-          m.label === 'blunder') {
+          m.label === 'blunder' || m.label === 'miss' ||
+          m.label === 'tricky') {
         svg.appendChild(el('circle', {cx: pts[i][0], cy: pts[i][1], r: 6,
                                       fill: LBL_COLOR(m.label)}));
       }

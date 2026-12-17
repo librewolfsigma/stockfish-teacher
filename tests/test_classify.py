@@ -73,8 +73,11 @@ def test_threshold_bands() -> None:
     assert classify(line(cp=0), line(cp=-200)) == "blunder"     # ~17.6 win%
 
 
-def test_near_transposition_counts_as_best() -> None:
-    assert classify(line(cp=0), line(cp=-20)) == "best"  # loss < 5 win%
+def test_near_transposition_counts_as_excellent() -> None:
+    # W8 band split: the old "best" noise band (loss 1-3 win%) is
+    # chess.com's Excellent; within 1 win% of the best line stays best
+    assert classify(line(cp=0), line(cp=-20)) == "excellent"  # ~1.8 win%
+    assert classify(line(cp=0), line(cp=-5)) == "best"        # ~0.5 win%
 
 
 def test_missed_mate_is_flagged() -> None:

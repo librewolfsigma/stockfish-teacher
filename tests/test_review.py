@@ -25,13 +25,13 @@ def test_review_labels_hung_queen_and_best_reply(engine: Engine) -> None:
 
     kxf7 = entries[5]  # 3... Kxf7
     assert kxf7.san == "Kxf7" and kxf7.color == chess.BLACK
-    assert kxf7.classification.label == "best"
+    assert kxf7.classification.label == "forced"  # the only legal move: chess.com Forced (W8)
 
 
 def test_review_report_text(engine: Engine) -> None:
     report = format_report(review_pgn(PGN, engine))
     assert "Move 3. Qxf7+?? (blunder)" in report
-    assert "Move 3... Kxf7 (best)" in report
+    assert "Move 3... Kxf7 (forced)" in report  # W8: the only legal recapture is Forced, not Best
 
 
 def test_cache_is_reused_across_moves(engine: Engine) -> None:

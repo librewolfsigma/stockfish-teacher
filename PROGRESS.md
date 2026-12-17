@@ -4794,3 +4794,68 @@ correctness:
     holding.  The 8 residual unmeasured probes are the honest cost
     of the pool's bounded-probe contract under 8-threads-on-2-cores.
     Gates: claims OK, hygiene OK.
+
+## W8 — the taxonomy round: the full chess.com vocabulary, incl. Tricky (2026-12-17)
+
+The maintainer's directive: cover ALL chess.com Game Review labels --
+brilliant/great/best/excellent/good/book/forced/miss/inaccuracy/
+mistake/blunder -- and the new December-2026 Tricky badge ("a good
+move or an inaccuracy that leaves the other player with a difficult
+decision", per trickymove.com, the only substantive writeup found;
+chess.com's own support article 404s from this sandbox and their
+exact thresholds are proprietary -- every number below is THIS
+project's, documented in config.py and pinned by tests).
+
+1.  The classifier backbone re-splits: best <1 win%, excellent 1-3
+    (the old "best" noise band, re-badged), good 3-5; the Lichess
+    5/10/15 inaccuracy/mistake/blunder lines are unchanged.
+2.  apply_context_overlays (teacher/classify.py) re-badges a move the
+    context earns, preserving the band on the classification:
+    - brilliant: best-band + the move newly offers the opponent
+      >= 300cp of SEE (the swap algorithm, engine-certified sound by
+      the band);
+    - great: best-band + 2nd-best 8-12 win% worse; forced: one legal
+      move or every alternative >= 12 worse (no blame, no credit);
+    - miss: winning (>= 60) -> no longer winning (40-50) -- with a
+      floor so throwing the queen stays a blunder, not a "miss";
+    - tricky: a good/inaccuracy concession whose opponent now faces
+      a narrow path (their 2nd-best reply >= 12 worse);
+    - book: the move is still inside a known opening line.
+    Reviews now analyse at MultiPV=2 (REVIEW_MULTI_PV; same budget,
+    best line unchanged) for the second-line context; escalation stays
+    MultiPV=1 (an escalated move cannot earn tricky -- the deep
+    numbers are the authority).
+3.  TWO REAL BUGS the tests caught in the integration: (a) the walk
+    doubled the played SAN into the book lookup (sans + [san] after
+    the append) so NO book badge could ever fire -- the sample-game
+    run exposed it; (b) every weak-move consumer (drills, repertoire,
+    opponents, patterns, plan, explorer) judged by LABEL only, so a
+    miss/tricky re-badge would have silently dropped its drill/block
+    eligibility -- now the canonical is_weak() (label OR band).
+4.  THE BONUS BUG (pre-existing, serious): the bundled Lichess
+    opening tables NEVER actually loaded -- the PGN number-stripping
+    regex r"\d+\.*" also ate digits INSIDE SANs ("Nf3" parsed as
+    "Nf"), so the 3.9k-line table was silently corrupt and every
+    opening lookup fell back to the 53-line built-in BOOK.  Fixed
+    (r"\d+\.+"), the index made prefix-complete (a book is a tree:
+    every prefix of every line), is_book_move added, and 15 stale
+    test pins across deviations/repertoire/trends/opponents/summary/
+    v030/readme/filecache/confidence updated against the real
+    table's answers (each verified chess-correct, e.g. the Evans
+    fixture's 4...Bxb4 IS theory, "unnamed openings" now only exist
+    in the stripped-install fallback -- tested via monkeypatch).
+    The README sample block was REGENERATED from a live run (book x4,
+    good, blunder, forced) and docs/TAXONOMY.md documents the full
+    mapping with sources + KNOWN_LIMITS updated.
+5.  Verification state, honestly: every touched-area subset is green
+    -- test_taxonomy (30) + classify + openings (10) + review/explain/
+    export/json/reviewboard + deviations + repertoire/trends/
+    opponents/v030 + summary/filecache/readme/confidence + export
+    round-trips.  The FULL-suite rerun was STARTED and was still in
+    flight at session cutoff (engine-heavy; the prior run needed
+    ~24 min): the next session's FIRST act is to read its result and
+    fix anything it finds BEFORE the GitHub publish (the fine-grained
+    PAT was provided in chat; repo create + push + tag are the
+    checklist steps, PyPI still needs a token).  No claims of a
+    green suite are made here.
+    Gates: claims OK (this entry), hygiene OK.

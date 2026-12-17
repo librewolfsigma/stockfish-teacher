@@ -186,3 +186,22 @@ board explores positions; reviews, drills and reports remain CLI
 commands.  The page ships inside the wheel (package-data, pinned by a
 test) and is fully self-contained — no external fonts, scripts or
 images, so it works with the network off.
+
+## W8 taxonomy round (2026-12-17)
+
+The chess.com Game Review vocabulary is mirrored, not cloned: their
+exact thresholds are proprietary, ours are documented in config.py and
+docs/TAXONOMY.md.  Four approximations, stated plainly:
+
+- Brilliant is the engine-verifiable core (best move + >= 300cp newly
+  offered material); chess.com also weighs "not already winning" and
+  player strength.
+- Escalated moves (deep re-check under the confidence guard) cannot
+  earn the tricky badge: the deep analysis runs MultiPV=1, and the
+  deep numbers -- not the badge -- are the authority on those plies.
+- Book mid-tree positions inherit the first registered containing
+  line's name (transpositions have several legitimate parents); the
+  in-book/out-of-book verdict itself is exact.
+- The SEE instrument ignores en passant and promotions; it decides
+  sacrifice-ness to the nearest hundred centipawns, which is all the
+  brilliant threshold needs.

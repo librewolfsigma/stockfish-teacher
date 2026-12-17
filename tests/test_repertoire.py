@@ -52,8 +52,8 @@ def test_groups_by_opening_and_user_side() -> None:
     # the user is White in games 0-1 and Black in game 2
     lines = repertoire_lines(games, [False, False, True])
     assert [(ln.opening, ln.side, len(ln.games)) for ln in lines] \
-        == [("Evans Gambit (C51)", "white", 2),
-            ("Sicilian, 2...d6 (B50)", "black", 1)]
+        == [("Italian Game: Evans Gambit (C51)", "white", 2),
+            ("Sicilian Defense (B50)", "black", 1)]
     assert lines[0].games == [0, 1]     # cites games, most-played first
 
 
@@ -85,8 +85,14 @@ def test_collapse_inside_book_is_still_a_repertoire_spot() -> None:
     assert len(lines[0].spots) == 1
 
 
-def test_unnamed_line_bucket() -> None:
-    games = [_game(["e4", "Na6", "Qh5", "Nh6", "Qxf7#"], weak_at={4})]
+def test_unnamed_line_bucket(monkeypatch) -> None:
+    # W8: every first move is named in the loaded table (the Lemming
+    # Defense is real), so the unnamed bucket is only reachable in the
+    # stripped-install fallback -- simulate it: no TSV index, a first
+    # move the built-in BOOK does not know
+    import teacher.openings as openings_module
+    monkeypatch.setattr(openings_module, "_TSV_INDEX", {})
+    games = [_game(["g3", "g5", "Bg2"], weak_at={2})]
     lines = repertoire_lines(games, [False])
     assert lines[0].opening == "unnamed line"
 

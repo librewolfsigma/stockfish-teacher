@@ -233,11 +233,15 @@ def test_critique_opening_gaps_now_resolve() -> None:
     # the critique played 2.Bf4 vs d4 Nf6 and called it a Trompowsky; the
     # table correctly names that Indian Game (Trompowsky is 2.Bg5) -- the
     # point is: these are no longer "not in table"
+    # W8: the bundled table actually loads now (the parse bug that
+    # made every lookup fall back to the tiny built-in BOOK is fixed),
+    # so these pins are the REAL table's answers -- deeper coverage,
+    # transposition names where several lines share a node
     cases = {
-        ("d4", "Nf6", "Bf4"): ("A45", 2, "Bf4"),   # Indian Game, dev Bf4
-        ("d4", "d5", "c4", "c6", "Nf3", "Nf6"): ("D10", 4, "Nf3"),
-        ("Nf3", "Nf6"): ("A04", 1, "Nf6"),
-        ("d4", "d5", "c4", "e6"): ("D30", 4, None),
+        ("d4", "Nf6", "Bf4"): ("A45", 3, None),   # Accelerated London
+        ("d4", "d5", "c4", "c6", "Nf3", "Nf6"): ("D11", 6, None),  # Slav tree
+        ("Nf3", "Nf6"): ("A05", 2, None),          # King's Indian Attack
+        ("d4", "d5", "c4", "e6"): ("D24", 4, None),  # transposition name
     }
     for sans, (eco, plies, dev) in cases.items():
         info = opening_for(list(sans))

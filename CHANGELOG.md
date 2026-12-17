@@ -6,7 +6,28 @@ versions [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+- The chess.com Game Review taxonomy (W8): brilliant, great, book,
+  forced, miss and tricky badges on top of the win% bands, which now
+  split best / excellent / good.  Definitions and exact rules:
+  docs/TAXONOMY.md (chess.com's thresholds are proprietary; ours are
+  documented and test-pinned).  Reviews analyse at MultiPV=2 for the
+  context lines (same budget, best line unchanged).
+- `teacher.openings.is_book_move` and a prefix-complete opening-table
+  index for move-level Book detection.
+
+### Fixed
+- The bundled Lichess opening tables never actually loaded: the PGN
+  number-stripping regex also ate digits inside SANs ("Nf3" parsed as
+  "Nf"), so every lookup silently fell back to the 53-line built-in
+  table.  Opening detection, book badges, deviation drills, repertoire
+  and trends reports now resolve against the real ~3.9k-line table.
+- Weak-move consumers (deviation drills, repertoire, opponents,
+  patterns, plan, explorer) now judge by the classification BAND as
+  well as the label: the miss/tricky overlays re-badge a weak move
+  without losing its drill/block eligibility.
+- The review walk doubled the played SAN into the book lookup, so no
+  book badge could ever fire (found by the sample-game run).
 
 ## [0.8.1] - 2026-12-15
 

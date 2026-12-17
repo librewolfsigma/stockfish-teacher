@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .openings import opening_for
-from .patterns import WEAK_LABELS
+from .patterns import is_weak
 
 
 @dataclass
@@ -48,7 +48,7 @@ def deviation_drills(games: list[list[object]]) -> list[DeviationDrill]:
         opening = (f"{info.name} ({info.eco})"
                    if info is not None else None)
         for entry in entries:
-            if entry.classification.label not in WEAK_LABELS:
+            if not is_weak(entry.classification):
                 continue
             if entry.ply < book_plies:
                 continue  # still in book: the normal drills cover it

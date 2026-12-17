@@ -13,11 +13,14 @@ import io
 
 import chess.pgn
 
-from .explain import FULL_BLOCK_LABELS, ReviewEntry
+from .explain import FULL_BLOCK_LABELS, ReviewEntry, classification_blocks
 from .variations import VariationReview
 
-# standard NAG codes for the labels we emit
-NAG_FOR_LABEL = {"inaccuracy": 6, "mistake": 2, "blunder": 4}
+# standard NAG codes for the labels we emit (W8 taxonomy: !! for
+# brilliant, ! for great, ?! for tricky -- the same code as an
+# inaccuracy, the badge is in the block text)
+NAG_FOR_LABEL = {"inaccuracy": 6, "mistake": 2, "blunder": 4,
+                 "brilliant": 3, "great": 1, "tricky": 6}
 
 
 def _node_path(game: chess.pgn.Game,
@@ -51,9 +54,7 @@ def export_annotated(
             nag = NAG_FOR_LABEL.get(entry.classification.label)
             if nag is not None:
                 node.nags.add(nag)
-            if (entry.classification.label in FULL_BLOCK_LABELS
-                    or entry.classification.missed_mate
-                    or entry.classification.walked_into_mate):
+            if classification_blocks(entry.classification):
                 # APPEND to any comment the PGN already carried: wiping a
                 # user's annotation would lose information
                 node.comment = (f"{node.comment} {entry.render()}"

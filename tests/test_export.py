@@ -53,8 +53,12 @@ def test_export_round_trips_with_nags_and_comments() -> None:
     # a legitimate Lichess-aligned inaccuracy like Qh5 in this game, since
     # round 1 item B3) get NAG_FOR_LABEL + a fact block.  Count by label,
     # not by a hardcoded number: threshold changes move quiet moves.
+    # W8: the quiet set is every label with no NAG and no block --
+    # best/excellent/good plus book/forced (chess.com passes no
+    # judgement on theory or forced moves)
+    quiet = ("best", "excellent", "good", "book", "forced")
     plain_expected = sum(1 for e in reviews[0]
-                         if e.classification.label in ("best", "good"))
+                         if e.classification.label in quiet)
     plain = [n for n in games[0].mainline()
              if not n.nags and not n.comment]
     assert len(plain) == plain_expected

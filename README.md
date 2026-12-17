@@ -92,36 +92,41 @@ teacher review examples/sample.pgn
 Real output of that exact game:
 
 ```text
-Move 1. e4 (best)
+Move 1. e4 (book)
 
-Move 1... e5 (best)
+Move 1... e5 (book)
 
-Move 2. Bc4 (good)
+Move 2. Bc4 (book)
 
-Move 2... Nc6 (best)
+Move 2... Nc6 (book)
 
-Move 3. Qh5?! (inaccuracy)
-Why it matters: after 3...g6 your win chance falls from 53% to 47%
-Better: Nf3 because it develops the knight from g1
+Move 3. Qh5 (good)
 
 Move 3... Nf6?? (blunder)
-What happened: After this move White has a forced mate (mate in 1). Your pawn on f7 is attacked by the piece(s) on c4 and h5 and is undefended. Your pawn on f7 is pinned against the king by the piece on h5.
-Why it matters: after 4. Qxf7# your win chance falls from 53% to 0%; You lose 1 point of material (a pawn)
+What happened: After this move White has a forced mate (mate in 1). Your pawn on f7 is pinned against the king by the piece on h5.
+Why it matters: after 4. Qxf7# your win chance falls from 52% to 0%; You lose 1 point of material (a pawn); Where this leaves you: clearly worse.
 Better: g6 because it stops Qxf7#
 
-Move 4. Qxf7# (best)
+Move 4. Qxf7# (forced)
 ```
 
-(The two decisive labels — Nf6?? = blunder, Qxf7# = best — are stable on
-any Stockfish build.  The quiet moves sit from best to inaccuracy: since
-the Lichess-aligned thresholds (round 1, item B3) an inaccuracy starts at
-a 5 win%-point loss, so quiet developments near that line flip by engine
-build; the block above is one captured run, engine and time noted in the
-repo's capture script.  Since v0.4.0 the win chances come from the
-engine's own WDL estimate where the build offers it (UCI_ShowWDL), so
-fortress and opposite-bishop endings no longer look "70% winning" on a
-+2 cp line — the engine's draw rate is on the record instead; older
-cache lines and engines without the option keep the Lichess sigmoid.)
+(The decisive labels are stable on any Stockfish build: Nf6?? is the
+blunder that allows Qxf7#, and Qxf7# itself is `forced` -- every
+alternative forfeits the mate, so the W8 taxonomy gives it the
+no-credit badge.  The opening moves are `book` because the bundled
+Lichess opening table recognizes them; the full badge vocabulary --
+brilliant !!, great !, best, excellent, good, book, forced, miss,
+tricky !?, inaccuracy ?!, mistake ?, blunder ?? -- is documented in
+docs/TAXONOMY.md with the exact rules.  The quiet moves sit from best
+to inaccuracy: since the Lichess-aligned thresholds (round 1, item
+B3) an inaccuracy starts at a 5 win%-point loss, so quiet developments
+near that line flip by engine build; the block above is one captured
+run, engine and time noted in the repo's capture script.  Since v0.4.0
+the win chances come from the engine's own WDL estimate where the
+build offers it (UCI_ShowWDL), so fortress and opposite-bishop endings
+no longer look "70% winning" on a +2 cp line — the engine's draw rate
+is on the record instead; older cache lines and engines without the
+option keep the Lichess sigmoid.)
 
 ## Usage
 

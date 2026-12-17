@@ -76,7 +76,13 @@ BOOK: tuple[tuple[str, str, str], ...] = (
 _BOOK_LIST = [(moves.split(), eco, name) for moves, eco, name in BOOK]
 
 _TSV_DIR = Path(__file__).resolve().parent / "data" / "openings"
-_NUM_PREFIX_RE = re.compile(r"\d+\.*")
+# PGN move numbers carry a dot ("1.", "2."), SAN digits never do
+# ("Nf3", "d6"): requiring the dot strips ONLY the numbers.  The old
+# pattern r"\d+\.*" also ate every digit INSIDE a SAN ("Nf3" -> "Nf"),
+# silently corrupting the whole bundled table -- opening detection
+# fell back to the tiny built-in BOOK for every game (found by the
+# W8 taxonomy round's move-level book tests).
+_NUM_PREFIX_RE = re.compile(r"\d+\.+")
 
 
 def _tsv_index() -> dict[tuple[str, ...], tuple[str, str]]:
@@ -95,8 +101,16 @@ def _tsv_index() -> dict[tuple[str, ...], tuple[str, str]]:
                     eco, name, pgn = parts
                     sans = tuple(_clean(s) for s in
                                  _NUM_PREFIX_RE.sub(" ", pgn).split())
-                    if sans and sans not in index:
-                        index[sans] = (eco.strip(), name.strip())
+                    if sans:
+                        # register the full line AND every prefix: a
+                        # book is a tree (W8 move-level book detection
+                        # asks whether the game is still INSIDE a
+                        # line, not whether it has reached a named
+                        # node); first registration wins on duplicate
+                        # prefixes (transpositions)
+                        for size in range(1, len(sans) + 1):
+                            index.setdefault(sans[:size],
+                                             (eco.strip(), name.strip()))
         _TSV_INDEX = index
     return _TSV_INDEX
 
@@ -143,6 +157,15 @@ def opening_for(sans: list[str]) -> OpeningInfo | None:
     deviation = cleaned[book_plies] if book_plies < len(cleaned) else None
     return OpeningInfo(eco=eco, name=name, book_plies=book_plies,
                        deviation_san=deviation)
+
+
+def is_book_move(sans: list[str]) -> bool:
+    """True when the FULL SAN sequence (the played move included) is
+    still inside a known opening line: no deviation exists.  This is
+    the chess.com Book semantics -- the move is theory, and the engine
+    passes no judgement on theory."""
+    info = opening_for(sans)
+    return info is not None and info.deviation_san is None
 
 
 def _plural_name(info: OpeningInfo, sans: list[str]) -> str:

@@ -19,17 +19,20 @@ from dataclasses import dataclass, field
 import chess
 import chess.pgn
 
-from .config import ADAPTIVE_TIME_MULTIPLIER, PIECE_VALUES, REVIEW_TIME_S
+from .config import (ADAPTIVE_TIME_MULTIPLIER, PIECE_VALUES, REVIEW_MULTI_PV,
+                     REVIEW_TIME_S)
 from .cache import AnalysisCache
 from concurrent.futures import ThreadPoolExecutor
 from queue import Queue
 import threading
 
-from .classify import MoveClassification, classify_move, line_win_percent
+from .classify import (MoveClassification, apply_context_overlays,
+                       classify_move, line_win_percent)
 from .consequence import (ConsequenceProber, ProbePool, RecordingEval,
                           gate_fork_facts, gate_hanging_facts,
                           gate_trapped_facts, MATE_CP)
 from .engine import Engine, find_stockfish
+from .openings import is_book_move
 from .features import DANGER_KINDS, collect_facts, is_danger_for, sort_facts
 from .features.positional import positional_reasons
 from .features.structure import detect as structure_detect
@@ -59,7 +62,26 @@ from .templates import (
 )
 from .types import Analysis, Fact, LineEval
 
-FULL_BLOCK_LABELS = ("inaccuracy", "mistake", "blunder")
+# labels that get the full What happened / Why it matters / Better
+# block (W8: "miss" joins the family); a tricky-inaccuracy is caught by
+# the BAND check in classification_blocks, so the badge never hides
+# the block
+FULL_BLOCK_LABELS = ("inaccuracy", "mistake", "blunder", "miss")
+
+
+def classification_blocks(cls: MoveClassification) -> bool:
+    """Whether this classification merits the full What happened /
+    Why it matters / Better block (export.py uses the same rule).
+
+    book and forced never block (chess.com passes no judgement on
+    theory, and a move with no reasonable alternative deserves no
+    blame); a tricky-inaccuracy still blocks through its BAND -- the
+    concession happened, the badge only explains its shape."""
+    if cls.label in ("book", "forced"):
+        return False
+    return (cls.label in FULL_BLOCK_LABELS
+            or cls.band in FULL_BLOCK_LABELS
+            or cls.missed_mate or cls.walked_into_mate)
 
 # facts that quantify the mistake or name the ignored threat are causes by
 # definition; every other fact must touch the played move or the reply
@@ -349,7 +371,8 @@ def _prefill_cache(positions: list[tuple[chess.Board, float]],
         board, budget = board_budget
         eng = free.get()
         try:
-            analyse_cached(eng, cache, board, time_s=budget, depth=depth)
+            analyse_cached(eng, cache, board, time_s=budget, depth=depth,
+                           multipv=REVIEW_MULTI_PV)
         finally:
             free.put(eng)
 
@@ -408,7 +431,8 @@ def _collect_probe_tasks(pgn_text: str, engine: Engine, cache: AnalysisCache,
             board.push(node.move)
             budget = _analysis_time(collect_facts(board), time_s, adaptive)
             analysis = analyse_cached(engine, cache, board,
-                                      time_s=budget, depth=depth)
+                                      time_s=budget, depth=depth,
+                                      multipv=REVIEW_MULTI_PV)
             _dry_gate(collect_facts(board, line=analysis.lines[0],
                                     before=board_before, played=node.move),
                       board, record)
@@ -552,6 +576,7 @@ def _review_game(
                                                     _eval_after)
         return kept
 
+    sans: list[str] = []  # the game's SAN sequence, for book detection
     for ply, node in enumerate(game.mainline()):
         move = node.move
         fen_before = board.fen()
@@ -559,9 +584,10 @@ def _review_game(
         facts_before = collect_facts(board)
         before = analyse_cached(engine, cache, board,
                                 time_s=_analysis_time(facts_before, time_s, adaptive),
-                                depth=depth)
+                                depth=depth, multipv=REVIEW_MULTI_PV)
         facts_before = _gate(facts_before, board, before)
         san = board.san(move)
+        sans.append(san)
         color = board.turn
         move_number = board.fullmove_number
         is_black = color == chess.BLACK
@@ -583,7 +609,7 @@ def _review_game(
         after = analyse_cached(
             engine, cache, board,
             time_s=_analysis_time(collect_facts(board), time_s, adaptive),
-            depth=depth)
+            depth=depth, multipv=REVIEW_MULTI_PV)
         classification = classify_move(move, best_line, after.lines[0], color,
                                        board_after=board)
         escalated = False
@@ -607,6 +633,24 @@ def _review_game(
                                                facts_before, best_line)
                     missed = _missed_opportunity(board_before, move, deep_best,
                                                  color, facts_before)
+
+        # W8: the chess.com context overlays (brilliant / great /
+        # book / forced / miss / tricky) re-badge the band the --
+        # possibly deep -- numbers produced.  The second lines come
+        # from this walk's multipv=2 analyses; the deep re-check stays
+        # multipv=1, so an escalated move gets no tricky badge (the
+        # deep numbers are the authority there, not the badge).
+        classification = apply_context_overlays(
+            classification,
+            played=move, board_before=board_before, board_after=board,
+            color=color,
+            second_best_before=(before.lines[1] if len(before.lines) > 1
+                                else None),
+            second_best_after=(after.lines[1] if len(after.lines) > 1
+                               else None),
+            book_move=is_book_move(sans),  # sans already contains `san`
+            legal_move_count=board_before.legal_moves.count(),
+        )
 
         facts_after = collect_facts(board, line=after.lines[0],
                                     before=board_before, played=move)
@@ -635,7 +679,7 @@ def _fill_block(
 ) -> None:
     """Fill What happened / Why it matters / Better for weak moves."""
     color = entry.color
-    weak = entry.classification.label in FULL_BLOCK_LABELS
+    weak = classification_blocks(entry.classification)
     flagged = entry.classification.missed_mate or entry.classification.walked_into_mate
     if not (weak or flagged):
         return

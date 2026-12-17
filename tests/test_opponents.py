@@ -35,7 +35,7 @@ def test_black_opponent_defenses_named_by_the_opening() -> None:
     notes = opponent_setups(sans, colors, min_games=2)
     # the longest matching prefix wins (6 plies reach B50)
     assert [(n.detail, len(n.games)) for n in notes] \
-        == [("Sicilian, 2...d6 (B50)", 2)]
+        == [("Sicilian Defense (B50)", 2)]  # the real table's node name
     assert notes[0].kind == "defense (opening)"
     assert notes[0].games == [0, 1]
 

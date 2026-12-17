@@ -38,7 +38,12 @@ DEFAULT_HASH_MB = 256
 REVIEW_TIME_S = 0.4   # per position in full-game review (spec: 0.3-0.5 s)
 DEEP_TIME_S = 3.0     # single-question mode (why-not / threats / hints)
 DEEP_MULTI_PV = 3
-REVIEW_MULTI_PV = 1
+# W8 taxonomy round: the review analyses at MultiPV=2 -- the second
+# line is the context for chess.com's Great ("the only good move"),
+# Forced ("the only reasonable move") and Tricky ("leaves the other
+# player with a difficult decision").  Same search budget; the best
+# line is unchanged, the second line is new information.
+REVIEW_MULTI_PV = 2
 PLAY_TIME_S = 0.5     # opponent thinking time in play mode
 HINT_TIME_S = 1.5     # level-3 hint reveals the engine's move
 DRILL_CHECK_TIME_S = 1.0  # quick eval of a drill answer that is not the
@@ -113,12 +118,38 @@ ADAPTIVE_TIME_MULTIPLIER = 3.0
 # can never be an inaccuracy, so they are never drill candidates).
 # best < best_cutoff <= good < good_cutoff <= inaccuracy < ...
 WIN_PCT_THRESHOLDS = {
-    "best": 3.0,        # within 3 win% of the best line => still "best"
+    "best": 1.0,        # effectively the engine's own move
+    "excellent": 3.0,   # near-best: chess.com's Excellent (the old
+                        # "best" noise band, re-badged W8)
     "good": 5.0,        # below Lichess's inaccuracy line
     "inaccuracy": 10.0,
     "mistake": 15.0,
     # 15 or more => "blunder" (Lichess's published line)
 }
+
+# --- W8 taxonomy overlays (chess.com Game Review alignment) -------------------
+# chess.com's published definitions are prose (Brilliant = "a great
+# move that involves a sacrifice", Great = "the only good move",
+# Forced = "the only reasonable move", Miss = "you missed a win",
+# Tricky (Dec 2026) = "a good move or an inaccuracy that leaves the
+# other player with a difficult decision"); their exact numeric
+# thresholds are proprietary.  These are THIS project's teaching
+# vocabulary, documented and pinned by tests/test_taxonomy.py:
+GREAT_MARGIN_WIN_PCT = 8.0     # 2nd-best ≥ this much worse => Great
+FORCED_MARGIN_WIN_PCT = 12.0   # 2nd-best ≥ this much worse => Forced
+MISS_WIN_FLOOR = 60.0          # mover clearly winning before ...
+MISS_AFTER_CEILING = 50.0      # ... and no longer winning after ...
+MISS_AFTER_FLOOR = 40.0        # ... but not clearly WORSE (below
+                               # this the blunder/mistake band keeps
+                               # its label: throwing the queen is a
+                               # blunder, not a missed win) => Miss
+TRICKY_MIN_LOSS = 1.5          # a real concession (not noise) ...
+TRICKY_REPLY_GAP = 12.0        # ... and the opponent's 2nd-best reply
+                               # ≥ this much worse than their best =>
+                               # they face a difficult decision
+SACRIFICE_MIN_CP = 300         # a best move that newly offers the
+                               # opponent ≥ this much static exchange
+                               # gain is a sound sacrifice => Brilliant
 
 # Standard teaching piece values (centipawns).  Used only to describe facts
 # like "a pawn attacks the queen" or "White is up a knight"; engine strength
