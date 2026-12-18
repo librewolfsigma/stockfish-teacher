@@ -5004,3 +5004,48 @@ adjustment needed.  v0.9.0 is tagged on the close-out commit and
 pushed; the GitHub release carries RELEASE_NOTES_v0.9.0.md; the HF
 mirror is synced.  Next queue: the PyPI publish (still needs a
 maintainer PyPI token) and whatever the maintainer asks next.
+
+## W10 — the RubberDuck refactor round (2026-12-18)
+
+RubberDuck's scan #717 on 8b2cead (grade C 72.9/100) named two
+refactor targets; both are done behavior-preserving and verified
+against the 8b2cead originals:
+
+1.  scripts/push_hf_space.py (SSRF High + path traversal Medium):
+    the /health fetch now goes through assert_url_allowed (https AND
+    *.hf.space only — a CWE-918 allow-list; http, foreign hosts, a
+    bare hf.space, file:// and pathless strings all raise), and
+    build_stage's copy loop guards every name through
+    is_plain_filename (CWE-73).  The first draft of that guard missed
+    '..' — Path('..').name == '..' on py3.12, so the basename check
+    alone passed it — caught by the round's own verification script
+    and fixed with the explicit dot-component set; the predicate is a
+    named function so the verifier tests the real one.
+2.  scripts/diagnose_hanging_disagreements.py (regex injection x3 +
+    placeholder docstring + hardcoded path): restructured into
+    parse_log / classify / main with a main guard; the two patterns
+    are module constants with the "lines are only ever the SUBJECT,
+    never the pattern" invariant documented (the three injection
+    flags were a taint-model false positive — no pattern is built
+    from input); the docstring's angle-bracket placeholders
+    reworded; sys.path is ROOT-relative.
+    Behavior preserved VERBATIM, including the two-pass pairing
+    quirk: a drop line attaches to the file's LAST claim while its
+    drop is unset — suspected off-by-design from the S50 era, kept
+    and FLAGGED rather than silently changed (the original log is
+    long gone, so the intended pairing cannot be adjudicated; a
+    future fix is one parse_log away).
+    Verification: scripts/verify_w10_refactor.py (committed) runs the
+    8b2cead original and the refactor on three synthetic logs
+    (multi-claim with interleaved drops / single claim / empty) —
+    byte-identical outputs, exit 0, and the pairing quirk
+    reproducing exactly; the allow-list and plain-filename guards
+    tested against allowed and hostile inputs; build_stage staged and
+    the frontmatter checked, stage removed.
+    The remaining RubberDuck queue, as next-round candidates:
+    Missing Main Guard x12 (mechanical, low value), Placeholder
+    Literal in build_demo_page.py, Silent Exception x8 in
+    benchmark_coverage.py, oracle_audit.py structure, the cli.py
+    split (1,383 lines — a real round of its own), and docstring
+    coverage (the -14.7 readability hit).  FULL-suite gate in flight
+    at this commit.

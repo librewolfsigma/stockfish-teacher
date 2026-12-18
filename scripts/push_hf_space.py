@@ -16,6 +16,7 @@ import os
 import shutil
 import sys
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -45,6 +46,13 @@ def log(msg: str) -> None:
     print(msg, flush=True)
 
 
+def is_plain_filename(name: str) -> bool:
+    """True only for a plain file name in the repo root: no path
+    separators, no dot components (CWE-73 traversal shapes all fail --
+    including '..', whose pathlib .name is itself)."""
+    return name == Path(name).name and name not in {".", "..", ""}
+
+
 def build_stage() -> Path:
     """The Space repo content: the Dockerfile's build context + the
     metadata README (the repo's own README stays untouched)."""
@@ -53,6 +61,9 @@ def build_stage() -> Path:
         shutil.rmtree(stage)
     stage.mkdir()
     for name in ("Dockerfile", "pyproject.toml", "MANIFEST.in"):
+        if not is_plain_filename(name):
+            raise ValueError(f"refusing to stage {name!r}: not a plain "
+                             "filename from the repo root")
         shutil.copy2(ROOT / name, stage / name)
     shutil.copytree(ROOT / "teacher", stage / "teacher",
                     ignore=shutil.ignore_patterns("__pycache__"))
@@ -64,6 +75,16 @@ def build_stage() -> Path:
 
 def public_url(user: str) -> str:
     return f"https://{user}-{SPACE_NAME}.hf.space"
+
+
+def assert_url_allowed(url: str) -> None:
+    """SSRF guard (CWE-918): this script only ever fetches its own
+    Space's /health -- https, on *.hf.space, nothing else."""
+    parts = urllib.parse.urlsplit(url)
+    if (parts.scheme != "https" or parts.hostname is None
+            or not parts.hostname.endswith(".hf.space")):
+        raise ValueError(f"refusing to fetch a non-allow-listed URL: "
+                         f"{url!r}")
 
 
 def main() -> int:
@@ -96,10 +117,12 @@ def main() -> int:
             last = stage_now
         if stage_now == "RUNNING":
             url = public_url(user)
+            health_url = f"{url}/health"
+            assert_url_allowed(health_url)
             for attempt in range(12):  # the container may still be waking
                 try:
                     with urllib.request.urlopen(
-                            f"{url}/health", timeout=10) as r:
+                            health_url, timeout=10) as r:
                         body = r.read().decode()[:200]
                         log(f"HEALTH {r.status} {body}")
                         log(f"PUBLIC_URL={url}")
