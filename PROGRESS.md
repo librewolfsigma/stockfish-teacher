@@ -5105,3 +5105,9 @@ public names were the contract:
     ever wanted, Threads=1 plus a depth-limited review would be the
     fix -- a next-round candidate, not silently changed here.
     FULL-suite gate in flight at this commit.
+
+## W10.1 close-out (2026-12-18)
+
+The FULL-suite gate on c302fcf came back **807 passed, 4 skipped,
+exit 0** (23:54) — identical to the W9/W10 counts, as expected for a
+scripts-only round.  Pushed to main.
