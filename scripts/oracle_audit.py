@@ -30,20 +30,25 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import signal
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "scripts"))
-
-import signal
+if __name__ == "__main__":
+    # CLI entry only: make teacher/ and scripts/ importable however the
+    # script is invoked.  Importers (the tests) set their own sys.path
+    # up before importing this module, so import time stays
+    # side-effect free.
+    sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(ROOT / "scripts"))
 
 import chess  # noqa: E402
 
 from teacher.config import PIECE_VALUES, REVIEW_TIME_S  # noqa: E402
 from teacher.engine import Engine  # noqa: E402
 from teacher.explain import review_pgn_all  # noqa: E402
+
 
 class WatchdogTimeout(Exception):
     """Raised by the SIGALRM handler to interrupt a wedged engine call."""
@@ -53,7 +58,29 @@ def _on_alarm(signum, frame):
     raise WatchdogTimeout()
 
 
-signal.signal(signal.SIGALRM, _on_alarm)
+def _arm_watchdog(seconds: int) -> None:
+    """Arm SIGALRM, registering the handler first: an unregistered
+    SIGALRM (the default disposition) would kill the process outright.
+    Registering here instead of at import time keeps the module free of
+    import side effects -- the old module-level signal.signal()
+    clobbered whatever SIGALRM handler the importer had installed."""
+    signal.signal(signal.SIGALRM, _on_alarm)
+    signal.alarm(seconds)
+
+
+def _disarm_watchdog() -> None:
+    signal.alarm(0)
+
+
+def _engine_off(engine, where: str) -> None:
+    """Engine.__exit__ best-effort: a wedged engine must not take the
+    whole audit down with it, but the failure is LOGGED with context
+    (the old silent pass hid real protocol breakage)."""
+    try:
+        engine.__exit__(None, None, None)
+    except Exception as exc:
+        print(f"  {where}: closing the engine failed "
+              f"({exc.__class__.__name__}: {exc})", flush=True)
 
 
 def _hard_restart(engine):
@@ -63,12 +90,19 @@ def _hard_restart(engine):
         proc = getattr(getattr(engine._se, "transport", None), "process", None)
         if proc is not None:
             proc.kill()
-    except Exception:
-        pass
+    except Exception as exc:
+        # best-effort teardown, logged, never raised: the fresh Engine
+        # below is the real recovery.  (In this python-chess build the
+        # transport has no .process so this arm is inert; the guard
+        # stays for the shapes that do.)
+        print(f"  restart: killing the old engine failed "
+              f"({exc.__class__.__name__}: {exc})", flush=True)
     try:
         engine._se.close()
-    except Exception:
-        pass
+    except Exception as exc:
+        # same best-effort teardown, logged, never raised
+        print(f"  restart: closing the old engine failed "
+              f"({exc.__class__.__name__}: {exc})", flush=True)
     fresh = Engine()
     fresh.__enter__()
     return fresh
@@ -284,7 +318,7 @@ def _collect_facts(args, sample_size: int):
     engine = Engine()
     engine.__enter__()
     for spec in specs:
-        signal.alarm(600)
+        _arm_watchdog(600)
         try:
             entries = review_pgn_all(spec["moves"], engine,
                                      time_s=REVIEW_TIME_S)[0]
@@ -294,7 +328,7 @@ def _collect_facts(args, sample_size: int):
             engine = _hard_restart(engine)
             continue
         finally:
-            signal.alarm(0)
+            _disarm_watchdog()
         skipped = sum(1 for e in entries
                       if chess.Board(e.fen_after).status()
                       != chess.STATUS_VALID)
@@ -305,10 +339,7 @@ def _collect_facts(args, sample_size: int):
             pool.extend(_pool_pairs(spec["name"], entry,
                                     kinds=args.kinds.split(",")
                                     if args.kinds else None))
-    try:
-        engine.__exit__(None, None, None)
-    except Exception:
-        pass
+    _engine_off(engine, "collect")
     random.shuffle(pool)
     return pool[:sample_size]
 
@@ -380,7 +411,7 @@ def main() -> int:
         # popen per fact costs ~0.5 s and makes every verdict
         # self-contained
         engine = _hard_restart(engine)
-        signal.alarm(args.watchdog)
+        _arm_watchdog(args.watchdog)
         try:
             verdict, detail = oracle_check(fact, board, engine)
         except WatchdogTimeout:
@@ -390,7 +421,7 @@ def main() -> int:
             # many-knight positions, which wedges python-chess's parser
             verdict, detail = "error", f"{exc.__class__.__name__}"
         finally:
-            signal.alarm(0)
+            _disarm_watchdog()
         stats.setdefault(fact.kind, {"agreed": 0, "disagreed": 0,
                                      "reported": 0, "error": 0})
         stats[fact.kind][verdict] += 1
@@ -407,10 +438,7 @@ def main() -> int:
                  detail, entry.fen_after))
         if (i + 1) % 25 == 0:
             print(f"  {i + 1}/{len(pool)} facts done", flush=True)
-    try:
-        engine.__exit__(None, None, None)
-    except Exception:
-        pass
+    _engine_off(engine, "audit")
 
     print(f"\n{'kind':<16} {'agreed':>7} {'disagree':>9} {'reported':>9} "
           f"{'error':>7} {'rate':>7}")

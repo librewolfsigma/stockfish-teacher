@@ -5055,3 +5055,53 @@ against the 8b2cead originals:
 The FULL-suite gate on ad55be4 came back **807 passed, 4 skipped,
 exit 0** (24:03) — identical counts to the W9 gate, as expected for
 a scripts-only round.  Pushed to main.
+
+## W10.1 — the RubberDuck oracle_audit.py round (2026-12-18)
+
+RubberDuck's scan #717 (on 8b2cead) named scripts/oracle_audit.py
+(435 lines, 4 signals); unlike the previous two targets this one HAS
+test consumers (test_oracle_audit_fix imports it, test_confidence
+calls _audit_payload, test_audit_pool loads it by path), so the
+public names were the contract:
+
+1.  Silent Exception x3 (+1 unflagged sibling of the same shape):
+    _engine_off(engine, where) now guards both Engine.__exit__ sites
+    (_collect_facts, main) and _hard_restart's kill/close arms log
+    best-effort teardown failures with context instead of silently
+    passing.  Probe findings recorded in the code: in this
+    python-chess build the transport has no .process (the kill arm
+    is inert, kept for the shapes that have it), and close/exit
+    succeed silently on healthy engines -- so the new logging cannot
+    fire on the happy path.
+2.  Missing Main Guard (line 37): the sys.path inserts are
+    __main__-only (CLI entry keeps importing teacher however it is
+    invoked; the test importers set their own paths up first) and
+    the SIGALRM handler now registers inside _arm_watchdog instead
+    of at import time -- importing the module no longer clobbers
+    the importer's SIGALRM handler or leaks repo paths into
+    sys.path.  The alarm/disarm pairs at all three call sites route
+    through _arm_watchdog/_disarm_watchdog.
+
+    Verification (scripts/verify_w10_1_oracle.py, committed): the
+    three consumer test files pass 16/16 (real-engine oracle_check
+    paths included); a fresh-subprocess import leaks no paths and
+    leaves SIGALRM at default; _engine_off is silent on success and
+    logs on failure (stub-driven); the CLI runs original and
+    refactor --games 0 --sample 14 with identical format, sample
+    size, payload shape and exit code.
+
+    THE ROUND'S DISCOVERY -- the pipeline is nondeterministic
+    run-to-run: the first verify attempt demanded byte-identical
+    CLI output and FAILED, but a control experiment (the UNTOUCHED
+    8b2cead original run three times) produced three different fact
+    pools: fork at index 2 / index 11 / absent, disagreements 0/1/0.
+    Mechanism: DEFAULT_THREADS=2 plus the 0.4 s REVIEW_TIME_S budget
+    -- the engine evals that gate fact detection in review vary per
+    run, so the sampled pool itself varies.  Consequences: (a) byte
+    identity is unachievable BY NATURE for this script, original vs
+    original included; (b) no single audit run is per-fact
+    reproducible -- aggregate rates (the recal history's own
+    currency) are the meaningful metric; (c) if reproducibility is
+    ever wanted, Threads=1 plus a depth-limited review would be the
+    fix -- a next-round candidate, not silently changed here.
+    FULL-suite gate in flight at this commit.
