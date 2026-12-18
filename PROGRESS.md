@@ -4956,3 +4956,42 @@ brilliant 0.4%, great 3.9%, forced 5.9%, miss 0.7%, tricky 0.3%,
 book capped at ply 6.  main (812b8ec + this commit) mirrors to
 GitHub after this entry; the release cadence note stands: v0.9.0
 (the feature release) when the maintainer wants it cut.
+
+## W9 — the v0.9.0 taxonomy release round (2026-12-18)
+
+The session opened on a stale plan (a W1.7-era list: tactics.py,
+move_quality.py, deploy artifacts, a dev skill, a thresholds doc);
+the repo reconciled it — clean at 61a92cc, nothing since the W8.1
+close-out, and the plan's modules were superseded by the W8/W8.1
+architecture (SEE + consequence-measured hanging + win%-based bands
+all live in classify.py / consequence.py / config.py, measured and
+green) while the deploy artifacts already existed (Dockerfile,
+docker-compose.yml, DEPLOY.md).  What was genuinely missing became
+this round:
+
+1.  The 60-game corpus confidence run (the queued 301 follow-up):
+    brilliant 0.8%, great 4.2%, forced 4.4%, miss 1.0%, tricky
+    0.7%, book 6.3% (plies 0-11) on 60 games / 4206 plies, wall
+    652s, exit 0 (the usual engine-contention churn was absorbed by
+    the W6 recreate design).  Every rare badge held at 6x the W8.1
+    sample; scripts/label_distribution.py's N_GAMES default is now
+    60 — the stronger regression harness.
+2.  skills/chess-teacher-dev — the dev skill (environment rebuild
+    after session recycle, the acceptance gates, the discipline,
+    the subsystem map).  One false claim caught before commit:
+    "scripts/fetch_sf rebuilds the binary" — no such script exists;
+    the honest text is `teacher doctor`'s FIX message.
+3.  Docs: TAXONOMY.md + KNOWN_LIMITS.md now carry BOTH corpus
+    measurements (the 10-game W8.1 slice and the 60-game confidence
+    run); a doubled "## ##" heading typo (a sed artifact) fixed.
+    The separate move-quality-thresholds doc was judged REDUNDANT —
+    TAXONOMY.md already is the thresholds doc with the sources
+    section — and was not written.
+4.  The v0.9.0 release per docs/RELEASE_CHECKLIST.md: version
+    single-source + packaging pin bumped, CHANGELOG dated (the line-
+    407 historical "Unreleased" marker left verbatim per the no-
+    rewrite doctrine), the W8.1 gate-closure fixes CHANGELOGged,
+    RELEASE_NOTES_v0.9.0.md written; `python3 -m build` +
+    `twine check` PASSED + a fresh-venv wheel install printed
+    `teacher 0.9.0`.  The FULL-suite release gate was in flight at
+    this commit; the tag follows its green.

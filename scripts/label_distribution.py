@@ -18,7 +18,7 @@ import chess.pgn
 
 ROOT = Path(__file__).resolve().parent.parent
 CORPUS = ROOT / "tests" / "data" / "real_games.pgn"
-N_GAMES = 10
+N_GAMES = 60
 TIME_S = 0.2
 
 

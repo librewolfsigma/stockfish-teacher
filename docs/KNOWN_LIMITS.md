@@ -208,4 +208,6 @@ docs/TAXONOMY.md.  Four approximations, stated plainly:
   each alone measured as an over-firing cut (2.2% and 7.2% of real
   corpus plies) and was fixed before shipping.  The final measured
   badge rates on the 10-game slice: brilliant 0.4%, great 3.9%,
-  forced 5.9%, miss 0.7%, tricky 0.3%.
+  forced 5.9%, miss 0.7%, tricky 0.3%; the 60-game
+  release-confidence run held them (0.8% / 4.2% / 4.4% / 1.0% /
+  0.7%).

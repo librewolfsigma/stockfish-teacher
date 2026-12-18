@@ -71,7 +71,7 @@ unchanged, the second line new information.  The deep re-check
 brilliant/forced but not tricky -- the deep numbers are the authority
 there, not the badge.
 
-## ## The sacrifice instrument: OFFER and STICK (W8.1)
+## The sacrifice instrument: OFFER and STICK (W8.1)
 
 Brilliant needs BOTH, and the corpus measurement is why.  Cut 1
 (SEE-delta >= 300 only) fired 2.2% of real corpus plies -- a routine
@@ -90,9 +90,13 @@ line wins more material no matter what is played.  The pair works:
   material inside the PV has no deficit; a stuck queen-for-pawn
   reads 800.
 
-Measured on the 10-game / 718-ply real corpus slice: brilliant
-0.4% (3), great 3.9%, forced 5.9%, miss 0.7%, tricky 0.3%,
-book capped at ply 6 -- the rare badges stay rare.
+Measured on the real corpus twice: the W8.1 10-game slice (718
+plies) read brilliant 0.4% (3), great 3.9%, forced 5.9%, miss 0.7%,
+tricky 0.3%, book capped at ply 6; the release-confidence run (60
+games, 4206 plies) held every rare badge -- brilliant 0.8% (~1 per
+2 games), great 4.2%, forced 4.4%, miss 1.0%, tricky 0.7%, book
+6.3% with the deepest named theory at ply 11.  The rare badges stay
+rare at 6x the sample.
 
 ## The book instrument
 

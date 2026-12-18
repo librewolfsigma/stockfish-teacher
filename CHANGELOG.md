@@ -4,7 +4,7 @@ All notable changes to stockfish-teacher are documented here.  The format
 follows [Keep a Changelog](https://keepachangelog.com/) and the project
 versions [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [0.9.0] - 2026-12-18
 
 ### Added
 - The chess.com Game Review taxonomy (W8 + W8.1): brilliant, great,
@@ -14,8 +14,10 @@ versions [SemVer](https://semver.org/).
   PV; Forced = one legal move or (every alternative clearly losing
   AND the played move holds AND the gap is real).  Two over-firing
   cuts were measured and fixed before shipping (forced 9.3% then
-  22.8%, brilliant 2.2% then 7.2% of real corpus plies; final rates:
-  brilliant 0.4%, great 3.9%, forced 5.9%).  Definitions and exact
+  22.8%, brilliant 2.2% then 7.2% of real corpus plies; final rates
+  on the 10-game slice: brilliant 0.4%, great 3.9%, forced 5.9%; the
+  60-game release-confidence run held every rare badge: 0.8% / 4.2%
+  / 4.4%).  Definitions and exact
   rules: docs/TAXONOMY.md (chess.com's thresholds are proprietary;
   ours are documented and test-pinned).  Reviews analyse at
   MultiPV=2 for the context lines (same budget, best line
@@ -35,6 +37,11 @@ versions [SemVer](https://semver.org/).
   without losing its drill/block eligibility.
 - The review walk doubled the played SAN into the book lookup, so no
   book badge could ever fire (found by the sample-game run).
+- benchmark_calibration now re-checks every one of the twelve badges
+  against gold time (its pre-W8 label filter silently skipped the
+  new quiet labels), and fact_confidence skips the whole quiet
+  family -- a badge that passes no judgement carries no
+  fact-confidence claim.
 
 ## [0.8.1] - 2026-12-15
 
