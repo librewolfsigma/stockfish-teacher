@@ -5049,3 +5049,9 @@ against the 8b2cead originals:
     split (1,383 lines — a real round of its own), and docstring
     coverage (the -14.7 readability hit).  FULL-suite gate in flight
     at this commit.
+
+## W10 close-out (2026-12-18)
+
+The FULL-suite gate on ad55be4 came back **807 passed, 4 skipped,
+exit 0** (24:03) — identical counts to the W9 gate, as expected for
+a scripts-only round.  Pushed to main.
