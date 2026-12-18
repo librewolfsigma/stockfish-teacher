@@ -4995,3 +4995,12 @@ this round:
     `twine check` PASSED + a fresh-venv wheel install printed
     `teacher 0.9.0`.  The FULL-suite release gate was in flight at
     this commit; the tag follows its green.
+
+## W9 close-out — v0.9.0 published (2026-12-18)
+
+The FULL-suite release gate on 0619adc came back **807 passed, 4
+skipped, exit 0** (23:19) — exactly the release notes' claim, no
+adjustment needed.  v0.9.0 is tagged on the close-out commit and
+pushed; the GitHub release carries RELEASE_NOTES_v0.9.0.md; the HF
+mirror is synced.  Next queue: the PyPI publish (still needs a
+maintainer PyPI token) and whatever the maintainer asks next.
