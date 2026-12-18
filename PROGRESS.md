@@ -4859,3 +4859,55 @@ project's, documented in config.py and pinned by tests).
     checklist steps, PyPI still needs a token).  No claims of a
     green suite are made here.
     Gates: claims OK (this entry), hygiene OK.
+
+## W8.1 — the inflation round: the maintainer's "isn't 301 insanely high??" (2026-12-18)
+
+The maintainer flagged an insanely high number; nothing in the repo
+emits "301" statically, so the corpus label-distribution spot check
+(queued from W8) was run to find it -- and it was there, at scale:
+
+**The measurement that started it** (10 real games / 718 plies,
+guard off, workers=2, 0.2s -- scripts/label_distribution.py):
+forced 67 (9.3%), brilliant 16 (2.2%) -- chess.com's own base rates
+are ~1-3% for forced and ~0.1-0.5% for brilliant.  Both W8 rules
+over-fired; the maintainer's instinct was right.
+
+**Cut 1 (W8's rules):** forced = "2nd-best >= 12 win% worse" (a
+RELATIVE gap) fires on every tactically sharp position where one move
+dominates -- that is play, not force.  brilliant = "SEE-delta >= 300"
+counts a routine winning capture as "offering" its capturing piece.
+
+**Cut 2 (the first fix -- MEASURED WORSE, kept honest):** forced
+absolute ("alternatives <= 35%") exploded to 164 (22.8%): in LOST
+positions every alternative is "clearly losing" because the position
+already is.  brilliant net-deficit-only exploded to 52 (7.2%): in lost
+positions the opponent's PV wins more material no matter the move.
+The distribution script caught both regressions in minutes -- this is
+what it is FOR.
+
+**The locked rules (round 2):**
+- brilliant = best-band AND the move NEWLY offers material (the
+  opponent's best SEE swap-algorithm gain rises >= 100cp across the
+  move) AND the offer STICKS (the mover is still down >= 100cp NET
+  after the opponent's best reply sequence, walked 4 plies along the
+  after-PV).  OFFER without STICK = routine captures; STICK without
+  OFFER = lost-position noise; only the pair is a sacrifice.
+- forced = one legal move, OR every alternative clearly losing
+  (<= 35%) AND the played move holding (>= 45%) AND the gap real
+  (>= 8): the forced-recapture / only-saving-move shape.
+
+**Final measured rates (same slice):** brilliant 3 (0.4%), great 28
+(3.9%), forced 42 (5.9%), miss 5 (0.7%), tricky 2 (0.3%), book 39
+capped at ply 6 -- the rare badges stay rare; the mistake-family bands
+kept their Lichess shape throughout.  The SEE instrument is back in
+service (the pair rule needs it); persistent_deficit (the net-swing
+walk, kings cancel) is new; the taxonomy tests grew to 35 (the two
+cuts' failure shapes are pinned: relative-dominance-is-not-forced and
+routine-capture-is-not-brilliant).
+
+**Verification state, honestly:** taxonomy (35) + classify +
+review/explain/export subsets green after the round-2 rules.  The
+FULL-suite rerun with the locked rules was in flight at the ledger
+write (its result is this round's gate; the next session reads it
+first).  Gates: claims OK (this entry states what is measured vs
+pending), hygiene OK.

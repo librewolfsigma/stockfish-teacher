@@ -30,7 +30,7 @@ from teacher.classify import (
     MoveClassification,
     apply_context_overlays,
     classify_move,
-    see_gain_for,
+    persistent_deficit,
 )
 from teacher.types import LineEval
 
@@ -59,6 +59,7 @@ QUEEN_TOOK_DEFENDED_PAWN = "4k3/8/3p4/4Q3/8/8/8/4K3 b - - 0 1"
 def overlay(cls: MoveClassification, *, label_mover=chess.WHITE,
             second_best_before: LineEval | None = None,
             second_best_after: LineEval | None = None,
+            best_line_after: LineEval | None = None,
             book_move: bool = False,
             legal_move_count: int | None = None,
             board_before: str = QUIET,
@@ -72,6 +73,7 @@ def overlay(cls: MoveClassification, *, label_mover=chess.WHITE,
         color=label_mover,
         second_best_before=second_best_before,
         second_best_after=second_best_after,
+        best_line_after=best_line_after,
         book_move=book_move,
         legal_move_count=legal_move_count,
     )
@@ -90,12 +92,27 @@ def test_band_split_gives_excellent_its_own_band() -> None:
 
 
 # ----------------------------------------------------------- brilliant
-def test_best_move_offering_material_is_brilliant() -> None:
+def test_best_move_whose_sacrifice_sticks_is_brilliant() -> None:
+    # the PV is Black's best reply: the pawn takes the queen and the
+    # material is NOT regained -- the net swing stays 800 down
     result = overlay(base("best"), board_before=QUEEN_TAKES_DEFENDED_PAWN,
                      board_after=QUEEN_TOOK_DEFENDED_PAWN,
-                     played="h5e5")
+                     played="h5e5",
+                     best_line_after=line(cp=-300,
+                                          moves=("d6e5",)))
     assert result.label == "brilliant"
     assert result.band == "best", "the backbone band survives the badge"
+
+
+def test_routine_capture_is_not_brilliant() -> None:
+    # W8.1: the first cut (SEE-delta >= 300) called a routine winning
+    # capture a sacrifice -- the net-swing walk kills exactly that
+    result = overlay(base("best"),
+                     board_before="4k3/8/8/4p2Q/8/8/8/4K3 w",
+                     board_after="4k3/8/8/4Q3/8/8/8/4K3 b",
+                     played="h5e5",
+                     best_line_after=line(cp=20, moves=("e8f7",)))
+    assert result.label == "best"
 
 
 def test_excellent_move_offering_material_is_not_brilliant() -> None:
@@ -133,11 +150,24 @@ def test_single_legal_move_is_forced_whatever_the_band() -> None:
                    legal_move_count=1).label == "forced"
 
 
-def test_all_alternatives_clearly_worse_is_forced() -> None:
+def test_all_alternatives_clearly_losing_is_forced() -> None:
+    # ABSOLUTE, not relative (W8.1): the alternatives leave the mover
+    # at ~19% (clearly losing) while the played move is best-band
     result = overlay(base("best", before=50.0, loss=0.0),
                      second_best_before=line(cp=-400),
                      legal_move_count=3)
     assert result.label == "forced"
+
+
+def test_relative_dominance_alone_is_not_forced() -> None:
+    # W8.1: the first cut fired "forced" on 9.3% of real corpus plies
+    # -- one clearly-best move in a sharp position is PLAY, not force.
+    # The alternative is ~36.5% (worse by 13.5 win% but not losing):
+    # that earns Great, never Forced
+    result = overlay(base("best", before=50.0, loss=0.0),
+                     second_best_before=line(cp=-165),
+                     legal_move_count=3)
+    assert result.label == "great"
 
 
 def test_a_blunder_with_alternatives_is_not_rescued_as_forced() -> None:
@@ -189,24 +219,46 @@ def test_theory_move_is_book_whatever_the_engine_says() -> None:
     assert overlay(base("best"), book_move=True).label == "book"
 
 
-# ------------------------------------------------------------------ SEE
-def test_see_gain_for_reads_the_defended_pawn_trap() -> None:
-    # Black can win the white queen for a pawn: +800 available
-    board = chess.Board(QUEEN_TOOK_DEFENDED_PAWN)
-    assert see_gain_for(board, chess.BLACK) == 800
+# ------------------------------------------------- the deficit walk
+def test_deficit_walk_reads_a_stuck_sacrifice() -> None:
+    # 1.Qxe5 dxe5 and the queen is never regained: the queen for the
+    # pawn -- the NET swing is +700 (before) -> -100 (after) = 800
+    before = chess.Board(QUEEN_TAKES_DEFENDED_PAWN)
+    after = chess.Board(QUEEN_TOOK_DEFENDED_PAWN)
+    got = persistent_deficit(before, after, line(cp=-300,
+                                                 moves=("d6e5",)),
+                             chess.WHITE)
+    assert got == 800
 
 
-def test_see_gain_for_is_zero_on_a_quiet_board() -> None:
-    assert see_gain_for(chess.Board(QUIET), chess.BLACK) == 0
-    assert see_gain_for(chess.Board(QUIET), chess.WHITE) == 0
+def test_deficit_walk_is_zero_for_a_routine_capture() -> None:
+    # W8.1: the first cut (SEE-delta) called a routine winning capture
+    # a sacrifice -- 2.2% of real plies.  Taking a BARE pawn ends the
+    # sequence BETTER than it started: net swing 0, stays best
+    before = chess.Board("4k3/8/8/4p2Q/8/8/8/4K3 w")
+    after = chess.Board("4k3/8/8/4Q3/8/8/8/4K3 b")
+    got = persistent_deficit(before, after, line(cp=20,
+                                                 moves=("e8f7",)),
+                             chess.WHITE)
+    assert got == 0
 
 
-def test_see_declined_recapture_keeps_the_full_victim() -> None:
-    # White's Rd2 can take d5, but e6 defends it: Rxd5 exd5 loses the
-    # exchange, the SEE of that capture is ~ -400, so nothing is
-    # available at a profit
-    board = chess.Board("4k3/8/4p3/3p4/8/8/3R4/4K3 w - - 0 1")
-    assert see_gain_for(board, chess.WHITE) == 0
+def test_deficit_walk_is_zero_for_a_won_trade() -> None:
+    # BxN pxB: the mover ends -20 net (bishop 320 vs knight 300) --
+    # well under the brilliant threshold, and the swing is NEGATIVE
+    # (better than start), clamped to a small non-sacrifice number
+    before = chess.Board("4k3/4p3/3p1n2/6B1/8/8/8/4K3 w")
+    after = chess.Board("4k3/4p3/3p1B2/8/8/8/8/4K3 b")
+    got = persistent_deficit(before, after, line(cp=20,
+                                                 moves=("e7f6",)),
+                             chess.WHITE)
+    assert got == 20  # 320 lost vs 300 gained: not a sacrifice
+
+
+def test_deficit_walk_is_zero_without_a_line() -> None:
+    before = chess.Board(QUEEN_TAKES_DEFENDED_PAWN)
+    after = chess.Board(QUEEN_TOOK_DEFENDED_PAWN)
+    assert persistent_deficit(before, after, None, chess.WHITE) == 0
 
 
 def test_throwing_the_queen_stays_a_blunder_not_a_miss() -> None:

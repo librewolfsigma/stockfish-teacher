@@ -648,6 +648,7 @@ def _review_game(
                                 else None),
             second_best_after=(after.lines[1] if len(after.lines) > 1
                                else None),
+            best_line_after=after.lines[0],
             book_move=is_book_move(sans),  # sans already contains `san`
             legal_move_count=board_before.legal_moves.count(),
         )

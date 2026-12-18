@@ -28,13 +28,15 @@ from dataclasses import dataclass
 import chess
 
 from .config import (
-    FORCED_MARGIN_WIN_PCT,
+    BRILLIANT_MIN_DEFICIT_CP,
+    BRILLIANT_OFFER_MIN_CP,
+    FORCED_ALTERNATIVE_WIN_PCT,
+    FORCED_PLAYED_FLOOR,
     GREAT_MARGIN_WIN_PCT,
     MISS_AFTER_CEILING,
     MISS_AFTER_FLOOR,
     MISS_WIN_FLOOR,
     PIECE_VALUES,
-    SACRIFICE_MIN_CP,
     TRICKY_MIN_LOSS,
     TRICKY_REPLY_GAP,
     WIN_PCT_THRESHOLDS,
@@ -240,6 +242,43 @@ def see_gain_for(board: chess.Board, color: chess.Color) -> int:
     return best
 
 
+def _material_balance(board: chess.Board, color: chess.Color) -> int:
+    """The mover-side static material count (config PIECE_VALUES, cp)."""
+    return sum(PIECE_VALUES[p.piece_type]
+               for p in board.piece_map().values() if p.color == color)
+
+
+def persistent_deficit(board_before: chess.Board, board_after: chess.Board,
+                       best_line_after: LineEval | None,
+                       color: chess.Color, max_plies: int = 4) -> int:
+    """The mover's NET material swing (cp, >= 0) after the opponent's
+    best reply sequence has played out.
+
+    The played move alone can LOOK like a sacrifice (the moved piece
+    lands where it can be taken); the chess.com sense requires the
+    sacrifice to STICK: walk the engine's PV up to `max_plies` plies
+    and compare the NET material balance (mover minus opponent) at the
+    end with before the move.  The net matters: a winning trade
+    (rook for queen, recapture included) ends the sequence BETTER
+    than it started and must read 0 -- only a stuck sacrifice (queen
+    for pawn, never regained) stays down.  Documented approximations:
+    the PV is trusted as the forced sequence (the band being best is
+    the soundness certificate), and 4 plies cover sac-take-regain
+    shapes."""
+    if best_line_after is None:
+        return 0
+    work = board_after.copy(stack=False)
+    for move in list(best_line_after.moves)[:max_plies]:
+        if move not in work.legal_moves:
+            break
+        work.push(move)
+    net_before = (_material_balance(board_before, color)
+                  - _material_balance(board_before, not color))
+    net_end = (_material_balance(work, color)
+               - _material_balance(work, not color))
+    return max(0, net_before - net_end)
+
+
 def apply_context_overlays(
     classification: MoveClassification,
     *,
@@ -249,6 +288,7 @@ def apply_context_overlays(
     color: chess.Color,
     second_best_before: LineEval | None = None,
     second_best_after: LineEval | None = None,
+    best_line_after: LineEval | None = None,
     book_move: bool = False,
     legal_move_count: int | None = None,
 ) -> MoveClassification:
@@ -258,15 +298,19 @@ def apply_context_overlays(
 
     - book: known opening theory -- chess.com offers no judgement on
       theory moves at all.
-    - brilliant: the band is best AND the move itself newly offers the
-      opponent >= SACRIFICE_MIN_CP of static exchange gain -- "a great
-      move that involves a sacrifice", engine-certified sound because
-      the band is best.
+    - brilliant: the band is best AND the mover is still down
+      >= BRILLIANT_MIN_DEFICIT_CP after the opponent's best reply
+      sequence has played out (the sacrifice sticks along the PV) --
+      "a great move that involves a sacrifice", engine-certified
+      sound because the band is best.
     - great: the band is best AND the second-best move is >=
       GREAT_MARGIN_WIN_PCT worse -- "the only good move".
-    - forced: one legal move, or every alternative >=
-      FORCED_MARGIN_WIN_PCT worse -- "the only reasonable move" (not
-      the player's credit or fault).
+    - forced: one legal move, or every alternative leaves the mover
+      CLEARLY LOSING (<= FORCED_ALTERNATIVE_WIN_PCT) while the played
+      move stays best-band -- "the only reasonable move" (not the
+      player's credit or fault).  Relative dominance alone is NOT
+      force: one clearly-best move in a sharp position is play (the
+      first cut's relative rule fired on 9.3% of real corpus plies).
     - miss: the mover was clearly winning and is no longer winning --
       "you missed a win" (overrides the mistake family).
     - tricky: a good/inaccuracy-band concession whose opponent now
@@ -287,17 +331,26 @@ def apply_context_overlays(
     elif label == "best":
         offered = (see_gain_for(board_after, opp)
                    - see_gain_for(board_before, opp))
-        if offered >= SACRIFICE_MIN_CP:
+        if (offered >= BRILLIANT_OFFER_MIN_CP
+                and persistent_deficit(board_before, board_after,
+                                       best_line_after,
+                                       color) >= BRILLIANT_MIN_DEFICIT_CP):
+            # the move NEWLY offers material (cut 1's instrument) and
+            # the offer STICKS along the PV (cut 2's) -- together they
+            # are a sacrifice; cut 1 alone fired 2.2% (routine winning
+            # captures), cut 2 alone 7.2% (lost positions)
             new_label = "brilliant"
         elif legal_move_count == 1:
             new_label = "forced"
         elif (second_best_before is not None
-              and legal_move_count is not None
-              and best_pct
-              - line_win_percent(second_best_before, color)
-              >= FORCED_MARGIN_WIN_PCT):
-            # every alternative is clearly worse: no skill credit
-            # ("the only reasonable move")
+              and line_win_percent(second_best_before, color)
+              <= FORCED_ALTERNATIVE_WIN_PCT
+              and best_pct >= FORCED_PLAYED_FLOOR
+              and best_pct - line_win_percent(second_best_before, color)
+              >= GREAT_MARGIN_WIN_PCT):
+            # every alternative leaves the mover clearly LOSING while
+            # the played move HOLDS the balance and is meaningfully
+            # better: the forced-recapture / only-saving-move shape
             new_label = "forced"
         elif (second_best_before is not None
               and best_pct - line_win_percent(second_best_before, color)

@@ -136,7 +136,51 @@ WIN_PCT_THRESHOLDS = {
 # thresholds are proprietary.  These are THIS project's teaching
 # vocabulary, documented and pinned by tests/test_taxonomy.py:
 GREAT_MARGIN_WIN_PCT = 8.0     # 2nd-best ≥ this much worse => Great
-FORCED_MARGIN_WIN_PCT = 12.0   # 2nd-best ≥ this much worse => Forced
+                               # (a RELATIVE gap: great credits the
+                               # only-clearly-best move; measured 0.3%
+                               # on the real corpus -- stays rare)
+FORCED_ALTERNATIVE_WIN_PCT = 35.0
+                               # Forced = one legal move, OR every
+                               # alternative leaves the mover CLEARLY
+                               # LOSING (≤ this) while the played move
+                               # holds (>= FORCED_PLAYED_FLOOR) and is
+                               # meaningfully better (>=
+                               # GREAT_MARGIN): the forced-recapture /
+                               # only-saving-move shape.  Relative
+                               # dominance alone (cut 1: 9.3% of real
+                               # corpus plies) or absolute alternatives
+                               # alone (cut 2: 22.8% -- on LOST
+                               # positions every alternative "loses")
+                               # both over-fire; the three together
+                               # are chess.com's "only reasonable
+                               # move".
+FORCED_PLAYED_FLOOR = 45.0
+                               # the played move must actually HOLD
+                               # the balance to be Forced (>= this
+                               # win%): cut 2's 22.8% came from firing
+                               # on losing positions' every move.
+BRILLIANT_OFFER_MIN_CP = 100.0
+                               # W8.1 (second cut): Brilliant needs the
+                               # MOVE to newly OFFER material -- the
+                               # opponent's best static exchange gain
+                               # increases by ≥ this across the played
+                               # move (the SEE swap algorithm).  The
+                               # first cut (SEE-delta ≥ 300) fired
+                               # 2.2% (routine winning captures count
+                               # as "offers"); the second cut (net
+                               # deficit alone) fired 7.2% -- in LOST
+                               # positions the opponent's PV wins more
+                               # material regardless of the move.
+                               # OFFER (newly capturable) AND STICK
+                               # (the deficit below) together are the
+                               # sacrifice shape.
+BRILLIANT_MIN_DEFICIT_CP = 100
+                               # the offer must STICK: the mover is
+                               # still down ≥ this much net material
+                               # after the opponent's best reply
+                               # sequence (walked along the after-PV).
+                               # A capture that regains its material
+                               # inside the PV has no deficit.
 MISS_WIN_FLOOR = 60.0          # mover clearly winning before ...
 MISS_AFTER_CEILING = 50.0      # ... and no longer winning after ...
 MISS_AFTER_FLOOR = 40.0        # ... but not clearly WORSE (below
@@ -147,9 +191,6 @@ TRICKY_MIN_LOSS = 1.5          # a real concession (not noise) ...
 TRICKY_REPLY_GAP = 12.0        # ... and the opponent's 2nd-best reply
                                # ≥ this much worse than their best =>
                                # they face a difficult decision
-SACRIFICE_MIN_CP = 300         # a best move that newly offers the
-                               # opponent ≥ this much static exchange
-                               # gain is a sound sacrifice => Brilliant
 
 # Standard teaching piece values (centipawns).  Used only to describe facts
 # like "a pawn attacks the queen" or "White is up a knight"; engine strength

@@ -51,9 +51,9 @@ classification (`.band`) so blocks and stats never lose information.
 
 | Label | This project's rule | chess.com's prose |
 | --- | --- | --- |
-| brilliant | band best AND the move newly offers the opponent >= 300cp of static exchange gain (a real sacrifice, engine-certified sound by the band) | "a great move that involves a sacrifice" |
-| great | band best AND the second-best move is >= 8 win% worse (but < 12: beyond that it is forced) | "the only good move" |
-| forced | one legal move, or every alternative >= 12 win% worse | "the only reasonable move" -- no blame, no credit |
+| brilliant | band best AND the move NEWLY offers material (the opponent's best SEE gain rises >= 100cp across the move) AND the offer sticks (the mover is still down >= 100cp net after the opponent's best reply sequence, walked along the after-PV) | "a great move that involves a sacrifice" |
+| great | band best AND the second-best move is >= 8 win% worse | "the only good move" |
+| forced | one legal move, or every alternative leaves the mover clearly LOSING (<= 35%) while the played move holds (>= 45%) and is meaningfully better (>= 8) | "the only reasonable move" -- no blame, no credit |
 | miss | band in mistake family AND was >= 60% winning before AND lands in 40-50% after | "you missed a win" |
 | tricky | band good/inaccuracy AND a real concession (>= 1.5 win%) AND the opponent now faces a narrow path (their second-best reply >= 12 win% worse than their best) | "a good move or an inaccuracy that leaves the other player with a difficult decision" (December 2026) |
 | book | the played move, in sequence, is still inside a known opening line | "known theory -- no judgement offered" |
@@ -71,17 +71,28 @@ unchanged, the second line new information.  The deep re-check
 brilliant/forced but not tricky -- the deep numbers are the authority
 there, not the badge.
 
-## The SEE instrument (brilliant's "sacrifice")
+## ## The sacrifice instrument: OFFER and STICK (W8.1)
 
-`see_gain_for` runs the classic swap-algorithm static exchange
-evaluation on every capturable square, from the geometry only (the
-side to move is irrelevant).  "The move offers material" means the
-opponent's best single-square exchange gain INCREASED by >= 300cp
-across the played move.  Documented approximations: en passant and
-promotions are ignored, and kings participate only through the fold
-(an illegal king capture is never the chosen branch).  A capture that
-wins the queen for a pawn reads +800; the instrument never confuses
-an offered piece with a defended one.
+Brilliant needs BOTH, and the corpus measurement is why.  Cut 1
+(SEE-delta >= 300 only) fired 2.2% of real corpus plies -- a routine
+winning capture "offers" its capturing piece.  Cut 2 (persistent net
+deficit only) fired 7.2% -- in LOST positions the opponent's best
+line wins more material no matter what is played.  The pair works:
+
+- OFFER (`see_gain_for` delta >= 100cp): the classic swap-algorithm
+  SEE, from geometry only; "the opponent can now win material they
+  could not win before the move".  Approximations documented: en
+  passant and promotions ignored, kings participate only through the
+  fold.
+- STICK (`persistent_deficit` >= 100cp): the NET material balance
+  (mover minus opponent) at the end of the after-PV (4 plies) is
+  still >= 100cp below before the move -- a capture that regains its
+  material inside the PV has no deficit; a stuck queen-for-pawn
+  reads 800.
+
+Measured on the 10-game / 718-ply real corpus slice: brilliant
+0.4% (3), great 3.9%, forced 5.9%, miss 0.7%, tricky 0.3%,
+book capped at ply 6 -- the rare badges stay rare.
 
 ## The book instrument
 

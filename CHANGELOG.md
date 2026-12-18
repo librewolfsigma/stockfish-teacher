@@ -7,12 +7,19 @@ versions [SemVer](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- The chess.com Game Review taxonomy (W8): brilliant, great, book,
-  forced, miss and tricky badges on top of the win% bands, which now
-  split best / excellent / good.  Definitions and exact rules:
-  docs/TAXONOMY.md (chess.com's thresholds are proprietary; ours are
-  documented and test-pinned).  Reviews analyse at MultiPV=2 for the
-  context lines (same budget, best line unchanged).
+- The chess.com Game Review taxonomy (W8 + W8.1): brilliant, great,
+  book, forced, miss and tricky badges on top of the win% bands,
+  which now split best / excellent / good.  Brilliant = the move
+  newly offers material (SEE delta) AND the deficit sticks along the
+  PV; Forced = one legal move or (every alternative clearly losing
+  AND the played move holds AND the gap is real).  Two over-firing
+  cuts were measured and fixed before shipping (forced 9.3% then
+  22.8%, brilliant 2.2% then 7.2% of real corpus plies; final rates:
+  brilliant 0.4%, great 3.9%, forced 5.9%).  Definitions and exact
+  rules: docs/TAXONOMY.md (chess.com's thresholds are proprietary;
+  ours are documented and test-pinned).  Reviews analyse at
+  MultiPV=2 for the context lines (same budget, best line
+  unchanged).
 - `teacher.openings.is_book_move` and a prefix-complete opening-table
   index for move-level Book detection.
 

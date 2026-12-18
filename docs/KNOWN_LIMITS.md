@@ -202,6 +202,10 @@ docs/TAXONOMY.md.  Four approximations, stated plainly:
 - Book mid-tree positions inherit the first registered containing
   line's name (transpositions have several legitimate parents); the
   in-book/out-of-book verdict itself is exact.
-- The SEE instrument ignores en passant and promotions; it decides
-  sacrifice-ness to the nearest hundred centipawns, which is all the
-  brilliant threshold needs.
+- The sacrifice instruments ignore en passant and promotions (SEE)
+  and trust the PV as the forced sequence (deficit walk); brilliant
+  needs BOTH the newly-offered test and the stuck-deficit test --
+  each alone measured as an over-firing cut (2.2% and 7.2% of real
+  corpus plies) and was fixed before shipping.  The final measured
+  badge rates on the 10-game slice: brilliant 0.4%, great 3.9%,
+  forced 5.9%, miss 0.7%, tricky 0.3%.

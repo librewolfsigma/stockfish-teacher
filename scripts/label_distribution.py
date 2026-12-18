@@ -43,7 +43,12 @@ def main() -> None:
 
     t0 = time.perf_counter()
     with Engine(threads=1, hash_mb=64) as engine:
-        reviews = review_pgn_all(text, engine, time_s=TIME_S)
+        # guard OFF: the distribution question is about the LABELS (the
+        # band backbone + the W8 overlays), which do not depend on the
+        # escalation probes; guard-on adds ~3x wall for re-verification
+        # this measurement does not need.  workers=2 = the 2-vCPU floor.
+        reviews = review_pgn_all(text, engine, time_s=TIME_S,
+                                 guard_on=False, workers=2)
     wall = time.perf_counter() - t0
 
     labels = Counter()
