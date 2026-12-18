@@ -4943,3 +4943,16 @@ small honesty note:
 Post-fix subset: p2_pipeline (13) + report_opening green.  The final
 confirmation FULL-suite run was launched at this addendum's writing
 (23.5 min); its result is the round's close-out.
+
+## W8.1 close-out — the confirmation suite is GREEN (2026-12-18)
+
+The final full-suite confirmation with the locked round-2 rules:
+**807 passed, 4 skipped, exit 0** (23.5 min).  The taxonomy round is
+verified end to end: the badge vocabulary, the two instrument pair
+for brilliant, the three-condition forced rule, the book/miss/tricky
+overlays, and the openings-table parse fix all hold together under
+the whole suite.  Measured badge rates on the real-corpus slice:
+brilliant 0.4%, great 3.9%, forced 5.9%, miss 0.7%, tricky 0.3%,
+book capped at ply 6.  main (812b8ec + this commit) mirrors to
+GitHub after this entry; the release cadence note stands: v0.9.0
+(the feature release) when the maintainer wants it cut.
