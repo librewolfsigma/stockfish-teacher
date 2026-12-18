@@ -23,7 +23,12 @@ from teacher.explain import FULL_BLOCK_LABELS, review_pgn_all
 
 GOLD_TIME_S = 3.0
 
-LABELS = ("best", "good", "inaccuracy", "mistake", "blunder")
+# W8: every badge the tool can emit is re-checked against gold time --
+# the benchmark's purpose (item 22) is "every labelled move", and the
+# taxonomy added excellent/book/forced/miss/tricky/brilliant/great
+LABELS = ("best", "excellent", "good", "inaccuracy", "mistake",
+          "blunder", "brilliant", "great", "book", "forced", "miss",
+          "tricky")
 
 
 def _played_move(fen_before: str, fen_after: str) -> chess.Move:

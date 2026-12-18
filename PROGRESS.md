@@ -4911,3 +4911,35 @@ FULL-suite rerun with the locked rules was in flight at the ledger
 write (its result is this round's gate; the next session reads it
 first).  Gates: claims OK (this entry states what is measured vs
 pending), hygiene OK.
+
+## W8.1 addendum — the 3-failure full-suite gate, closed (2026-12-18)
+
+The first full-suite rerun with the locked round-2 rules came back
+804 passed / 4 skipped / 3 FAILED; all three were the W8 badge
+vocabulary interacting with W8-era fixtures, and each fix is its own
+small honesty note:
+
+1.  test_p2_pipeline escalation test: the fixture was "1. e3" -- and
+    with the table actually loading, EVERY first move is named (1.e3
+    = Amsterdam Attack), so the correct Book badge superseded the
+    scripted mistake and the Better block (correctly) never fired --
+    book moves pass no judgement, so the block's absence IS the
+    design.  The fixture moved to "1. e3 e5 2. Ke2": Ke2 leaves the
+    Van 't Kruijs tree at ply 3, the scripted mistake sits out of
+    book, and the mechanism asserts cleanly (escalated, label
+    mistake, Better quotes the DEEP best Nc3).
+2.  scripts/benchmark_calibration.py: its re-check LABELS tuple was
+    the pre-W8 five; item 22's intent is "every labelled move" -- it
+    now re-checks all twelve badges.
+3.  teacher/confidence.py: fact_confidence's quiet-skip was
+    ("best", "good"); the W8 quiet family (excellent, book, forced,
+    brilliant, great) now skips the same way -- no fact-confidence
+    claim exists for a badge that passes no judgement.
+
+    Plus the report_opening pin: the fixture game resolves through
+    the real table to the Svenonius transposition node (C30), not the
+    old 3-ply fallback name.
+
+Post-fix subset: p2_pipeline (13) + report_opening green.  The final
+confirmation FULL-suite run was launched at this addendum's writing
+(23.5 min); its result is the round's close-out.

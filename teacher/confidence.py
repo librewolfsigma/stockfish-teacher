@@ -154,7 +154,11 @@ def fact_confidence(entry) -> tuple[int, dict[str, int | None]] | None:
     label = classification.label
     flags = bool(getattr(classification, "missed_mate", False)
                  or getattr(classification, "walked_into_mate", False))
-    if label in ("best", "good") and not flags:
+    # W8: the whole quiet family carries no fact-confidence claim
+    # (book/forced pass no judgement at all; best/excellent/good and
+    # the credit badges brilliant/great have no "what went wrong")
+    if label in ("best", "excellent", "good", "book", "forced",
+                 "brilliant", "great") and not flags:
         return None
     try:
         causes = frozenset(entry_causes(entry))

@@ -59,26 +59,39 @@ def _after_fen(*uci_moves: str) -> str:
 # --- item 7: escalation ALWAYS re-derives the Better move -------------------
 
 def test_escalation_always_recomputes_better_from_deep_line() -> None:
-    # 1. e3 is a scripted borderline mistake (loss 11.6, inside the guard
-    # radius of the 10 boundary).  The deep re-check AGREES on the label
-    # (mistake) but picks a different best move (Nf3, not Ke2): the Better
-    # sentence must quote the DEEP best move, because the entry quotes deep
-    # numbers.  Old code re-derived it only when the label changed.
-    after_fen = _after_fen("e2e3")
+    # 2.Ke2 (after 1.e3 e5) is a scripted borderline mistake (loss 11.6,
+    # inside the guard radius of the 10 boundary).  The deep re-check
+    # AGREES on the label (mistake) but picks a different best move (Nc3,
+    # not Nf3): the Better sentence must quote the DEEP best move, because
+    # the entry quotes deep numbers.  Old code re-derived it only when the
+    # label changed.
+    # W8.1 shape note: the fixture must sit OUT of book -- every FIRST
+    # move is named in the now-actually-loading opening table (the
+    # original 1-ply "1. e3" fixture had its mistake badge superseded by
+    # the correct Book badge), so the borderline mistake moved to the
+    # third ply, where the table's Van 't Kruijs tree ends.
+    fen1 = _after_fen("e2e3")
+    fen2 = _after_fen("e2e3", "e7e5")
+    fen3 = _after_fen("e2e3", "e7e5", "e1e2")
     script = {
-        (START, False): Analysis(fen=START, lines=[_line(["g1e2"], 150)]),
-        (START, True): Analysis(fen=START, lines=[_line(["g1f3"], 150)]),
-        (after_fen, False): Analysis(fen=after_fen, lines=[_line(["b8c6"], 20)]),
-        (after_fen, True): Analysis(fen=after_fen, lines=[_line(["b8c6"], 20)]),
+        (START, False): Analysis(fen=START, lines=[_line(["e2e3"], 150)]),
+        (START, True): Analysis(fen=START, lines=[_line(["e2e3"], 150)]),
+        (fen1, False): Analysis(fen=fen1, lines=[_line(["e7e5"], 30)]),
+        (fen1, True): Analysis(fen=fen1, lines=[_line(["e7e5"], 30)]),
+        (fen2, False): Analysis(fen=fen2, lines=[_line(["g1f3"], 150)]),
+        (fen2, True): Analysis(fen=fen2, lines=[_line(["b1c3"], 150)]),
+        (fen3, False): Analysis(fen=fen3, lines=[_line(["b8c6"], 20)]),
+        (fen3, True): Analysis(fen=fen3, lines=[_line(["b8c6"], 20)]),
     }
     engine = ScriptedEngine(script)
-    entries = review_pgn_all('[Event "t"]\n[Result "*"]\n\n1. e3\n',
-                             engine, time_s=0.4, guard_on=True)[0]
-    entry = entries[0]
+    entries = review_pgn_all(
+        '[Event "t"]\n[Result "*"]\n\n1. e3 e5 2. Ke2\n',
+        engine, time_s=0.4, guard_on=True)[0]
+    entry = entries[2]
     assert entry.escalated is True
     assert entry.classification.label == "mistake"
     assert entry.better is not None
-    assert "Nf3" in entry.better, (
+    assert "Nc3" in entry.better, (
         f"Better sentence quotes the shallow best move: {entry.better!r}")
 
 
