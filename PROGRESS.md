@@ -5111,3 +5111,54 @@ public names were the contract:
 The FULL-suite gate on c302fcf came back **807 passed, 4 skipped,
 exit 0** (23:54) — identical to the W9/W10 counts, as expected for a
 scripts-only round.  Pushed to main.
+
+## W11 — the teacher/cli.py split round (2026-12-18)
+
+The top queued item: cli.py at 1,383 lines was the biggest file in
+the repo and every W-round added a subcommand to it in three places.
+Split into three modules, bodies verbatim:
+
+- teacher/cli.py (501 lines): the docstring, build_parser(), main(),
+  and the re-export surface the suite pins.
+- teacher/cli_commands.py: all 33 cmd_<name>(args) bodies + their
+  six private helpers (_parse_ratings, _explorer_for_games,
+  _lab_dates, _import_line, _sans_per_game,
+  _explore_start_position).
+- teacher/cli_shared.py: the ten shared review/option helpers
+  (_review_with_cache, _filter_sides, _add_review_time,
+  _add_side_filters, _add_engine_opts, _engine_kwargs,
+  _read_pgn_arg, _positive_seconds, _positive_int,
+  _variation_reviews) — the exact surface whose botched migration
+  broke drill-queue in v0.3.0 now lives in ONE place.
+
+    The consumer contract was mapped BEFORE the split (grep, not
+    RubberDuck — no MCP in this sandbox) and is preserved exactly:
+    from-imports (build_parser tests/test_cli_help + test_adaptive,
+    cmd_due tests/test_drillstats), attribute calls (cli.main x45,
+    cli._filter_sides x4 in tests/test_v030), and four monkeypatch
+    targets on the cli namespace (run_session tests/test_v070 +
+    test_w9_voice, run_socratic_session test_w9_voice, import_games
+    tests/test_import_file, find_stockfish test_v060 +
+    test_import_file).  The patch points work because cmd_drill and
+    cmd_import late-bind those names through teacher.cli's namespace
+    at CALL time (a sys.modules hit, zero cost) — the original
+    resolved them as cli.py module globals, so a facade attribute
+    patch would otherwise go UNSEEN by the moved bodies; main() stays
+    in the facade so cli.find_stockfish keeps taking effect.
+
+    Verification (scripts/verify_w11_cli_split.py, committed): all
+    33 subcommand --help texts + root help + --version + the no-arg
+    and bad-command error outputs byte-identical to the pre-split
+    baseline captured before the first edit; openings and confidence
+    (engine-free) byte-identical to baseline; due/import-file shape
+    asserts; the ten CLI-central test files pass 99/99; the
+    full-suite gate in flight at this commit covers the 45 cli.main
+    engine-path calls.
+
+    THE DISCOVERY (latent bug, flagged NOT silently fixed): the
+    original's _explore_start_position builds a .pgn's final position
+    with a bare Path(...) but never imports pathlib at module level —
+    `teacher explore <file.pgn>` (the .pgn branch) raises NameError;
+    the FEN branch works.  The split preserves the behavior
+    faithfully; the one-line fix + a test is queued for the next
+    round so it ships as its own reviewed change.
