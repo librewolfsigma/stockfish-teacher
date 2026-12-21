@@ -5162,3 +5162,12 @@ Split into three modules, bodies verbatim:
     the FEN branch works.  The split preserves the behavior
     faithfully; the one-line fix + a test is queued for the next
     round so it ships as its own reviewed change.
+
+## W11 close-out (2026-12-18)
+
+The FULL-suite gate on 50762ca came back **807 passed, 4 skipped,
+exit 0** (24:02) — identical to the W9/W10/W10.1 counts, as expected
+for a behavior-preserving split.  Pushed to main.  Queue after this
+round: the explore <file.pgn> NameError fix (+ test), the 8 silent
+exceptions in benchmark_coverage.py, the build_demo_page.py
+placeholders, the docstring coverage gap.
