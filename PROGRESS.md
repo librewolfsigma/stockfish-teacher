@@ -5246,3 +5246,9 @@ bytes); the push_hf_static PAGE_DIR contract holds.  The demo JSON
 itself was regenerated with the real pipeline (make_demo_review.py,
 7 plies) after the sandbox recycle wiped /tmp.
 FULL-suite gate in flight at this commit.
+
+## W13 close-out (2026-12-24)
+
+The FULL-suite gate on c6b06a9 came back **807 passed, 4 skipped,
+exit 0** (23:50) — identical to the W9–W12 counts, as expected for a
+scripts-only round.  Pushed to main.
