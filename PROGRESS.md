@@ -5207,3 +5207,9 @@ to repositioning through the narrowed catch; the consumer tests pass
 engine); CLI structural check (--games 2 --time-s 0.05): same 16
 table rows, same dump-JSON key shape, exit 0.
 FULL-suite gate in flight at this commit.
+
+## W12 close-out (2026-12-24)
+
+The FULL-suite gate on c20a037 came back **807 passed, 4 skipped,
+exit 0** (23:59) — identical to the W9/W10/W10.1/W11 counts, as
+expected for a scripts-only round.  Pushed to main.
