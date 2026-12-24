@@ -5171,3 +5171,39 @@ for a behavior-preserving split.  Pushed to main.  Queue after this
 round: the explore <file.pgn> NameError fix (+ test), the 8 silent
 exceptions in benchmark_coverage.py, the build_demo_page.py
 placeholders, the docstring coverage gap.
+
+## W12 — the RubberDuck benchmark_coverage.py round (2026-12-24)
+
+The queue note said "Silent Exception x8 in benchmark_coverage.py";
+the file audit found the truth: benchmark_coverage has ONE true
+silent site (scripts/benchmark_coverage.py:67, _cluster's bare
+`except Exception: continue`).  The x8 decodes across the whole
+scripts sweep: oracle_audit's 4 were fixed in W10.1, fetch_real_games'
+3 already print with context (not usable/fetch failed/NETWORK
+UNAVAILABLE — broad-but-logged, compliant), speed_telemetry counts
+the class and re-raises.  A repo-wide sweep also inventoried the
+teacher/ package's silent sites (explain.py:386 worker-exit pass,
+server.py:70, uci.py:134, consequence.py x3, explorer.py:94,
+why_not.py:46) — queued as a future round, NOT touched here: they
+are product-package paths whose tests capsys-assert output, a
+different risk class than the scripts.
+
+The fix: _cluster's catch is narrowed to (AttributeError, TypeError)
+with the rationale in code — the cluster predicates are heuristics
+over arbitrary carriers (the retreat test's b.king() is None on a
+king-less board and square_distance then does None arithmetic,
+TypeError; missing pieces gap AttributeError), and the fallthrough
+to the next bucket IS the designed handling (repositioning is the
+bucket of last resort).  Anything else is a real bug and must now
+propagate instead of being swallowed.  _load_state's
+(OSError, JSONDecodeError) fail-open and the parse_san ValueError
+fallback were already specific + documented — untouched.
+
+Verification (scripts/verify_w12_coverage.py, committed): _cluster
+EQUIVALENCE original-vs-refactor on 116 real-corpus positions + 5
+edge shapes — identical labels everywhere, king-less carrier routes
+to repositioning through the narrowed catch; the consumer tests pass
+27/27 (test_coverage_incremental pins main() end-to-end over a real
+engine); CLI structural check (--games 2 --time-s 0.05): same 16
+table rows, same dump-JSON key shape, exit 0.
+FULL-suite gate in flight at this commit.

@@ -64,7 +64,14 @@ def _cluster(board: chess.Board, move: chess.Move) -> str:
         try:
             if test(board, move):
                 return name
-        except Exception:
+        except (AttributeError, TypeError):
+            # a predicate that cannot evaluate this shape falls through
+            # to the next bucket BY DESIGN (the fallthrough IS the
+            # handling): the retreat test's b.king() is None on a
+            # king-less carrier and square_distance then does None
+            # arithmetic (TypeError); the other predicates only gap on
+            # missing pieces (AttributeError).  Anything else would be
+            # a real bug and must propagate, not be swallowed.
             continue
     return CLUSTERS[-1][0]
 
