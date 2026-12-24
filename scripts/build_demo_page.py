@@ -6,16 +6,24 @@ pipeline (scripts/make_demo_review.py, the audited sf_19 engine) —
 the page labels it as such; it renders the actual API fields
 (classification, win% loss, what_happened, why_it_matters, better,
 fact chips).  Static hosting, no JS, responsive.
+
+The build runs only as the entry point: the old top-level code read
+the demo JSON and wrote the page on IMPORT, so importing this module
+required /tmp/demo_review.json to exist.  The output directory is
+ROOT-relative (push_hf_static.py reads ROOT / ".hf-space-demo", the
+same place); the demo input keeps its documented location —
+make_demo_review.py writes /tmp/demo_review.json — and is an
+--input flag for anything else.
 """
 from __future__ import annotations
 
-import json
+import argparse
 import html
+import json
 from pathlib import Path
 
-DEMO = json.loads(Path("/tmp/demo_review.json").read_text())
-OUT = Path("/home/z/my-project/.hf-space-demo")
-OUT.mkdir(exist_ok=True)
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / ".hf-space-demo"
 
 BADGE = {
     "best": ("#e6f6e9", "#116631", "best"),
@@ -64,12 +72,23 @@ def move_row(mv: dict) -> str:
 </div>"""
 
 
-moves = "\n".join(move_row(mv) for mv in DEMO["games"][0]["moves"])
-rates_rows = "\n".join(
-    f"<tr><td>{esc(k)}</td><td>{n}</td><td>{r}</td></tr>"
-    for k, n, r in RATES)
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", type=Path,
+                        default=Path("/tmp/demo_review.json"),
+                        help="the demo review JSON (scripts/"
+                             "make_demo_review.py writes it there)")
+    args = parser.parse_args(argv)
 
-PAGE = f"""<!doctype html>
+    demo = json.loads(args.input.read_text(encoding="utf-8"))
+    OUT.mkdir(exist_ok=True)
+
+    moves = "\n".join(move_row(mv) for mv in demo["games"][0]["moves"])
+    rates_rows = "\n".join(
+        f"<tr><td>{esc(k)}</td><td>{n}</td><td>{r}</td></tr>"
+        for k, n, r in RATES)
+
+    PAGE = f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -150,5 +169,10 @@ builds is GPLv3, cloned from the official repo at a pinned ref at
 image build time).</p>
 </main></body></html>
 """
-(OUT / "index.html").write_text(PAGE, encoding="utf-8")
-print(f"written {OUT}/index.html ({len(PAGE)} bytes)")
+    (OUT / "index.html").write_text(PAGE, encoding="utf-8")
+    print(f"written {OUT}/index.html ({len(PAGE)} bytes)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -5213,3 +5213,36 @@ FULL-suite gate in flight at this commit.
 The FULL-suite gate on c20a037 came back **807 passed, 4 skipped,
 exit 0** (23:59) — identical to the W9/W10/W10.1/W11 counts, as
 expected for a scripts-only round.  Pushed to main.
+
+## W13 — the RubberDuck build_demo_page.py round (2026-12-24)
+
+The scan's signals on this file decoded: "Placeholder Literal x11"
+is a FALSE POSITIVE — the file (byte-identical at 8b2cead and HEAD)
+contains no TODO/XXX/placeholder strings; the pattern is the
+doubled-brace CSS escaping inside the PAGE f-string ({{box-sizing:
+border-box}} & co read like template placeholders).  The REAL
+defects, both fixed:
+
+1.  NO MAIN GUARD AT ALL: the whole build (reading
+    /tmp/demo_review.json, writing .hf-space-demo/) executed on
+    import — importing the module required the demo JSON to exist
+    and always touched the filesystem.  Now: main() + the standard
+    __main__ guard; the constants and pure helpers (BADGE, TACTICAL,
+    RATES, esc, move_row) stay module-level.
+2.  HARDCODED MACHINE PATH: OUT was the absolute
+    /home/z/my-project/.hf-space-demo — broken on any other
+    checkout.  Now OUT = ROOT / ".hf-space-demo" (identical here,
+    portable elsewhere; push_hf_static.py's PAGE_DIR contract
+    intact).  The demo INPUT keeps its documented location
+    (make_demo_review.py writes /tmp/demo_review.json) and became
+    an explicit --input flag with that default — an interface
+    convention between two scripts, deliberately not moved.
+
+Verification (scripts/verify_w13_demo_page.py, committed): with the
+demo JSON REMOVED, importing the refactored module succeeds and
+creates nothing (the original crashed); the built page is
+byte-identical across original / refactor / --input run (6196
+bytes); the push_hf_static PAGE_DIR contract holds.  The demo JSON
+itself was regenerated with the real pipeline (make_demo_review.py,
+7 plies) after the sandbox recycle wiped /tmp.
+FULL-suite gate in flight at this commit.
